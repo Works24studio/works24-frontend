@@ -1,0 +1,406 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileCheck2, Loader2, Save, Send } from "lucide-react";
+import { CandidateShell } from "@/components/shared/candidate-shell";
+import { SideToast, type SideToastState } from "@/components/shared/side-toast";
+import { ProfileBasicSection } from "@/components/candidate/profile/profile-basic-section";
+import { ProfileExperienceSection } from "@/components/candidate/profile/profile-experience-section";
+import { ProfileEducationSkills } from "@/components/candidate/profile/profile-education-skills";
+import { ProfilePreferencesSection } from "@/components/candidate/profile/profile-preferences-section";
+import { candidateApi } from "@/lib/api/candidate";
+import { extractApiErrorMessage } from "@/lib/api/client";
+import type {
+  AvailabilityType,
+  CandidateCertificationItem,
+  CandidateEducationItem,
+  CandidateExperienceItem,
+  CandidateProjectItem,
+  CandidateSkillItem,
+  EmploymentStatus,
+  ExperienceMode,
+  WorkMode,
+} from "@/types/candidate";
+
+function ProfileFormSkeleton() {
+  return (
+    <div className="space-y-6">
+      {[1, 2, 3].map((section) => (
+        <div
+          key={section}
+          className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6"
+        >
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="space-y-2">
+              <div className="h-5 w-48 animate-pulse rounded-lg bg-slate-200" />
+              <div className="h-3 w-64 animate-pulse rounded-md bg-slate-100" />
+            </div>
+            <div className="h-8 w-28 animate-pulse rounded-xl bg-slate-200" />
+          </div>
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {[1, 2, 3, 4].map((field) => (
+              <div key={field} className="space-y-2">
+                <div className="h-3 w-24 animate-pulse rounded bg-slate-200" />
+                <div className="h-11 w-full animate-pulse rounded-xl bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function CandidateProfilePage() {
+  const queryClient = useQueryClient();
+
+  const profileQuery = useQuery({
+    queryKey: ["candidate-profile-self"],
+    queryFn: candidateApi.getMyProfile,
+  });
+
+  const optionsQuery = useQuery({
+    queryKey: ["candidate-form-options"],
+    queryFn: candidateApi.getFormOptions,
+  });
+
+  const [initialized, setInitialized] = useState(false);
+  const [experienceMode, setExperienceMode] = useState<ExperienceMode>("FRESHER");
+  const [currentEmploymentStatus, setCurrentEmploymentStatus] = useState<EmploymentStatus | "">("");
+  const [fullName, setFullName] = useState("");
+  const [currentCity, setCurrentCity] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [aboutMe, setAboutMe] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [portfolioGithubUrl, setPortfolioGithubUrl] = useState("");
+
+  const [experiences, setExperiences] = useState<CandidateExperienceItem[]>([]);
+  const [projects, setProjects] = useState<CandidateProjectItem[]>([]);
+  const [educations, setEducations] = useState<CandidateEducationItem[]>([]);
+  const [skills, setSkills] = useState<CandidateSkillItem[]>([]);
+  const [certifications, setCertifications] = useState<CandidateCertificationItem[]>([]);
+
+  const [preferredJobRoles, setPreferredJobRoles] = useState<string[]>([]);
+  const [preferredIndustries, setPreferredIndustries] = useState<string[]>([]);
+  const [workMode, setWorkMode] = useState<WorkMode | "">("");
+  const [preferredWorkLocations, setPreferredWorkLocations] = useState<string[]>([]);
+  const [expectedCtcMin, setExpectedCtcMin] = useState("");
+  const [expectedCtcMax, setExpectedCtcMax] = useState("");
+  const [availabilityType, setAvailabilityType] = useState<AvailabilityType | "">("");
+  const [noticePeriodDays, setNoticePeriodDays] = useState("");
+  const [availableFromDate, setAvailableFromDate] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
+
+  const [toast, setToast] = useState<SideToastState | null>(null);
+
+  useEffect(() => {
+    const p = profileQuery.data;
+    if (!p || initialized) return;
+
+    setExperienceMode(p.experience_mode);
+    setCurrentEmploymentStatus(p.current_employment_status ?? "");
+    setFullName(p.full_name ?? "");
+    setCurrentCity(p.current_city ?? "");
+    setHeadline(p.headline ?? "");
+    setAboutMe(p.about_me ?? "");
+    setDateOfBirth(p.date_of_birth ?? "");
+    setLinkedinUrl(p.linkedin_url ?? "");
+    setPortfolioGithubUrl(p.portfolio_github_url ?? "");
+
+    setExperiences(p.experiences ?? []);
+    setProjects(p.projects ?? []);
+    setEducations(
+      p.educations?.length
+        ? p.educations
+        : [
+            {
+              qualification: "",
+              institution: "",
+              field_of_study: "",
+              graduation_year: new Date().getFullYear(),
+              is_currently_studying: false,
+            },
+          ]
+    );
+    setSkills(p.skills ?? []);
+    setCertifications(p.certifications ?? []);
+
+    setPreferredJobRoles(p.preferred_job_roles ?? []);
+    setPreferredIndustries(p.preferred_industries ?? []);
+    setWorkMode(p.work_mode ?? "");
+    setPreferredWorkLocations(p.preferred_work_locations ?? []);
+    setExpectedCtcMin(
+      p.expected_annual_ctc_min !== null && p.expected_annual_ctc_min !== undefined
+        ? String(p.expected_annual_ctc_min)
+        : ""
+    );
+    setExpectedCtcMax(
+      p.expected_annual_ctc_max !== null && p.expected_annual_ctc_max !== undefined
+        ? String(p.expected_annual_ctc_max)
+        : ""
+    );
+    setAvailabilityType(p.availability_type ?? "");
+    setNoticePeriodDays(
+      p.notice_period_days !== null && p.notice_period_days !== undefined
+        ? String(p.notice_period_days)
+        : ""
+    );
+    setAvailableFromDate(p.available_from_date ?? "");
+    setInitialized(true);
+  }, [profileQuery.data, initialized]);
+
+  const buildPayload = () => ({
+    experience_mode: experienceMode,
+    current_employment_status: currentEmploymentStatus || null,
+    full_name: fullName.trim(),
+    current_city: currentCity.trim(),
+    headline: headline.trim() || null,
+    about_me: aboutMe.trim() || null,
+    date_of_birth: dateOfBirth || null,
+    experiences,
+    projects,
+    educations,
+    skills: skills.map((s) => ({
+      name: s.canonical_name || s.name || "",
+      is_pinned: s.is_pinned,
+    })),
+    certifications,
+    preferred_job_roles: preferredJobRoles,
+    preferred_industries: preferredIndustries,
+    preferred_employment_types: ["FULL_TIME"],
+    work_mode: workMode || null,
+    preferred_work_locations: preferredWorkLocations,
+    expected_annual_ctc_min: expectedCtcMin ? Number(expectedCtcMin) : null,
+    expected_annual_ctc_max: expectedCtcMax ? Number(expectedCtcMax) : null,
+    availability_type: availabilityType || null,
+    notice_period_days:
+      availabilityType === "NOTICE_PERIOD" && noticePeriodDays
+        ? Number(noticePeriodDays)
+        : null,
+    available_from_date:
+      availabilityType === "SPECIFIC_DATE" && availableFromDate
+        ? availableFromDate
+        : null,
+    linkedin_url: linkedinUrl.trim() || null,
+    portfolio_github_url: portfolioGithubUrl.trim() || null,
+    accepted_terms_and_privacy: acceptedTerms,
+  });
+
+  const draftMutation = useMutation({
+    mutationFn: () => candidateApi.saveDraft(buildPayload()),
+    onSuccess: (res) => {
+      setToast({
+        type: "success",
+        title: "Draft Saved",
+        message: res.message || "Draft saved. You can finish your profile later.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
+    },
+    onError: (err) => {
+      setToast({
+        type: "error",
+        title: "Draft Save Failed",
+        message: extractApiErrorMessage(err),
+      });
+    },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: () => candidateApi.submitProfile(buildPayload()),
+    onSuccess: () => {
+      setToast({
+        type: "success",
+        title: "Profile Published",
+        message: "Your Job Seeker profile is live and visible to verified employers.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
+      queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+    },
+    onError: (err) => {
+      setToast({
+        type: "error",
+        title: "Validation Error",
+        message: extractApiErrorMessage(err),
+      });
+    },
+  });
+
+  const profile = profileQuery.data;
+
+  return (
+    <CandidateShell>
+      {/* Smooth Slide-In Side Notification Pop-Up */}
+      <SideToast toast={toast} onClose={() => setToast(null)} />
+
+      <div className="space-y-6">
+        {/* Top Profile Header Bar */}
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-extrabold text-[#041E42] sm:text-2xl">
+                Job Seeker Profile
+              </h1>
+              {profile && (
+                <span className="rounded-full bg-[#041E42] px-3 py-1 text-xs font-extrabold text-[#C69749]">
+                  {profile.completeness_score}% Complete
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              {profile?.profile_status === "ACTIVE"
+                ? "Active Profile • Visible to verified hiring teams"
+                : "Draft Mode • Hidden from employers until you publish"}
+            </p>
+          </div>
+
+          <Link
+            href="/candidate/cv-tools"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C69749] px-4 py-2.5 text-xs font-extrabold text-[#041E42] shadow-2xs transition hover:bg-[#B28336] sm:w-auto"
+          >
+            <FileCheck2 className="h-4 w-4" />
+            <span>Upload &amp; Sync CV</span>
+          </Link>
+        </div>
+
+        {profileQuery.isLoading ? (
+          <ProfileFormSkeleton />
+        ) : (
+          <>
+            <ProfileBasicSection
+              experienceMode={experienceMode}
+              onChangeExperienceMode={setExperienceMode}
+              currentEmploymentStatus={currentEmploymentStatus}
+              onChangeEmploymentStatus={setCurrentEmploymentStatus}
+              fullName={fullName}
+              onChangeFullName={setFullName}
+              currentCity={currentCity}
+              onChangeCurrentCity={setCurrentCity}
+              headline={headline}
+              onChangeHeadline={setHeadline}
+              aboutMe={aboutMe}
+              onChangeAboutMe={setAboutMe}
+              dateOfBirth={dateOfBirth}
+              onChangeDateOfBirth={setDateOfBirth}
+              linkedinUrl={linkedinUrl}
+              onChangeLinkedinUrl={setLinkedinUrl}
+              portfolioGithubUrl={portfolioGithubUrl}
+              onChangePortfolioGithubUrl={setPortfolioGithubUrl}
+              email={profile?.email ?? ""}
+              phone={profile?.phone}
+              totalExperienceLabel={
+                profile?.total_experience_label ?? "Fresher (0 months)"
+              }
+              formOptions={optionsQuery.data}
+            />
+
+            <ProfileExperienceSection
+              experienceMode={experienceMode}
+              experiences={experiences}
+              onChangeExperiences={setExperiences}
+              projects={projects}
+              onChangeProjects={setProjects}
+            />
+
+            <ProfileEducationSkills
+              educations={educations}
+              onChangeEducations={setEducations}
+              skills={skills}
+              onChangeSkills={setSkills}
+              certifications={certifications}
+              onChangeCertifications={setCertifications}
+            />
+
+            <ProfilePreferencesSection
+              preferredJobRoles={preferredJobRoles}
+              onChangePreferredJobRoles={setPreferredJobRoles}
+              preferredIndustries={preferredIndustries}
+              onChangePreferredIndustries={setPreferredIndustries}
+              workMode={workMode}
+              onChangeWorkMode={setWorkMode}
+              preferredWorkLocations={preferredWorkLocations}
+              onChangePreferredWorkLocations={setPreferredWorkLocations}
+              expectedCtcMin={expectedCtcMin}
+              onChangeExpectedCtcMin={setExpectedCtcMin}
+              expectedCtcMax={expectedCtcMax}
+              onChangeExpectedCtcMax={setExpectedCtcMax}
+              availabilityType={availabilityType}
+              onChangeAvailabilityType={setAvailabilityType}
+              noticePeriodDays={noticePeriodDays}
+              onChangeNoticePeriodDays={setNoticePeriodDays}
+              availableFromDate={availableFromDate}
+              onChangeAvailableFromDate={setAvailableFromDate}
+              formOptions={optionsQuery.data}
+            />
+
+            {/* Terms & Dual Solid Save Action Bar */}
+            <div className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
+              <label className="flex items-start gap-2.5 text-xs font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#041E42]"
+                />
+                <span>
+                  I confirm that the profile details above are accurate and agree
+                  to Works24&apos;s{" "}
+                  <Link
+                    href="/terms"
+                    className="font-bold text-[#041E42] underline"
+                  >
+                    Terms of Use
+                  </Link>{" "}
+                  and{" "}
+                  <Link
+                    href="/privacy"
+                    className="font-bold text-[#041E42] underline"
+                  >
+                    Privacy Policy
+                  </Link>
+                  .
+                </span>
+              </label>
+
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:flex sm:justify-end">
+                <button
+                  type="button"
+                  disabled={draftMutation.isPending || publishMutation.isPending}
+                  onClick={() => draftMutation.mutate()}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#C69749] px-6 py-3 text-xs font-extrabold text-[#041E42] shadow-2xs transition hover:bg-[#B28336] disabled:opacity-60 sm:w-auto sm:text-sm"
+                >
+                  {draftMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  <span>Save as Draft</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={draftMutation.isPending || publishMutation.isPending}
+                  onClick={() => publishMutation.mutate()}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-7 py-3 text-xs font-extrabold text-white shadow-md shadow-[#041E42]/20 transition hover:bg-[#0A2E5C] disabled:opacity-60 sm:w-auto sm:text-sm"
+                >
+                  {publishMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4 text-[#C69749]" />
+                  )}
+                  <span>
+                    {profile?.profile_status === "ACTIVE"
+                      ? "Save Profile"
+                      : "Create & Publish Profile"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </CandidateShell>
+  );
+}
