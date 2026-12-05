@@ -55,7 +55,10 @@ export function CommandLineChart({
   );
 
   const primaryPath = primaryCoords
-    .map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+    .map(
+      (pt, i) =>
+        `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`
+    )
     .join(" ");
 
   const areaPath =
@@ -68,7 +71,10 @@ export function CommandLineChart({
       : "";
 
   const secondaryPath = secondaryCoords
-    .map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+    .map(
+      (pt, i) =>
+        `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`
+    )
     .join(" ");
 
   const activePoint =
@@ -77,30 +83,32 @@ export function CommandLineChart({
       : points[points.length - 1];
 
   return (
-    <div className="rounded-3xl border border-white/85 bg-white p-4 shadow-sm sm:p-5">
+    <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 shrink-0 text-[#C69749]" />
-            <h3 className="truncate text-sm font-extrabold text-[#041E42] sm:text-base">
+            <TrendingUp className="h-4 w-4 shrink-0 text-[#B28336]" />
+            <h3 className="truncate text-sm font-semibold text-[#041E42] sm:text-base">
               {title}
             </h3>
           </div>
           <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {rightSlot}
-        </div>
+        {rightSlot && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {rightSlot}
+          </div>
+        )}
       </div>
 
       {/* Live Readout Strip */}
       {!isLoading && activePoint && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F6F7F9] px-3.5 py-2 text-xs">
-          <span className="font-extrabold text-[#041E42]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F6F7F9] px-3.5 py-2 text-xs">
+          <span className="font-semibold text-[#041E42]">
             Bucket: {activePoint.label}
           </span>
-          <div className="flex flex-wrap items-center gap-3 font-bold">
+          <div className="flex flex-wrap items-center gap-3 font-medium tabular-nums">
             <span className="inline-flex items-center gap-1.5 text-[#041E42]">
               <span className="h-2.5 w-2.5 rounded-full bg-[#041E42]" />
               {primaryLabel}: <strong>{activePoint.primary}</strong>
@@ -116,9 +124,9 @@ export function CommandLineChart({
       )}
 
       {isLoading ? (
-        <div className="mt-4 h-48 w-full animate-pulse rounded-2xl bg-slate-100" />
+        <div className="mt-4 h-48 w-full animate-pulse rounded-2xl bg-[#F6F7F9]" />
       ) : points.length === 0 ? (
-        <div className="mt-4 rounded-2xl bg-[#F6F7F9] p-8 text-center text-xs font-bold text-slate-500">
+        <div className="mt-4 rounded-2xl bg-[#F6F7F9] p-8 text-center text-xs font-medium text-slate-500">
           No trend time-series points available.
         </div>
       ) : (
@@ -130,13 +138,18 @@ export function CommandLineChart({
             aria-label={title}
           >
             <defs>
-              <linearGradient id="works24NavyArea" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#041E42" stopOpacity="0.22" />
+              <linearGradient
+                id="works24NavyArea"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop offset="0%" stopColor="#041E42" stopOpacity="0.18" />
                 <stop offset="100%" stopColor="#041E42" stopOpacity="0.0" />
               </linearGradient>
             </defs>
 
-            {/* Horizontal Grid Lines */}
             {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
               const y = padY + plotH * (1 - ratio);
               return (
@@ -153,33 +166,30 @@ export function CommandLineChart({
               );
             })}
 
-            {/* Area Fill + Primary Line */}
             {areaPath && <path d={areaPath} fill="url(#works24NavyArea)" />}
             {primaryPath && (
               <path
                 d={primaryPath}
                 fill="none"
                 stroke="#041E42"
-                strokeWidth="2.75"
+                strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             )}
 
-            {/* Secondary Gold Line */}
             {secondaryPath && (
               <path
                 d={secondaryPath}
                 fill="none"
                 stroke="#C69749"
-                strokeWidth="2.25"
+                strokeWidth="2"
                 strokeDasharray="5 3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             )}
 
-            {/* Data Points & Hover Targets */}
             {primaryCoords.map((pt, idx) => {
               const isSelected =
                 hoverIdx === idx ||
@@ -203,7 +213,7 @@ export function CommandLineChart({
                     x={pt.x}
                     y={height - 4}
                     textAnchor="middle"
-                    className="fill-slate-500 text-[10px] font-bold"
+                    className="fill-slate-500 text-[10px] font-medium"
                   >
                     {points[idx].label}
                   </text>

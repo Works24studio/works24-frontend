@@ -5,7 +5,12 @@ export type GovernanceSubScreenKey =
   | "resdex"
   | "analytics";
 
-export type VerificationStatusFilter = "ALL" | "PENDING" | "VERIFIED" | "REJECTED";
+export type VerificationStatusFilter =
+  | "ALL"
+  | "PENDING"
+  | "VERIFIED"
+  | "REJECTED";
+
 export type AdminJobStatusFilter =
   | "ALL"
   | "PENDING_REVIEW"
@@ -15,6 +20,13 @@ export type AdminJobStatusFilter =
   | "PAUSED"
   | "CLOSED"
   | "SUSPENDED";
+
+export type AdminJobModerationDecision =
+  | "APPROVE_AND_ACTIVATE"
+  | "REJECT"
+  | "SUSPEND"
+  | "CLOSE"
+  | "REOPEN_REVIEW";
 
 export interface AdminCompanyListItem {
   id: string;
@@ -73,6 +85,19 @@ export interface AdminCompanyDetailResponse extends AdminCompanyListItem {
   agency_clients: AdminAgencyClientItem[];
 }
 
+export interface JobAtsPipelineSnapshot {
+  total_applications: number;
+  applied_count: number;
+  viewed_count: number;
+  shortlisted_count: number;
+  interview_scheduled_count: number;
+  offered_count: number;
+  hired_count: number;
+  rejected_count: number;
+  withdrawn_count: number;
+  average_ai_match_score?: number | null;
+}
+
 export interface AdminJobTelemetryResponse {
   pending_review_count: number;
   published_live_count: number;
@@ -102,6 +127,7 @@ export interface AdminJobListItem {
   application_deadline?: string | null;
   views_count: number;
   applications_count: number;
+  ats_summary?: JobAtsPipelineSnapshot | null;
   created_at: string;
   updated_at: string;
 }
@@ -126,6 +152,17 @@ export interface AdminJobDetailResponse extends AdminJobListItem {
   reviewed_at?: string | null;
   published_at?: string | null;
   posted_by_email?: string | null;
+  ats_pipeline: JobAtsPipelineSnapshot;
+}
+
+export interface AdminAuditLogItem {
+  id: string;
+  actor_user_id?: string | null;
+  actor_email?: string | null;
+  action: string;
+  resource_type: string;
+  resource_id?: string | null;
+  created_at: string;
 }
 
 export interface AdminResdexUserItem {
@@ -138,7 +175,7 @@ export interface AdminResdexUserItem {
   created_at: string;
 }
 
-export interface AdminUser360Dossier {
+export interface AdminUserDossier {
   user: {
     user_id: string;
     email: string;

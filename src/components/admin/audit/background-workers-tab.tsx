@@ -34,7 +34,7 @@ const MANUAL_TASKS: {
     title: "Escalate SLA-Breached Support Tickets",
     queue: "default",
     description:
-      "Scans OPEN / IN_PROGRESS / WAITING_ON_USER tickets past SLA target and alerts Support Leads.",
+      "Scans open or waiting tickets past SLA target and alerts Support Leads.",
   },
   {
     alias: "auto_expire_jobs",
@@ -45,7 +45,7 @@ const MANUAL_TASKS: {
   },
   {
     alias: "send_ai_digests",
-    title: "Dispatch Candidate AI Job Digests",
+    title: "Dispatch Candidate Job Digests",
     queue: "matching",
     description:
       "Computes personalized job alert digests for candidates with active alert preferences.",
@@ -72,6 +72,7 @@ export function BackgroundWorkersTab({
     queryKey: ["admin-system-workers"],
     queryFn: adminSupportCrmApi.getWorkerHealth,
     retry: false,
+    staleTime: 15_000,
     refetchInterval: (query) => (query.state.data?.degraded ? false : 20_000),
   });
 
@@ -86,7 +87,7 @@ export function BackgroundWorkersTab({
       queryClient.invalidateQueries({ queryKey: ["admin-global-audit-logs"] });
       onToast({
         type: "success",
-        title: "Celery Task Queued",
+        title: "Worker Task Queued",
         message: `${res.task_alias} enqueued (Task ID: ${res.celery_task_id.slice(0, 12)}...).`,
       });
     },
@@ -113,11 +114,11 @@ export function BackgroundWorkersTab({
   return (
     <div className="space-y-5">
       {isDegraded && (
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E8D5B5] bg-[#FBF7F0] p-4 text-xs text-[#041E42] sm:flex-row sm:items-center">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C69749]" />
-            <div>
-              <p className="font-extrabold">
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#C69749] bg-[#FBF7F0] p-4 text-xs text-[#041E42] sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B28336]" />
+            <div className="min-w-0">
+              <p className="font-semibold">
                 Live Worker Ping Unavailable (Fallback Telemetry Active)
               </p>
               <p className="mt-0.5 text-slate-600">
@@ -129,7 +130,7 @@ export function BackgroundWorkersTab({
           <button
             type="button"
             onClick={() => workersQuery.refetch()}
-            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-3.5 py-2 text-xs font-extrabold text-white"
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#041E42] px-4 text-xs font-semibold text-white transition hover:bg-[#0A2E5C]"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 text-[#C69749] ${
@@ -141,15 +142,13 @@ export function BackgroundWorkersTab({
         </div>
       )}
 
-      {/* Live Cluster Health Telemetry */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-white/80 bg-white p-4 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <p className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
-              Worker Status
-            </p>
+      {/* Live Cluster Health KPIs */}
+      <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749] sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-slate-500">Worker Status</p>
             <span
-              className={`h-2.5 w-2.5 rounded-full ${
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                 activeWorkers.length > 0
                   ? "animate-pulse bg-emerald-500"
                   : isDegraded
@@ -158,32 +157,32 @@ export function BackgroundWorkersTab({
               }`}
             />
           </div>
-          <p className="mt-1 text-xl font-extrabold text-[#041E42] sm:text-2xl">
+          <p className="mt-1.5 text-xl font-semibold text-[#041E42] tabular-nums sm:text-2xl">
             {activeWorkers.length > 0
               ? `${activeWorkers.length} Node(s)`
               : "Quiet / Unprobed"}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/80 bg-white p-4 shadow-2xs">
-          <p className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
-            Redis Queue Backlog
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749] sm:p-5">
+          <p className="text-xs font-medium text-slate-500">
+            Queue Backlog
           </p>
-          <p className="mt-1 text-xl font-extrabold text-[#041E42] sm:text-2xl">
+          <p className="mt-1.5 text-xl font-semibold text-[#041E42] tabular-nums sm:text-2xl">
             {isDegraded ? "N/A" : `${totalQueued} Pending`}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/80 bg-white p-4 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <p className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
-              Beat Schedules
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749] sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-slate-500">
+              Scheduled Beat Jobs
             </p>
             <button
               type="button"
               onClick={() => workersQuery.refetch()}
-              className="cursor-pointer rounded-lg bg-slate-100 p-1 text-[#041E42]"
-              title="Refresh worker telemetry"
+              aria-label="Refresh worker telemetry"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-[#F6F7F9] text-[#041E42] transition hover:border-[#C69749]"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
@@ -192,18 +191,18 @@ export function BackgroundWorkersTab({
               />
             </button>
           </div>
-          <p className="mt-1 text-xl font-extrabold text-[#C69749] sm:text-2xl">
+          <p className="mt-1.5 text-xl font-semibold text-[#9A6F26] tabular-nums sm:text-2xl">
             {beatSchedules.length} Configured
           </p>
         </div>
-      </div>
+      </section>
 
-      {/* Redis Queue Depths */}
-      <div className="rounded-3xl border border-white/80 bg-white p-5 shadow-sm">
+      {/* Queue Depths */}
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
         <div className="flex items-center gap-2">
-          <Layers className="h-5 w-5 text-[#C69749]" />
-          <h3 className="text-sm font-extrabold text-[#041E42] sm:text-base">
-            Redis Broker Queues
+          <Layers className="h-5 w-5 shrink-0 text-[#B28336]" />
+          <h3 className="text-sm font-semibold text-[#041E42] sm:text-base">
+            Broker Queue Depths
           </h3>
         </div>
 
@@ -212,7 +211,7 @@ export function BackgroundWorkersTab({
             {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="h-20 animate-pulse rounded-2xl bg-slate-100"
+                className="h-20 animate-pulse rounded-2xl bg-[#F6F7F9]"
               />
             ))}
           </div>
@@ -223,12 +222,12 @@ export function BackgroundWorkersTab({
                 key={qName}
                 className="rounded-2xl border border-slate-200/80 bg-[#F6F7F9] p-3.5"
               >
-                <p className="font-mono text-xs font-extrabold text-[#041E42]">
+                <p className="truncate font-mono text-xs font-semibold text-[#041E42]">
                   {qName}
                 </p>
-                <p className="mt-1 text-xl font-extrabold text-[#041E42]">
+                <p className="mt-1 text-xl font-semibold text-[#041E42] tabular-nums">
                   {depth < 0 ? "—" : depth}{" "}
-                  <span className="text-[11px] font-bold text-slate-500">
+                  <span className="text-[11px] font-normal text-slate-500">
                     {depth < 0 ? "unprobed" : "tasks"}
                   </span>
                 </p>
@@ -239,32 +238,32 @@ export function BackgroundWorkersTab({
       </div>
 
       {/* On-Demand Scheduled Task Triggers */}
-      <div className="rounded-3xl border border-white/80 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
         <div className="flex items-center gap-2">
-          <Cpu className="h-5 w-5 text-[#C69749]" />
-          <h3 className="text-sm font-extrabold text-[#041E42] sm:text-base">
+          <Cpu className="h-5 w-5 shrink-0 text-[#B28336]" />
+          <h3 className="text-sm font-semibold text-[#041E42] sm:text-base">
             On-Demand Background Task Triggers
           </h3>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          Manually enqueue scheduled maintenance tasks into Celery (every
-          manual trigger is recorded in Global Audit Logs).
+          Manually enqueue scheduled maintenance tasks; every trigger is logged
+          in Global Audit Logs.
         </p>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2">
           {MANUAL_TASKS.map((task) => {
             const running = triggeringAlias === task.alias;
             return (
               <div
                 key={task.alias}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 p-4"
+                className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 transition-colors hover:border-[#C69749]"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-extrabold text-[#041E42] sm:text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="text-xs font-semibold text-[#041E42] sm:text-sm">
                       {task.title}
                     </h4>
-                    <span className="rounded-md bg-[#041E42]/8 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#041E42]">
+                    <span className="shrink-0 whitespace-nowrap rounded-md border border-slate-200 bg-[#F6F7F9] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#041E42]">
                       {task.queue}
                     </span>
                   </div>
@@ -277,7 +276,7 @@ export function BackgroundWorkersTab({
                   type="button"
                   disabled={triggerMutation.isPending}
                   onClick={() => triggerMutation.mutate(task.alias)}
-                  className="mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] py-2.5 text-xs font-extrabold text-white transition hover:bg-[#0A2E5C] disabled:opacity-50"
+                  className="mt-4 inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#041E42] py-2 text-xs font-semibold text-white transition hover:bg-[#0A2E5C] active:scale-[0.98] disabled:opacity-50"
                 >
                   {running ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C69749]" />
@@ -294,24 +293,24 @@ export function BackgroundWorkersTab({
 
       {/* Connected Workers & Beat Schedules */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-white/80 bg-white p-4 shadow-2xs">
-          <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#041E42]">
-            <Server className="h-4 w-4 text-[#C69749]" />
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-[#041E42] sm:text-sm">
+            <Server className="h-4 w-4 shrink-0 text-[#B28336]" />
             <span>Worker Transport Diagnostic</span>
           </p>
           {activeWorkers.length === 0 ? (
-            <p className="mt-2 text-xs leading-relaxed text-slate-600">
+            <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
               {health?.diagnostic ||
-                "Remote control ping is disabled or unprobed under the current Redis/Celery configuration."}
+                "Remote control ping is disabled or unprobed under the current broker configuration."}
             </p>
           ) : (
-            <div className="mt-2.5 space-y-1.5">
+            <div className="mt-3 space-y-1.5">
               {activeWorkers.map((w) => (
                 <div
                   key={w}
-                  className="flex items-center gap-2 rounded-xl bg-[#F6F7F9] px-3 py-2 font-mono text-xs font-bold text-[#041E42]"
+                  className="flex items-center gap-2 rounded-xl bg-[#F6F7F9] px-3 py-2 font-mono text-xs font-medium text-[#041E42]"
                 >
-                  <Activity className="h-3.5 w-3.5 text-emerald-600" />
+                  <Activity className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                   <span className="truncate">{w}</span>
                 </div>
               ))}
@@ -319,16 +318,16 @@ export function BackgroundWorkersTab({
           )}
         </div>
 
-        <div className="rounded-2xl border border-white/80 bg-white p-4 shadow-2xs">
-          <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#041E42]">
-            <Clock className="h-4 w-4 text-[#C69749]" />
-            <span>Registered Celery Beat Schedules (IST)</span>
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-[#041E42] sm:text-sm">
+            <Clock className="h-4 w-4 shrink-0 text-[#B28336]" />
+            <span>Registered Beat Schedules (IST)</span>
           </p>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <div className="mt-3 flex flex-wrap gap-1.5">
             {beatSchedules.map((bs) => (
               <span
                 key={bs}
-                className="rounded-lg bg-[#041E42] px-2.5 py-1 font-mono text-[11px] font-bold text-[#C69749]"
+                className="whitespace-nowrap rounded-lg border border-slate-200 bg-[#F6F7F9] px-2.5 py-1 font-mono text-[11px] font-medium text-[#041E42]"
               >
                 {bs}
               </span>

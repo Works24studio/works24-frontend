@@ -10,7 +10,7 @@ function GuardSkeleton() {
     <div className="flex min-h-screen items-center justify-center bg-[#F6F7F9]">
       <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600">
         <Loader2 className="h-5 w-5 animate-spin text-[#041E42]" />
-        <span>Verifying session...</span>
+        <span>Verifying...</span>
       </div>
     </div>
   );

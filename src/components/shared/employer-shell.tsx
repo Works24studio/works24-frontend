@@ -1,203 +1,424 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Briefcase,
   Building2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
   Headphones,
+  Kanban,
+  LayoutDashboard,
+  LogOut,
+  Menu,
   PlusCircle,
+  UserPlus,
   Users,
-  UserSquare2,
+  X,
 } from "lucide-react";
-import { Navbar } from "@/components/shared/navbar";
-import { EmployerGuard } from "@/components/shared/route-guards";
 import { SupportWidgetModal } from "@/components/shared/support-widget-modal";
+import { platformAuthApi } from "@/lib/api/auth";
 import { useAuthStore } from "@/store/auth-store";
+
+interface EmployerNavItem {
+  href: string;
+  label: string;
+  shortLabel: string;
+  section: "hiring" | "organization";
+  agencyOnly?: boolean;
+  icon: typeof LayoutDashboard;
+}
+
+const NAV_ITEMS: EmployerNavItem[] = [
+  {
+    href: "/employer/home",
+    label: "Hiring Overview",
+    shortLabel: "Home",
+    section: "hiring",
+    icon: LayoutDashboard,
+  },
+  {
+    href: "/employer/jobs",
+    label: "Jobs & ATS Pipeline",
+    shortLabel: "ATS",
+    section: "hiring",
+    icon: Kanban,
+  },
+  {
+    href: "/employer/jobs/new",
+    label: "Post a Vacancy",
+    shortLabel: "Post Job",
+    section: "hiring",
+    icon: PlusCircle,
+  },
+  {
+    href: "/employer/applicants",
+    label: "Candidate Applications",
+    shortLabel: "Applicants",
+    section: "hiring",
+    icon: ClipboardList,
+  },
+  {
+    href: "/employer/profile",
+    label: "Organisation Profile",
+    shortLabel: "Profile",
+    section: "organization",
+    icon: Building2,
+  },
+  {
+    href: "/employer/clients",
+    label: "Agency Clients",
+    shortLabel: "Clients",
+    section: "organization",
+    agencyOnly: true,
+    icon: Briefcase,
+  },
+  {
+    href: "/employer/team",
+    label: "Hiring Team",
+    shortLabel: "Team",
+    section: "organization",
+    icon: Users,
+  },
+  {
+    href: "/platform/support",
+    label: "Help & Support",
+    shortLabel: "Support",
+    section: "organization",
+    icon: Headphones,
+  },
+];
 
 export function EmployerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const queryClient = useQueryClient();
-  const { platformUser, activeCompanyId, setActiveCompanyId } = useAuthStore();
+  const router = useRouter();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  const {
+    platformUser,
+    platformRefreshToken,
+    activeCompanyId,
+    setActiveCompanyId,
+    getActiveCompany,
+    clearPlatformSession,
+  } = useAuthStore();
+
+  useEffect(() => {
+    setMobileDrawerOpen(false);
+  }, [pathname]);
 
   const companies = platformUser?.companies ?? [];
-  const activeCompany =
-    companies.find((c) => c.company_id === activeCompanyId) ?? companies[0];
+  const activeCompany = getActiveCompany();
   const isAgency = activeCompany?.account_type === "RECRUITMENT_AGENCY";
 
-  const navItems = [
-    {
-      href: "/employer/jobs",
-      label: "Manage Jobs",
-      shortLabel: "Jobs",
-      icon: Briefcase,
-    },
-    {
-      href: "/employer/jobs/new",
-      label: isAgency ? "Post Client Vacancy" : "Post a Job",
-      shortLabel: "Post Job",
-      icon: PlusCircle,
-    },
-    ...(isAgency
-      ? [
-          {
-            href: "/employer/clients",
-            label: "Client Registry",
-            shortLabel: "Clients",
-            icon: UserSquare2,
-          },
-        ]
-      : []),
-    {
-      href: "/employer/profile",
-      label: "Hiring Profile",
-      shortLabel: "Profile",
-      icon: Building2,
-    },
-    {
-      href: "/employer/team",
-      label: "Recruiter Team",
-      shortLabel: "Team",
-      icon: Users,
-    },
-    {
-      href: "/platform/support",
-      label: "Help & Support",
-      shortLabel: "Support",
-      icon: Headphones,
-    },
-  ];
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => !item.agencyOnly || isAgency
+  );
 
-  const handleWorkspaceSwitch = (nextCompanyId: string) => {
-    setActiveCompanyId(nextCompanyId);
-    queryClient.invalidateQueries({ queryKey: ["employer-"] });
-    queryClient.invalidateQueries();
+  const activeItem =
+    visibleNavItems.find(
+      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+    ) ?? visibleNavItems[0];
+
+  const handleLogout = async () => {
+    setMobileDrawerOpen(false);
+    try {
+      if (platformRefreshToken) {
+        await platformAuthApi.logout(platformRefreshToken);
+      }
+    } finally {
+      clearPlatformSession();
+      router.push("/");
+    }
   };
 
-  return (
-    <EmployerGuard>
-      <div className="min-h-screen bg-[#F6F7F9] pb-20 text-[#041E42] lg:pb-10">
-        <Navbar />
+  const renderSidebarLinks = (isCollapsed: boolean) => {
+    const hiringLinks = visibleNavItems.filter((i) => i.section === "hiring");
+    const orgLinks = visibleNavItems.filter((i) => i.section === "organization");
 
-        <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
-          {/* Workspace Context Strip */}
-          {activeCompany && (
-            <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/95 bg-white px-4 py-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="rounded-lg bg-[#041E42] px-2.5 py-1 text-[11px] font-extrabold text-[#C69749]">
-                  {isAgency ? "RECRUITMENT AGENCY" : "DIRECT EMPLOYER"}
-                </span>
-                <span className="text-sm font-extrabold text-[#041E42]">
-                  {activeCompany.company_name}
-                </span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                    activeCompany.verification_status === "VERIFIED"
-                      ? "bg-emerald-600 text-white"
-                      : activeCompany.verification_status === "REJECTED"
-                        ? "bg-red-600 text-white"
-                        : "bg-amber-500 text-[#041E42]"
-                  }`}
-                >
-                  {activeCompany.verification_status}
-                </span>
-              </div>
-
-              {companies.length > 1 && (
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="workspace-switcher"
-                    className="text-xs font-bold text-slate-500"
-                  >
-                    Workspace:
-                  </label>
-                  <select
-                    id="workspace-switcher"
-                    value={activeCompany.company_id}
-                    onChange={(e) => handleWorkspaceSwitch(e.target.value)}
-                    className="rounded-xl border border-slate-300 bg-[#F6F7F9] px-3 py-1.5 text-xs font-extrabold text-[#041E42] focus:border-[#041E42] focus:outline-none"
-                  >
-                    {companies.map((comp) => (
-                      <option key={comp.company_id} value={comp.company_id}>
-                        {comp.company_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Desktop Sidebar */}
-            <aside className="hidden lg:col-span-3 lg:block">
-              <nav className="sticky top-6 space-y-1.5 rounded-2xl border border-slate-200/95 bg-white p-3 shadow-2xs">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const active =
-                    pathname === item.href ||
-                    (item.href !== "/employer/jobs" &&
-                      pathname.startsWith(item.href));
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition ${
-                        active
-                          ? "bg-[#041E42] text-white shadow-2xs"
-                          : "text-slate-700 hover:bg-slate-100 hover:text-[#041E42]"
-                      }`}
-                    >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          active ? "text-[#C69749]" : "text-slate-400"
-                        }`}
-                      />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            </aside>
-
-            {/* Main Workspace Content */}
-            <main className="lg:col-span-9">{children}</main>
-          </div>
-        </div>
-
-        {/* Mobile Bottom Navigation Bar */}
-        <nav
-          aria-label="Employer mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white px-1 py-2 shadow-lg lg:hidden"
-        >
-          {navItems.slice(0, 5).map((item) => {
+    const renderGroup = (title: string, items: EmployerNavItem[]) => (
+      <div>
+        {!isCollapsed && (
+          <p className="mb-2 px-3 text-[11px] font-medium tracking-wider text-slate-400 uppercase">
+            {title}
+          </p>
+        )}
+        <div className="space-y-1">
+          {items.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-extrabold transition ${
+                title={isCollapsed ? item.label : undefined}
+                className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isCollapsed ? "justify-center" : ""
+                } ${
                   active
-                    ? "bg-[#041E42] text-white"
-                    : "text-slate-600 hover:text-[#041E42]"
+                    ? "bg-white text-[#041E42] shadow-[0_3px_0_0_rgba(198,151,73,0.45)]"
+                    : "text-slate-200 hover:translate-x-0.5 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${
-                    active ? "text-[#C69749]" : "text-slate-500"
+                  className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                    active
+                      ? "text-[#B28336]"
+                      : "text-slate-300 group-hover:text-[#C69749]"
                   }`}
                 />
-                <span>{item.shortLabel}</span>
+                {!isCollapsed && (
+                  <span className="truncate">{item.label}</span>
+                )}
               </Link>
             );
           })}
-        </nav>
-
-        {/* Floating Support Bot & Pop-Up Helpdesk (Scoped to Active Company) */}
-        <SupportWidgetModal companyId={activeCompany?.company_id} />
+        </div>
       </div>
-    </EmployerGuard>
+    );
+
+    return (
+      <div className="flex flex-1 flex-col justify-between gap-6 overflow-y-auto px-3 py-4">
+        <div className="space-y-6">
+          {!isCollapsed && activeCompany && (
+            <div className="rounded-2xl border border-[#C69749]/40 bg-white/[0.07] p-3 shadow-inner">
+              <div suppressHydrationWarning className="flex items-center justify-between gap-2">
+                <span className="truncate text-xs font-semibold text-white">
+                  {activeCompany.company_name}
+                </span>
+                <span className="shrink-0 rounded-md border border-[#C69749]/60 bg-[#C69749]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#E8D5B5]">
+                  {isAgency ? "Agency" : "Employer"}
+                </span>
+              </div>
+
+              {companies.length > 1 && (
+                <select
+                  aria-label="Switch hiring organisation"
+                  value={activeCompanyId || activeCompany.company_id}
+                  onChange={(e) => setActiveCompanyId(e.target.value)}
+                  className="mt-2 w-full rounded-xl border border-white/15 bg-[#0A2E5C] px-2.5 py-1.5 text-xs text-white focus:border-[#C69749] focus:outline-none"
+                >
+                  {companies.map((c) => (
+                    <option key={c.company_id} value={c.company_id}>
+                      {c.company_name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+
+          {renderGroup("Hiring & ATS Pipeline", hiringLinks)}
+          <div className="h-px bg-white/10" />
+          {renderGroup("Workspace & Team", orgLinks)}
+        </div>
+
+        <div className="border-t border-white/10 pt-3">
+          {!isCollapsed && platformUser && (
+            <div className="mb-2.5 rounded-xl bg-white/[0.07] px-3 py-2.5">
+              <p className="truncate text-xs font-medium text-white">
+                {platformUser.full_name || "Hiring Lead"}
+              </p>
+              <p className="truncate text-[11px] text-slate-300">
+                {platformUser.email}
+              </p>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Sign Out"
+            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-red-400/50 hover:bg-red-500/15 hover:text-white ${
+              isCollapsed ? "justify-center" : ""
+            }`}
+          >
+            <LogOut className="h-4 w-4 shrink-0 text-[#C69749]" />
+            {!isCollapsed && <span>Sign Out</span>}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex min-h-dvh w-full bg-[#F4F6FA] text-[#041E42]">
+      <aside
+        className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-[#041E42] text-white transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
+          collapsed ? "w-[78px]" : "w-64"
+        }`}
+      >
+        <div
+          className={`flex h-16 items-center border-b border-white/10 px-3.5 ${
+            collapsed ? "justify-center" : "justify-between"
+          }`}
+        >
+          {!collapsed && (
+            <Link
+              href="/"
+              className="inline-flex h-10 items-center rounded-xl bg-white px-3 py-1.5 shadow-2xs transition-transform duration-150 hover:scale-[1.01]"
+            >
+              <Image
+                src="/images/logo.png"
+                alt="Works24"
+                width={136}
+                height={38}
+                className="h-6 w-auto object-contain"
+                priority
+              />
+            </Link>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20"
+          >
+            {collapsed ? (
+              <ChevronRight className="h-4 w-4 text-[#C69749]" />
+            ) : (
+              <ChevronLeft className="h-4 w-4 text-[#C69749]" />
+            )}
+          </button>
+        </div>
+
+        {renderSidebarLinks(collapsed) } 
+      </aside>
+
+      {mobileDrawerOpen && (
+        <div suppressHydrationWarning className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            onClick={() => setMobileDrawerOpen(false)}
+            className="fixed inset-0 bg-[#041E42]/55 backdrop-blur-xs transition-opacity"
+          />
+          <div className="animate-auth-enter relative z-10 flex h-full w-72 max-w-[82vw] flex-col bg-[#041E42] text-white shadow-2xl">
+            <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+              <Link
+                href="/"
+                className="inline-flex h-10 items-center rounded-xl bg-white px-3 py-1.5"
+              >
+                <Image
+                  src="/images/logo.png"
+                  alt="Works24"
+                  width={136}
+                  height={38}
+                  className="h-6 w-auto object-contain"
+                />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                aria-label="Close navigation menu"
+                className="rounded-xl border border-white/15 bg-white/10 p-2 text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {renderSidebarLinks(false)}
+          </div>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label="Open menu"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-[#041E42] lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium tracking-wider text-slate-400 uppercase">
+                {activeCompany?.company_name
+                  ? `${activeCompany.company_name} · ${isAgency ? "Agency" : "Employer"}`
+                  : "Employer Portal"}
+              </p>
+              <h1 className="truncate text-base font-semibold text-[#041E42] sm:text-lg">
+                {activeItem.label}
+              </h1>
+            </div>
+          </div>
+
+          <div
+            style={{ perspective: "1000px" }}
+            className="flex items-center gap-2"
+          >
+            <Link
+              href="/employer/team"
+              className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#041E42] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#C69749] sm:inline-flex"
+            >
+              <UserPlus className="h-3.5 w-3.5 text-[#B28336]" />
+              <span>Invite Team</span>
+            </Link>
+
+            <Link
+              href="/employer/jobs/new"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#041E42] px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 sm:text-sm"
+            >
+              <PlusCircle className="h-3.5 w-3.5 text-[#C69749]" />
+              <span>Post Job</span>
+            </Link>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+          {children}
+        </main>
+      </div>
+
+      <nav
+        aria-label="Employer mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white px-1 py-1.5 shadow-[0_-4px_16px_rgba(4,30,66,0.06)] lg:hidden"
+      >
+        {(
+          [
+            { href: "/employer/home", label: "Home", icon: LayoutDashboard },
+            { href: "/employer/jobs", label: "ATS", icon: Kanban },
+            { href: "/employer/jobs/new", label: "Post", icon: PlusCircle },
+            {
+              href: isAgency ? "/employer/clients" : "/employer/applicants",
+              label: isAgency ? "Clients" : "Pipeline",
+              icon: isAgency ? Briefcase : ClipboardList,
+            },
+            { href: "/employer/profile", label: "Profile", icon: Building2 },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active =
+            pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-all duration-150 ${
+                active
+                  ? "bg-[#041E42] text-white shadow-2xs"
+                  : "text-slate-600 hover:text-[#041E42]"
+              }`}
+            >
+              <Icon
+                className={`h-4 w-4 ${
+                  active ? "text-[#C69749]" : "text-slate-500"
+                }`}
+              />
+              <span className="truncate">{tab.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <SupportWidgetModal />
+    </div>
   );
 }

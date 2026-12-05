@@ -1,79 +1,342 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   Bookmark,
   Briefcase,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   FileCheck2,
   Headphones,
   LayoutDashboard,
+  LogOut,
+  Menu,
+  Search,
   UserCog,
+  X,
 } from "lucide-react";
-import { Navbar } from "@/components/shared/navbar";
 import { CandidateGuard } from "@/components/shared/route-guards";
 import { SupportWidgetModal } from "@/components/shared/support-widget-modal";
+import { platformAuthApi } from "@/lib/api/auth";
+import { useAuthStore } from "@/store/auth-store";
 
-const NAV_ITEMS = [
-  { href: "/candidate/home", label: "Career Home", shortLabel: "Home", icon: LayoutDashboard },
-  { href: "/candidate/profile", label: "My Profile", shortLabel: "Profile", icon: UserCog },
-  { href: "/candidate/cv-tools", label: "CV & 100-Pt Sync", shortLabel: "CV Sync", icon: FileCheck2 },
-  { href: "/candidate/applications", label: "Applications", shortLabel: "Applied", icon: Briefcase },
-  { href: "/candidate/saved-jobs", label: "Saved Jobs", shortLabel: "Saved", icon: Bookmark },
-  { href: "/candidate/alerts", label: "Job Alerts", shortLabel: "Alerts", icon: Bell },
-  { href: "/candidate/visibility", label: "Visibility", shortLabel: "Privacy", icon: Eye },
-  { href: "/platform/support", label: "Help & Support", shortLabel: "Support", icon: Headphones },
+interface CandidateNavItem {
+  href: string;
+  label: string;
+  shortLabel: string;
+  section: "workspace" | "discovery";
+  icon: typeof LayoutDashboard;
+}
+
+const NAV_ITEMS: CandidateNavItem[] = [
+  {
+    href: "/candidate/home",
+    label: "Career Home",
+    shortLabel: "Home",
+    section: "workspace",
+    icon: LayoutDashboard,
+  },
+  {
+    href: "/candidate/profile",
+    label: "My Profile",
+    shortLabel: "Profile",
+    section: "workspace",
+    icon: UserCog,
+  },
+  {
+    href: "/candidate/cv-tools",
+    label: "Works24 Pulse & CV",
+    shortLabel: "CV Pulse",
+    section: "workspace",
+    icon: FileCheck2,
+  },
+  {
+    href: "/candidate/applications",
+    label: "Applications",
+    shortLabel: "Applied",
+    section: "workspace",
+    icon: Briefcase,
+  },
+  {
+    href: "/jobs",
+    label: "Browse Jobs",
+    shortLabel: "Jobs",
+    section: "discovery",
+    icon: Search,
+  },
+  {
+    href: "/candidate/saved-jobs",
+    label: "Saved Jobs",
+    shortLabel: "Saved",
+    section: "discovery",
+    icon: Bookmark,
+  },
+  {
+    href: "/candidate/alerts",
+    label: "Job Alerts",
+    shortLabel: "Alerts",
+    section: "discovery",
+    icon: Bell,
+  },
+  {
+    href: "/candidate/visibility",
+    label: "Visibility & Privacy",
+    shortLabel: "Privacy",
+    section: "discovery",
+    icon: Eye,
+  },
+  {
+    href: "/platform/support",
+    label: "Help & Support",
+    shortLabel: "Support",
+    section: "discovery",
+    icon: Headphones,
+  },
 ];
 
 export function CandidateShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  const { platformUser, platformRefreshToken, clearPlatformSession } =
+    useAuthStore();
+
+  useEffect(() => {
+    setMobileDrawerOpen(false);
+  }, [pathname]);
+
+  const activeItem =
+    NAV_ITEMS.find((item) => pathname.startsWith(item.href)) ?? NAV_ITEMS[0];
+
+  const handleLogout = async () => {
+    setMobileDrawerOpen(false);
+    try {
+      if (platformRefreshToken) {
+        await platformAuthApi.logout(platformRefreshToken);
+      }
+    } finally {
+      clearPlatformSession();
+      router.push("/");
+    }
+  };
+
+  const renderSidebarLinks = (isCollapsed: boolean) => {
+    const workspaceLinks = NAV_ITEMS.filter((i) => i.section === "workspace");
+    const discoveryLinks = NAV_ITEMS.filter((i) => i.section === "discovery");
+
+    const renderGroup = (title: string, items: CandidateNavItem[]) => (
+      <div>
+        {!isCollapsed && (
+          <p className="mb-2 px-3 text-[11px] font-medium tracking-wider text-slate-400 uppercase">
+            {title}
+          </p>
+        )}
+        <div className="space-y-1">
+          {items.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={isCollapsed ? item.label : undefined}
+                className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isCollapsed ? "justify-center" : ""
+                } ${
+                  active
+                    ? "bg-white text-[#041E42] shadow-xs"
+                    : "text-slate-200 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Icon
+                  className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                    active
+                      ? "text-[#B28336]"
+                      : "text-slate-300 group-hover:text-[#C69749]"
+                  }`}
+                />
+                {!isCollapsed && (
+                  <span className="truncate">{item.label}</span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    );
+
+    return (
+      <div className="flex flex-1 flex-col justify-between gap-6 overflow-y-auto px-3 py-4">
+        <div className="space-y-6">
+          {renderGroup("Career Studio", workspaceLinks)}
+          <div className="h-px bg-white/10" />
+          {renderGroup("Discovery & Settings", discoveryLinks)}
+        </div>
+
+        {/* Bottom Profile & Sign Out Card */}
+        <div className="border-t border-white/10 pt-3">
+          {!isCollapsed && platformUser && (
+            <div className="mb-2.5 rounded-xl bg-white/[0.07] px-3 py-2.5">
+              <p className="truncate text-xs font-medium text-white">
+                {platformUser.full_name || "Job Seeker"}
+              </p>
+              <p className="truncate text-[11px] text-slate-300">
+                {platformUser.email}
+              </p>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Sign Out"
+            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-red-400/50 hover:bg-red-500/15 hover:text-white ${
+              isCollapsed ? "justify-center" : ""
+            }`}
+          >
+            <LogOut className="h-4 w-4 shrink-0 text-[#C69749]" />
+            {!isCollapsed && <span>Sign Out</span>}
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <CandidateGuard>
-      <div className="min-h-screen bg-[#F6F7F9] pb-20 text-[#041E42] lg:pb-10">
-        <Navbar />
+      <div className="flex min-h-dvh w-full bg-[#F4F6FA] text-[#041E42]">
+        {/* Persistent Corporate Left Sidebar (Desktop) */}
+        <aside
+          className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-[#041E42] text-white transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
+            collapsed ? "w-[78px]" : "w-64"
+          }`}
+        >
+          {/* Brand Header */}
+          <div
+            className={`flex h-16 items-center border-b border-white/10 px-3.5 ${
+              collapsed ? "justify-center" : "justify-between"
+            }`}
+          >
+            {!collapsed && (
+              <Link
+                href="/"
+                className="inline-flex h-10 items-center rounded-xl bg-white px-3 py-1.5 shadow-2xs transition-transform duration-150 hover:scale-[1.01]"
+              >
+                <Image
+                  src="/images/logo.png"
+                  alt="Works24"
+                  width={136}
+                  height={38}
+                  className="h-6 w-auto object-contain"
+                  priority
+                />
+              </Link>
+            )}
 
-        <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Desktop Left Navigation Rail */}
-            <aside className="hidden lg:col-span-3 lg:block">
-              <nav className="sticky top-6 space-y-1.5 rounded-2xl border border-slate-200/95 bg-white p-3 shadow-2xs">
-                {NAV_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const active = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition ${
-                        active
-                          ? "bg-[#041E42] text-white shadow-2xs"
-                          : "text-slate-700 hover:bg-slate-100 hover:text-[#041E42]"
-                      }`}
-                    >
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          active ? "text-[#C69749]" : "text-slate-400"
-                        }`}
-                      />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            </aside>
-
-            {/* Main Workspace Content */}
-            <main className="lg:col-span-9">{children}</main>
+            <button
+              type="button"
+              onClick={() => setCollapsed((prev) => !prev)}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20"
+            >
+              {collapsed ? (
+                <ChevronRight className="h-4 w-4 text-[#C69749]" />
+              ) : (
+                <ChevronLeft className="h-4 w-4 text-[#C69749]" />
+              )}
+            </button>
           </div>
+
+          {renderSidebarLinks(collapsed)}
+        </aside>
+
+        {/* Mobile Slide-Over Drawer */}
+        {mobileDrawerOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              onClick={() => setMobileDrawerOpen(false)}
+              className="fixed inset-0 bg-[#041E42]/55 backdrop-blur-xs transition-opacity"
+            />
+            <div className="animate-auth-enter relative z-10 flex h-full w-72 max-w-[82vw] flex-col bg-[#041E42] text-white shadow-2xl">
+              <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+                <Link
+                  href="/"
+                  className="inline-flex h-10 items-center rounded-xl bg-white px-3 py-1.5"
+                >
+                  <Image
+                    src="/images/logo.png"
+                    alt="Works24"
+                    width={136}
+                    height={38}
+                    className="h-6 w-auto object-contain"
+                  />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="rounded-xl border border-white/15 bg-white/10 p-2 text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {renderSidebarLinks(false)}
+            </div>
+          </div>
+        )}
+
+        {/* Right Workspace Area */}
+        <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-8">
+          {/* Sticky Top Workspace Header */}
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(true)}
+                aria-label="Open menu"
+                className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-[#041E42] lg:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium tracking-wider text-slate-400 uppercase">
+                  Candidate Portal
+                </p>
+                <h1 className="truncate text-base font-semibold text-[#041E42] sm:text-lg">
+                  {activeItem.label}
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <Link
+                href="/jobs"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-3.5 py-1.5 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:text-sm"
+              >
+                <Search className="h-3.5 w-3.5 text-[#B28336]" />
+                <span>Explore Jobs</span>
+              </Link>
+            </div>
+          </header>
+
+          {/* Main Content Container */}
+          <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+            {children}
+          </main>
         </div>
 
-        {/* Mobile Bottom Navigation Bar */}
+        {/* Mobile Bottom Tab Bar */}
         <nav
           aria-label="Candidate mobile navigation"
-          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white px-1 py-2 shadow-lg lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white px-1 py-1.5 shadow-[0_-4px_16px_rgba(4,30,66,0.06)] lg:hidden"
         >
           {NAV_ITEMS.slice(0, 5).map((item) => {
             const Icon = item.icon;
@@ -82,7 +345,7 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-extrabold transition ${
+                className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-colors ${
                   active
                     ? "bg-[#041E42] text-white"
                     : "text-slate-600 hover:text-[#041E42]"
@@ -93,13 +356,12 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
                     active ? "text-[#C69749]" : "text-slate-500"
                   }`}
                 />
-                <span>{item.shortLabel}</span>
+                <span className="truncate">{item.shortLabel}</span>
               </Link>
             );
           })}
         </nav>
 
-        {/* Floating Support Bot & Pop-Up Helpdesk */}
         <SupportWidgetModal />
       </div>
     </CandidateGuard>

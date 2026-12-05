@@ -1,24 +1,19 @@
 import { apiRequest } from "@/lib/api/client";
-
-export interface AdminProfileSummary {
-  id: string;
-  email: string;
-  account_status: "ACTIVE" | "SUSPENDED";
-  roles: string[];
-  permissions: string[];
-  created_at: string;
-}
-
-export interface AdminTokenResponse {
-  access_token: string;
-  refresh_token: string;
-  token_type: string;
-  expires_in: number;
-  admin: AdminProfileSummary;
-}
+import type {
+  AdminForgotPasswordRequest,
+  AdminForgotPasswordVerifyOtpRequest,
+  AdminLoginRequest,
+  AdminLogoutRequest,
+  AdminProfileSummary,
+  AdminRefreshRequest,
+  AdminResetPasswordRequest,
+  AdminResetPasswordVerifyResponse,
+  AdminStatusMessageResponse,
+  AdminTokenResponse,
+} from "@/types/admin-auth";
 
 export const adminAuthApi = {
-  login: (payload: { email: string; password: string }) =>
+  login: (payload: AdminLoginRequest) =>
     apiRequest<AdminTokenResponse>("/admin/auth/login", {
       method: "POST",
       body: payload,
@@ -26,45 +21,49 @@ export const adminAuthApi = {
       skipAuth: true,
     }),
 
-  me: () =>
-    apiRequest<AdminProfileSummary>("/admin/auth/me", {
-      method: "GET",
+  refresh: (refreshToken: string) =>
+    apiRequest<AdminTokenResponse>("/admin/auth/refresh", {
+      method: "POST",
+      body: { refresh_token: refreshToken } satisfies AdminRefreshRequest,
       realm: "admin",
+      skipAuth: true,
     }),
 
   logout: (refreshToken: string) =>
     apiRequest<void>("/admin/auth/logout", {
       method: "POST",
-      body: { refresh_token: refreshToken },
+      body: { refresh_token: refreshToken } satisfies AdminLogoutRequest,
       realm: "admin",
     }),
 
-  forgotPassword: (email: string) =>
-    apiRequest<{ message: string }>("/admin/auth/forgot-password", {
-      method: "POST",
-      body: { email },
+  getMe: () =>
+    apiRequest<AdminProfileSummary>("/admin/auth/me", {
+      method: "GET",
       realm: "admin",
-      skipAuth: true,
+      redirectGuestOn401: true,
     }),
 
-  verifyResetOtp: (payload: { email: string; code: string }) =>
-    apiRequest<{
-      reset_token: string;
-      expires_in_seconds: number;
-      message: string;
-    }>("/admin/auth/forgot-password/verify-otp", {
+  forgotPassword: (payload: AdminForgotPasswordRequest) =>
+    apiRequest<AdminStatusMessageResponse>("/admin/auth/forgot-password", {
       method: "POST",
       body: payload,
       realm: "admin",
       skipAuth: true,
     }),
 
-  resetPassword: (payload: {
-    reset_token: string;
-    new_password: string;
-    confirm_password: string;
-  }) =>
-    apiRequest<{ message: string }>("/admin/auth/reset-password", {
+  verifyForgotPasswordOtp: (payload: AdminForgotPasswordVerifyOtpRequest) =>
+    apiRequest<AdminResetPasswordVerifyResponse>(
+      "/admin/auth/forgot-password/verify-otp",
+      {
+        method: "POST",
+        body: payload,
+        realm: "admin",
+        skipAuth: true,
+      }
+    ),
+
+  resetPassword: (payload: AdminResetPasswordRequest) =>
+    apiRequest<AdminStatusMessageResponse>("/admin/auth/reset-password", {
       method: "POST",
       body: payload,
       realm: "admin",

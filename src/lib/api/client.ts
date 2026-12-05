@@ -10,7 +10,12 @@ export class ApiClientError extends Error {
   code?: string;
   raw?: ApiErrorPayload;
 
-  constructor(message: string, status: number, code?: string, raw?: ApiErrorPayload) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    raw?: ApiErrorPayload
+  ) {
     super(message);
     this.name = "ApiClientError";
     this.status = status;
@@ -25,7 +30,10 @@ export function extractApiErrorMessage(error: unknown): string {
   return "Network error. Please check your connection and try again.";
 }
 
-function parseBackendError(payload: ApiErrorPayload | null, fallback: string): {
+function parseBackendError(
+  payload: ApiErrorPayload | null,
+  fallback: string
+): {
   message: string;
   code?: string;
 } {
@@ -38,7 +46,7 @@ function parseBackendError(payload: ApiErrorPayload | null, fallback: string): {
     const field = first.loc?.[first.loc.length - 1];
     return {
       message: field ? `${String(field)}: ${first.msg}` : first.msg,
-      code: "VALIDATION_ERROR",
+      code: payload.code ?? "VALIDATION_ERROR",
     };
   }
   if (payload.message) return { message: payload.message, code: payload.code };
@@ -169,7 +177,10 @@ export async function apiRequest<T>(
 
     // Matches backend require_company_permission(..., Header(alias="X-Company-ID"))
     if (realm === "platform" && endpoint.startsWith("/platform/employer")) {
-      const companyId = companyIdOverride ?? store.activeCompanyId;
+      const companyId =
+        companyIdOverride ??
+        store.activeCompanyId ??
+        store.getActiveCompany()?.company_id;
       if (companyId) {
         headers.set("X-Company-ID", companyId);
       }
@@ -194,7 +205,10 @@ export async function apiRequest<T>(
   const isAuthEndpoint =
     endpoint.includes("/auth/login") ||
     endpoint.includes("/auth/refresh") ||
-    endpoint.includes("/auth/register");
+    endpoint.includes("/auth/register") ||
+    endpoint.includes("/auth/otp") ||
+    endpoint.includes("/auth/forgot-password") ||
+    endpoint.includes("/auth/reset-password");
 
   if (response.status === 401 && !skipAuth && !isAuthEndpoint) {
     const newAccessToken = await refreshRealmToken(realm);
@@ -223,17 +237,6 @@ export async function apiRequest<T>(
       errorPayload = await response.json();
     } catch {
       errorPayload = null;
-    }
-
-    if (
-      response.status === 401 &&
-      redirectGuestOn401 &&
-      typeof window !== "undefined"
-    ) {
-      const returnUrl = encodeURIComponent(
-        window.location.pathname + window.location.search
-      );
-      window.location.href = `/login?redirect=${returnUrl}`;
     }
 
     const parsed = parseBackendError(

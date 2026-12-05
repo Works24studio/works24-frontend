@@ -41,6 +41,7 @@ export interface HiringProfileResponse {
   recruiter_team_size?: string | null;
 
   is_authorized: boolean;
+  can_create_jobs?: boolean;
   next_cta_label: string;
   created_at: string;
   updated_at: string;

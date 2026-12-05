@@ -48,14 +48,16 @@ export function CvIntelligenceTab({
       queryClient.invalidateQueries({ queryKey: ["admin-cv-telemetry"] });
       onToast({
         type: "success",
-        title: "Resume Re-Parsed",
-        message: `${updated.full_name}'s CV re-analyzed (Quality: ${updated.quality_score ?? "—"}).`,
+        title: "Resume Re-Checked",
+        message: `${updated.full_name}'s resume was re-checked (Quality: ${
+          updated.cv_quality_score ?? "—"
+        }).`,
       });
     },
     onError: (err) =>
       onToast({
         type: "error",
-        title: "Re-Analysis Failed",
+        title: "Resume Check Failed",
         message: extractApiErrorMessage(err),
       }),
   });
@@ -65,44 +67,42 @@ export function CvIntelligenceTab({
 
   return (
     <div className="space-y-4">
-      {/* CV Intelligence Telemetry KPIs */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+      {/* CV Summary Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
           {
-            label: "Analyzed Resumes",
-            value: tel?.total_analyzed_cvs ?? 0,
+            label: "Profiles Checked",
+            value: tel?.with_cv_count ?? tel?.total_profiles ?? 0,
+          },
+          {
+            label: "Total Profiles",
+            value: tel?.total_profiles ?? 0,
           },
           {
             label: "Unreadable PDFs",
             value: tel?.unreadable_cv_count ?? 0,
           },
           {
-            label: "Avg CV Quality",
+            label: "Avg Resume Quality",
             value:
-              tel?.average_quality_score != null
-                ? `${tel.average_quality_score}/10`
+              tel?.avg_quality_score != null
+                ? `${tel.avg_quality_score}/10`
                 : "—",
           },
           {
-            label: "Avg 100-Pt Match",
+            label: "Avg Profile Match",
             value:
-              tel?.average_match_percentage != null
-                ? `${tel.average_match_percentage}%`
-                : "—",
-          },
-          {
-            label: "Sync Commits",
-            value: tel?.total_sync_commits_logged ?? 0,
+              tel?.avg_match_score != null ? `${tel.avg_match_score}%` : "—",
           },
         ].map((card) => (
           <div
             key={card.label}
-            className="rounded-2xl border border-white/80 bg-white p-3.5 shadow-2xs"
+            className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#C69749]"
           >
-            <p className="text-[10px] font-extrabold uppercase text-slate-500">
+            <p className="text-[11px] font-medium text-slate-500">
               {card.label}
             </p>
-            <p className="mt-1 text-xl font-extrabold text-[#041E42]">
+            <p className="mt-1 text-xl font-semibold text-[#041E42] tabular-nums">
               {card.value}
             </p>
           </div>
@@ -110,15 +110,15 @@ export function CvIntelligenceTab({
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-white/80 bg-white p-3.5 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search candidate, email, filename, or SHA-256..."
-            className="w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 pl-9 text-xs text-[#041E42] sm:text-sm"
+            placeholder="Search by candidate name, email, or resume file..."
+            className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9] py-2 pr-3.5 pl-10 text-xs text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -129,9 +129,9 @@ export function CvIntelligenceTab({
               e.target.value as "ALL" | "READABLE" | "UNREADABLE"
             )
           }
-          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-extrabold text-[#041E42]"
+          className="rounded-xl border border-slate-300 bg-[#F6F7F9] px-3.5 py-2 text-xs font-medium text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none sm:text-sm"
         >
-          <option value="ALL">All Parsed Resumes</option>
+          <option value="ALL">All Resumes</option>
           <option value="READABLE">Readable Only</option>
           <option value="UNREADABLE">Unreadable / Scanned PDFs</option>
         </select>
@@ -139,50 +139,57 @@ export function CvIntelligenceTab({
 
       {/* Analyses List */}
       {analysesQuery.isLoading ? (
-        <div className="space-y-2.5 rounded-2xl bg-white p-4">
+        <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="h-16 animate-pulse rounded-xl bg-slate-100"
+              className="h-16 animate-pulse rounded-xl bg-[#F6F7F9]"
             />
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-2xl bg-white p-10 text-center text-sm font-extrabold text-[#041E42]">
-          No CV analysis records match this filter.
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs font-medium text-[#041E42] sm:text-sm">
+          No resume check records match this filter.
         </div>
       ) : (
         <div className="space-y-2.5">
           {rows.map((r) => (
             <div
-              key={r.analysis_id}
-              className="flex flex-col justify-between gap-3 rounded-2xl border border-white/80 bg-white p-4 shadow-2xs sm:flex-row sm:items-center"
+              key={r.profile_id}
+              className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#C69749] sm:flex-row sm:items-center"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-sm font-extrabold text-[#041E42]">
+                  <h3 className="text-sm font-semibold text-[#041E42]">
                     {r.full_name}
-                  </h4>
+                  </h3>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                      r.is_readable
-                        ? "bg-emerald-600 text-white"
-                        : "bg-red-600 text-white"
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                      r.is_readable !== false
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        : "border-red-200 bg-red-50 text-red-700"
                     }`}
                   >
-                    {r.is_readable ? "Readable" : "Unreadable Scan"}
+                    {r.is_readable !== false ? "Readable" : "Unreadable Scan"}
                   </span>
-                  {r.header_badge && (
-                    <span className="rounded-full bg-[#C69749] px-2.5 py-0.5 text-[10px] font-extrabold text-[#041E42]">
-                      {r.header_badge}
+                  {r.sync_badge && (
+                    <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
+                      {r.sync_badge}
                     </span>
                   )}
                 </div>
 
                 <p className="truncate text-xs text-slate-600">
-                  {r.cv_filename || "resume"} ({r.file_ext.toUpperCase()}) •
-                  Quality: <strong>{r.quality_score ?? "—"}</strong> • Match:{" "}
-                  <strong>{r.match_percentage ?? "—"}%</strong>
+                  {r.cv_filename || "Resume"} · Quality:{" "}
+                  <strong className="text-[#041E42]">
+                    {r.cv_quality_score != null
+                      ? `${r.cv_quality_score}/10`
+                      : "—"}
+                  </strong>{" "}
+                  · Match:{" "}
+                  <strong className="text-[#041E42]">
+                    {r.cv_match_score != null ? `${r.cv_match_score}%` : "—"}
+                  </strong>
                 </p>
               </div>
 
@@ -190,7 +197,7 @@ export function CvIntelligenceTab({
                 <button
                   type="button"
                   onClick={() => onOpenCandidateResume(r.profile_id)}
-                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-3.5 py-2 text-xs font-extrabold text-white"
+                  className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-3.5 py-2 text-xs font-medium text-white transition-all duration-150 hover:bg-[#0A2E5C] active:scale-[0.98]"
                 >
                   <FileText className="h-3.5 w-3.5 text-[#C69749]" />
                   <span>Inspect</span>
@@ -200,10 +207,14 @@ export function CvIntelligenceTab({
                   type="button"
                   disabled={reanalyzeMutation.isPending}
                   onClick={() => reanalyzeMutation.mutate(r.profile_id)}
-                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#C69749] px-3.5 py-2 text-xs font-extrabold text-[#041E42]"
+                  className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3.5 py-2 text-xs font-medium text-[#9A6F26] transition-all duration-150 hover:bg-[#C69749] hover:text-[#041E42] active:scale-[0.98] disabled:opacity-50"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Re-Parse</span>
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${
+                      reanalyzeMutation.isPending ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span>Re-Check</span>
                 </button>
               </div>
             </div>

@@ -16,11 +16,11 @@ export interface AtsInterviewDetails {
 }
 
 export interface AtsCandidateSummary {
-  profile_id: string;
+  profile_id?: string;
   full_name: string;
   headline?: string | null;
   current_city?: string | null;
-  experience_mode: "FRESHER" | "EXPERIENCED";
+  experience_mode?: "FRESHER" | "EXPERIENCED" | string;
   total_experience_months: number;
   total_experience_label: string;
   latest_role?: string | null;
@@ -60,6 +60,9 @@ export interface AtsApplicantItem {
   ai_match_score?: number | null;
   ai_match_summary?: string | null;
   skill_gap?: {
+    auth_required?: boolean;
+    matched_count?: number;
+    total_required_count?: number;
     matched_skills?: string[];
     missing_skills?: string[];
     summary_copy?: string;

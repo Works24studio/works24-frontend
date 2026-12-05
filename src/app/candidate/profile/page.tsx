@@ -26,23 +26,23 @@ import type {
 
 function ProfileFormSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {[1, 2, 3].map((section) => (
         <div
           key={section}
-          className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6"
+          className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7"
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div className="space-y-2">
               <div className="h-5 w-48 animate-pulse rounded-lg bg-slate-200" />
-              <div className="h-3 w-64 animate-pulse rounded-md bg-slate-100" />
+              <div className="h-3.5 w-64 animate-pulse rounded-md bg-slate-100" />
             </div>
             <div className="h-8 w-28 animate-pulse rounded-xl bg-slate-200" />
           </div>
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             {[1, 2, 3, 4].map((field) => (
               <div key={field} className="space-y-2">
-                <div className="h-3 w-24 animate-pulse rounded bg-slate-200" />
+                <div className="h-3.5 w-24 animate-pulse rounded bg-slate-200" />
                 <div className="h-11 w-full animate-pulse rounded-xl bg-slate-100" />
               </div>
             ))}
@@ -68,7 +68,9 @@ export default function CandidateProfilePage() {
 
   const [initialized, setInitialized] = useState(false);
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>("FRESHER");
-  const [currentEmploymentStatus, setCurrentEmploymentStatus] = useState<EmploymentStatus | "">("");
+  const [currentEmploymentStatus, setCurrentEmploymentStatus] = useState<
+    EmploymentStatus | ""
+  >("");
   const [fullName, setFullName] = useState("");
   const [currentCity, setCurrentCity] = useState("");
   const [headline, setHeadline] = useState("");
@@ -81,15 +83,21 @@ export default function CandidateProfilePage() {
   const [projects, setProjects] = useState<CandidateProjectItem[]>([]);
   const [educations, setEducations] = useState<CandidateEducationItem[]>([]);
   const [skills, setSkills] = useState<CandidateSkillItem[]>([]);
-  const [certifications, setCertifications] = useState<CandidateCertificationItem[]>([]);
+  const [certifications, setCertifications] = useState<
+    CandidateCertificationItem[]
+  >([]);
 
   const [preferredJobRoles, setPreferredJobRoles] = useState<string[]>([]);
   const [preferredIndustries, setPreferredIndustries] = useState<string[]>([]);
   const [workMode, setWorkMode] = useState<WorkMode | "">("");
-  const [preferredWorkLocations, setPreferredWorkLocations] = useState<string[]>([]);
+  const [preferredWorkLocations, setPreferredWorkLocations] = useState<string[]>(
+    []
+  );
   const [expectedCtcMin, setExpectedCtcMin] = useState("");
   const [expectedCtcMax, setExpectedCtcMax] = useState("");
-  const [availabilityType, setAvailabilityType] = useState<AvailabilityType | "">("");
+  const [availabilityType, setAvailabilityType] = useState<
+    AvailabilityType | ""
+  >("");
   const [noticePeriodDays, setNoticePeriodDays] = useState("");
   const [availableFromDate, setAvailableFromDate] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(true);
@@ -133,12 +141,14 @@ export default function CandidateProfilePage() {
     setWorkMode(p.work_mode ?? "");
     setPreferredWorkLocations(p.preferred_work_locations ?? []);
     setExpectedCtcMin(
-      p.expected_annual_ctc_min !== null && p.expected_annual_ctc_min !== undefined
+      p.expected_annual_ctc_min !== null &&
+        p.expected_annual_ctc_min !== undefined
         ? String(p.expected_annual_ctc_min)
         : ""
     );
     setExpectedCtcMax(
-      p.expected_annual_ctc_max !== null && p.expected_annual_ctc_max !== undefined
+      p.expected_annual_ctc_max !== null &&
+        p.expected_annual_ctc_max !== undefined
         ? String(p.expected_annual_ctc_max)
         : ""
     );
@@ -195,14 +205,15 @@ export default function CandidateProfilePage() {
       setToast({
         type: "success",
         title: "Draft Saved",
-        message: res.message || "Draft saved. You can finish your profile later.",
+        message:
+          res.message || "Your draft is saved—pick up right where you left off.",
       });
       queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
     },
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Draft Save Failed",
+        title: "Could Not Save Draft",
         message: extractApiErrorMessage(err),
       });
     },
@@ -214,7 +225,7 @@ export default function CandidateProfilePage() {
       setToast({
         type: "success",
         title: "Profile Published",
-        message: "Your Job Seeker profile is live and visible to verified employers.",
+        message: "Your profile is live and visible to verified employers.",
       });
       queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
       queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
@@ -222,7 +233,7 @@ export default function CandidateProfilePage() {
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Validation Error",
+        title: "Please Check Required Fields",
         message: extractApiErrorMessage(err),
       });
     },
@@ -232,36 +243,35 @@ export default function CandidateProfilePage() {
 
   return (
     <CandidateShell>
-      {/* Smooth Slide-In Side Notification Pop-Up */}
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
-      <div className="space-y-6">
-        {/* Top Profile Header Bar */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="animate-auth-enter space-y-5">
+        {/* Top Profile Header */}
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-extrabold text-[#041E42] sm:text-2xl">
+              <h2 className="text-xl font-semibold text-[#041E42] sm:text-2xl">
                 Job Seeker Profile
-              </h1>
+              </h2>
               {profile && (
-                <span className="rounded-full bg-[#041E42] px-3 py-1 text-xs font-extrabold text-[#C69749]">
+                <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-3 py-0.5 text-xs font-medium text-[#9A6F26]">
                   {profile.completeness_score}% Complete
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
               {profile?.profile_status === "ACTIVE"
-                ? "Active Profile • Visible to verified hiring teams"
-                : "Draft Mode • Hidden from employers until you publish"}
+                ? "Active Profile · Visible to verified hiring teams"
+                : "Draft Mode · Hidden from employers until you publish"}
             </p>
           </div>
 
           <Link
             href="/candidate/cv-tools"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C69749] px-4 py-2.5 text-xs font-extrabold text-[#041E42] shadow-2xs transition hover:bg-[#B28336] sm:w-auto"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:w-auto sm:text-sm"
           >
-            <FileCheck2 className="h-4 w-4" />
-            <span>Upload &amp; Sync CV</span>
+            <FileCheck2 className="h-4 w-4 text-[#B28336]" />
+            <span>Upload &amp; Sync Resume</span>
           </Link>
         </div>
 
@@ -335,9 +345,9 @@ export default function CandidateProfilePage() {
               formOptions={optionsQuery.data}
             />
 
-            {/* Terms & Dual Solid Save Action Bar */}
-            <div className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
-              <label className="flex items-start gap-2.5 text-xs font-medium text-slate-700">
+            {/* Confirmation & Save Bar */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-700 sm:text-sm">
                 <input
                   type="checkbox"
                   checked={acceptedTerms}
@@ -349,14 +359,14 @@ export default function CandidateProfilePage() {
                   to Works24&apos;s{" "}
                   <Link
                     href="/terms"
-                    className="font-bold text-[#041E42] underline"
+                    className="font-medium text-[#041E42] underline"
                   >
                     Terms of Use
                   </Link>{" "}
                   and{" "}
                   <Link
                     href="/privacy"
-                    className="font-bold text-[#041E42] underline"
+                    className="font-medium text-[#041E42] underline"
                   >
                     Privacy Policy
                   </Link>
@@ -369,12 +379,12 @@ export default function CandidateProfilePage() {
                   type="button"
                   disabled={draftMutation.isPending || publishMutation.isPending}
                   onClick={() => draftMutation.mutate()}
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#C69749] px-6 py-3 text-xs font-extrabold text-[#041E42] shadow-2xs transition hover:bg-[#B28336] disabled:opacity-60 sm:w-auto sm:text-sm"
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-6 py-2.5 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {draftMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Save className="h-4 w-4" />
+                    <Save className="h-4 w-4 text-[#B28336]" />
                   )}
                   <span>Save as Draft</span>
                 </button>
@@ -383,7 +393,7 @@ export default function CandidateProfilePage() {
                   type="button"
                   disabled={draftMutation.isPending || publishMutation.isPending}
                   onClick={() => publishMutation.mutate()}
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-7 py-3 text-xs font-extrabold text-white shadow-md shadow-[#041E42]/20 transition hover:bg-[#0A2E5C] disabled:opacity-60 sm:w-auto sm:text-sm"
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-7 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {publishMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

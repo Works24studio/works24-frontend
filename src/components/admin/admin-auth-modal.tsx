@@ -1,91 +1,120 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
+  Lock,
+  Mail,
   ShieldCheck,
   X,
 } from "lucide-react";
 import { adminAuthApi } from "@/lib/api/admin-auth";
 import { extractApiErrorMessage } from "@/lib/api/client";
 import { useAuthStore } from "@/store/auth-store";
-import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 
-type AuthViewMode = "LOGIN" | "FORGOT_EMAIL" | "FORGOT_OTP" | "RESET_PASSWORD";
+type AuthStep =
+  | "login"
+  | "forgot_email"
+  | "forgot_otp"
+  | "reset_password"
+  | "reset_done";
 
 interface AdminAuthModalProps {
-  isOpen: boolean;
-  onClose?: () => void;
-  onSuccess?: () => void;
+  isOpen?: boolean;
+  variant?: "modal" | "inline";
   dismissible?: boolean;
+  onClose?: () => void;
+  onSuccess?: (nextRoute?: string) => void;
 }
 
 export function AdminAuthModal({
-  isOpen,
+  isOpen = true,
+  variant = "modal",
+  dismissible = true,
   onClose,
   onSuccess,
-  dismissible = true,
 }: AdminAuthModalProps) {
-  const setAdminSession = useAuthStore((s) => s.setAdminSession);
+  const router = useRouter();
+  const { setAdminSession } = useAuthStore();
 
-  const [mounted, setMounted] = useState(false);
-  const [view, setView] = useState<AuthViewMode>("LOGIN");
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [toast, setToast] = useState<SideToastState | null>(null);
-
-  // Login & Recovery states
+  const [step, setStep] = useState<AuthStep>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+
   const [otpCode, setOtpCode] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  const isInline = variant === "inline";
 
   useEffect(() => {
-    if (!isOpen) {
-      setMounted(false);
-      return;
-    }
+    if (!isOpen) return;
+    setStep("login");
+    setPassword("");
+    setShowPassword(false);
+    setOtpCode("");
+    setResetToken("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setShowNewPassword(false);
+    setSubmitting(false);
     setErrorMsg(null);
-    const raf = requestAnimationFrame(() => setMounted(true));
+    setInfoMsg(null);
+  }, [isOpen]);
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && dismissible && onClose) {
-        handleClose();
+  useEffect(() => {
+    if (!isOpen || isInline || !dismissible || !onClose) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) {
+        onClose();
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, dismissible]);
-
-  const handleClose = () => {
-    if (!dismissible || !onClose) return;
-    setMounted(false);
-    setTimeout(onClose, 220);
-  };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isInline, dismissible, onClose, submitting]);
 
   if (!isOpen) return null;
 
+  const goToStep = (nextStep: AuthStep) => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setStep(nextStep);
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg(null);
-    setLoading(true);
+    setInfoMsg(null);
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      setErrorMsg("Please enter your work email and password.");
+      return;
+    }
+
+    setSubmitting(true);
     try {
       const res = await adminAuthApi.login({
-        email: email.trim().toLowerCase(),
+        email: cleanEmail,
         password,
       });
+
       setAdminSession({
         accessToken: res.access_token,
         refreshToken: res.refresh_token,
@@ -99,375 +128,489 @@ export function AdminAuthModal({
           created_at: res.admin.created_at,
         },
       });
-      setToast({
-        type: "success",
-        title: "CRM Session Active",
-        message: `Signed in as ${res.admin.email}`,
-      });
-      onSuccess?.();
+
+      const targetRoute =
+        res.next_route || res.admin.next_route || "/admin/dashboard";
+      setPassword("");
+      onSuccess?.(targetRoute);
+      if (!onSuccess) {
+        router.replace(targetRoute);
+      }
     } catch (err) {
       setErrorMsg(extractApiErrorMessage(err));
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
+  const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg(null);
-    setLoading(true);
-    try {
-      const res = await adminAuthApi.forgotPassword(email.trim().toLowerCase());
-      setToast({
-        type: "success",
-        title: "Verification Code Sent",
-        message: res.message,
-      });
-      setView("FORGOT_OTP");
-    } catch (err) {
-      setErrorMsg(extractApiErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  };
+    setInfoMsg(null);
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setLoading(true);
-    try {
-      const res = await adminAuthApi.verifyResetOtp({
-        email: email.trim().toLowerCase(),
-        code: otpCode.trim(),
-      });
-      setResetToken(res.reset_token);
-      setToast({
-        type: "success",
-        title: "Code Verified",
-        message: res.message,
-      });
-      setView("RESET_PASSWORD");
-    } catch (err) {
-      setErrorMsg(extractApiErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword !== confirmPassword) {
-      setErrorMsg("New password and confirm password do not match.");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      setErrorMsg("Please enter your work email address.");
       return;
     }
+
+    setSubmitting(true);
+    try {
+      const res = await adminAuthApi.forgotPassword({ email: cleanEmail });
+      setInfoMsg(
+        res.message ||
+          "If this email belongs to an active team account, we've sent a 6-digit code."
+      );
+      setStep("forgot_otp");
+    } catch (err) {
+      setErrorMsg(extractApiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
     setErrorMsg(null);
-    setLoading(true);
+    setInfoMsg(null);
+
+    const cleanCode = otpCode.trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setErrorMsg("Enter the 6-digit code from your email.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await adminAuthApi.verifyForgotPasswordOtp({
+        email: email.trim().toLowerCase(),
+        code: cleanCode,
+      });
+      setResetToken(res.reset_token);
+      setInfoMsg(
+        res.message || "Code verified. You can set a new password now."
+      );
+      setStep("reset_password");
+    } catch (err) {
+      setErrorMsg(extractApiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveNewPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setErrorMsg(null);
+    setInfoMsg(null);
+
+    if (newPassword.length < 8) {
+      setErrorMsg("Use at least 8 characters for your new password.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMsg("Both passwords need to match.");
+      return;
+    }
+
+    setSubmitting(true);
     try {
       const res = await adminAuthApi.resetPassword({
         reset_token: resetToken,
         new_password: newPassword,
         confirm_password: confirmPassword,
       });
-      setPassword("");
+      setOtpCode("");
+      setResetToken("");
       setNewPassword("");
       setConfirmPassword("");
-      setOtpCode("");
-      setToast({
-        type: "success",
-        title: "Password Updated",
-        message: res.message,
-      });
-      setView("LOGIN");
+      setPassword("");
+      setInfoMsg(
+        res.message ||
+          "Your password is updated. Sign in with your new password."
+      );
+      setStep("reset_done");
     } catch (err) {
       setErrorMsg(extractApiErrorMessage(err));
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
+
+  const titleByStep: Record<AuthStep, string> = {
+    login: "Sign in to CRM",
+    forgot_email: "Forgot your password?",
+    forgot_otp: "Check your inbox",
+    reset_password: "Create a new password",
+    reset_done: "Password updated",
+  };
+
+  const subtitleByStep: Record<AuthStep, string> = {
+    login: "Use your authorized team account to access the workspace.",
+    forgot_email: "Enter your work email and we'll send a 6-digit code.",
+    forgot_otp: `Enter the 6-digit code sent to ${email.trim() || "your email"}.`,
+    reset_password: "Pick a strong new password for your team account.",
+    reset_done: "Your password is ready. Sign in below to continue.",
+  };
+
+  const cardBody = (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className={`w-full max-w-md border border-slate-200/90 bg-white text-[#041E42] shadow-xl transition-all duration-200 ${
+        isInline
+          ? "rounded-3xl p-5 sm:p-7"
+          : "rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl sm:p-7"
+      }`}
+    >
+      {/* Top Brand & Close Row */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+            <Image
+              src="/images/logo.png"
+              alt="Works24"
+              width={104}
+              height={30}
+              className="h-6 w-auto object-contain"
+            />
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#C69749]/60 bg-[#FBF7F0] px-2.5 py-0.5 text-xs font-medium text-[#9A6F26]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#B28336]" />
+            <span>Team CRM</span>
+          </span>
+        </div>
+
+        {!isInline && dismissible && onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="cursor-pointer rounded-xl border border-slate-200 bg-[#F6F7F9] p-2 text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-[#041E42]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Heading & Description */}
+      <div className="mt-4">
+        <h2
+          id="admin-auth-title"
+          className="text-xl font-semibold text-[#041E42] sm:text-2xl"
+        >
+          {titleByStep[step]}
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+          {subtitleByStep[step]}
+        </p>
+      </div>
+
+      {/* Error / Info Messages */}
+      {errorMsg && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 sm:text-sm">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {infoMsg && !errorMsg && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#C69749]/60 bg-[#FBF7F0] px-3.5 py-2.5 text-xs font-medium text-[#041E42] sm:text-sm">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B28336]" />
+          <span>{infoMsg}</span>
+        </div>
+      )}
+
+      {/* Step 1: Sign In */}
+      {step === "login" && (
+        <form onSubmit={handleLogin} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="admin-auth-email"
+              className="block text-xs font-medium text-slate-700 sm:text-sm"
+            >
+              Work email
+            </label>
+            <div className="relative mt-1.5">
+              <Mail className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+              <input
+                id="admin-auth-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@works24.in"
+                className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/70 py-2.5 pr-3.5 pl-10 text-sm text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="admin-auth-password"
+                className="block text-xs font-medium text-slate-700 sm:text-sm"
+              >
+                Password
+              </label>
+              <button
+                type="button"
+                onClick={() => goToStep("forgot_email")}
+                className="cursor-pointer text-xs font-medium text-[#9A6F26] hover:text-[#041E42] hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+            <div className="relative mt-1.5">
+              <Lock className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+              <input
+                id="admin-auth-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/70 py-2.5 pr-10 pl-10 text-sm text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute top-2.5 right-2.5 cursor-pointer rounded-lg p-1 text-slate-500 hover:text-[#041E42]"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-60"
+          >
+            {submitting && (
+              <Loader2 className="h-4 w-4 animate-spin text-[#C69749]" />
+            )}
+            <span>{submitting ? "Signing in..." : "Sign in"}</span>
+          </button>
+        </form>
+      )}
+
+      {/* Step 2: Request Reset Code */}
+      {step === "forgot_email" && (
+        <form onSubmit={handleSendCode} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="admin-reset-email"
+              className="block text-xs font-medium text-slate-700 sm:text-sm"
+            >
+              Work email
+            </label>
+            <div className="relative mt-1.5">
+              <Mail className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+              <input
+                id="admin-reset-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@works24.in"
+                className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/70 py-2.5 pr-3.5 pl-10 text-sm text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-60"
+          >
+            {submitting && (
+              <Loader2 className="h-4 w-4 animate-spin text-[#C69749]" />
+            )}
+            <span>{submitting ? "Sending..." : "Send code"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => goToStep("login")}
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:text-sm"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to sign in</span>
+          </button>
+        </form>
+      )}
+
+      {/* Step 3: Verify 6-Digit Code */}
+      {step === "forgot_otp" && (
+        <form onSubmit={handleVerifyCode} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="admin-reset-otp"
+              className="block text-xs font-medium text-slate-700 sm:text-sm"
+            >
+              6-digit code
+            </label>
+            <div className="relative mt-1.5">
+              <KeyRound className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+              <input
+                id="admin-reset-otp"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                pattern="\d{6}"
+                required
+                value={otpCode}
+                onChange={(e) =>
+                  setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                placeholder="123456"
+                className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/70 py-2.5 pr-3.5 pl-10 text-base font-semibold tracking-[0.3em] text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting || otpCode.length !== 6}
+            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-60"
+          >
+            {submitting && (
+              <Loader2 className="h-4 w-4 animate-spin text-[#C69749]" />
+            )}
+            <span>{submitting ? "Checking..." : "Verify code"}</span>
+          </button>
+
+          <div className="flex items-center justify-between text-xs">
+            <button
+              type="button"
+              onClick={() => goToStep("forgot_email")}
+              className="cursor-pointer font-medium text-slate-600 hover:text-[#041E42]"
+            >
+              Use another email
+            </button>
+            <button
+              type="button"
+              onClick={() => goToStep("login")}
+              className="cursor-pointer font-medium text-[#9A6F26] hover:text-[#041E42]"
+            >
+              Back to sign in
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Step 4: Set New Password */}
+      {step === "reset_password" && (
+        <form onSubmit={handleSaveNewPassword} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="admin-new-password"
+              className="block text-xs font-medium text-slate-700 sm:text-sm"
+            >
+              New password
+            </label>
+            <div className="relative mt-1.5">
+              <Lock className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+              <input
+                id="admin-new-password"
+                type={showNewPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/70 py-2.5 pr-10 pl-10 text-sm text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((prev) => !prev)}
+                aria-label={showNewPassword ? "Hide password" : "Show password"}
+                className="absolute top-2.5 right-2.5 cursor-pointer rounded-lg p-1 text-slate-500 hover:text-[#041E42]"
+              >
+                {showNewPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="admin-confirm-password"
+              className="block text-xs font-medium text-slate-700 sm:text-sm"
+            >
+              Confirm new password
+            </label>
+            <div className="relative mt-1.5">
+              <Lock className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+              <input
+                id="admin-confirm-password"
+                type={showNewPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Type it again"
+                className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/70 py-2.5 pr-3.5 pl-10 text-sm text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-60"
+          >
+            {submitting && (
+              <Loader2 className="h-4 w-4 animate-spin text-[#C69749]" />
+            )}
+            <span>{submitting ? "Saving..." : "Save password"}</span>
+          </button>
+        </form>
+      )}
+
+      {/* Step 5: Done */}
+      {step === "reset_done" && (
+        <div className="mt-5">
+          <button
+            type="button"
+            onClick={() => goToStep("login")}
+            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-[#041E42] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0A2E5C]"
+          >
+            <span>Back to sign in</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  if (isInline) {
+    return cardBody;
+  }
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Works24 CRM Staff Authentication"
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-[#041E42]/65 p-0 backdrop-blur-md transition-opacity duration-250 sm:items-center sm:p-5 ${
-        mounted ? "opacity-100" : "opacity-0"
-      }`}
+      aria-labelledby="admin-auth-title"
+      onClick={() => {
+        if (dismissible && onClose && !submitting) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#041E42]/55 p-0 transition-opacity duration-200 sm:items-center sm:p-5"
     >
-      <SideToast toast={toast} onClose={() => setToast(null)} />
-
-      {/* Liquid Ambient Glow Behind Glass Card */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-24 -left-24 h-72 w-72 animate-pulse rounded-full bg-[#C69749]/20 blur-3xl" />
-        <div className="absolute right-0 -bottom-24 h-80 w-80 animate-pulse rounded-full bg-sky-400/15 blur-3xl" />
-      </div>
-
-      {/* Mobile App Sheet -> Desktop Glass CRM Modal */}
-      <div
-        className={`relative z-10 w-full max-w-md overflow-hidden rounded-t-3xl border border-white/60 bg-white/92 shadow-2xl shadow-[#041E42]/30 backdrop-blur-xl transition-all duration-300 ease-out sm:rounded-3xl ${
-          mounted
-            ? "translate-y-0 scale-100 opacity-100"
-            : "translate-y-10 scale-95 opacity-0"
-        }`}
-      >
-        {/* Top Liquid Gold/Navy Accent Ribbon */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#041E42] via-[#C69749] to-[#041E42]" />
-
-        {/* Mobile App Drag Handle */}
-        <div className="flex justify-center pt-2.5 sm:hidden">
-          <div className="h-1.5 w-11 rounded-full bg-slate-300" />
-        </div>
-
-        <div className="p-5 sm:p-7">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#041E42] text-[#C69749] shadow-md shadow-[#041E42]/20">
-                {view === "LOGIN" ? (
-                  <ShieldCheck className="h-5 w-5" />
-                ) : (
-                  <KeyRound className="h-5 w-5" />
-                )}
-              </div>
-              <div>
-                <span className="inline-block rounded-md bg-[#041E42] px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-[#C69749] uppercase">
-                  Works24 CRM
-                </span>
-                <h2 className="mt-1 text-lg font-extrabold tracking-tight text-[#041E42] sm:text-xl">
-                  {view === "LOGIN" && "Staff & Admin Sign In"}
-                  {view === "FORGOT_EMAIL" && "Reset Staff Password"}
-                  {view === "FORGOT_OTP" && "Verify 6-Digit Code"}
-                  {view === "RESET_PASSWORD" && "Create New Password"}
-                </h2>
-              </div>
-            </div>
-
-            {dismissible && onClose && (
-              <button
-                type="button"
-                onClick={handleClose}
-                aria-label="Close authentication modal"
-                className="cursor-pointer rounded-xl bg-slate-900 p-2 text-white transition hover:bg-[#041E42]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          {errorMsg && (
-            <div className="mt-4 rounded-2xl border border-red-300 bg-red-600 px-4 py-3 text-xs font-bold text-white shadow-sm">
-              {errorMsg}
-            </div>
-          )}
-
-          {/* VIEW 1: LOGIN */}
-          {view === "LOGIN" && (
-            <form onSubmit={handleLogin} className="mt-5 space-y-4">
-              <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  Staff Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@works24.in"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300/90 bg-white/90 px-3.5 py-2.5 text-sm font-medium text-[#041E42] transition focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C69749]/40"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMsg(null);
-                      setView("FORGOT_EMAIL");
-                    }}
-                    className="cursor-pointer text-xs font-extrabold text-[#C69749] transition hover:text-[#041E42]"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
-                <div className="relative mt-1.5">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    className="w-full rounded-xl border border-slate-300/90 bg-white/90 py-2.5 pr-11 pl-3.5 text-sm font-medium text-[#041E42] transition focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C69749]/40"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((p) => !p)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute inset-y-1.5 right-2 flex cursor-pointer items-center rounded-lg bg-slate-100 px-2.5 text-slate-700 transition hover:bg-slate-200"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-[#041E42]/20 transition hover:bg-[#0A2E5C] active:scale-[0.99] disabled:opacity-60"
-              >
-                {loading && <Loader2 className="h-4 w-4 animate-spin text-[#C69749]" />}
-                <span>{loading ? "Authenticating..." : "Enter CRM Workspace"}</span>
-              </button>
-            </form>
-          )}
-
-          {/* VIEW 2: FORGOT PASSWORD — REQUEST OTP */}
-          {view === "FORGOT_EMAIL" && (
-            <form onSubmit={handleRequestOtp} className="mt-5 space-y-4">
-              <p className="text-xs leading-relaxed text-slate-600">
-                Enter your registered Admin or Support Staff email to receive a 6-digit recovery OTP.
-              </p>
-              <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  Registered Staff Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="support.lead@works24.in"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setErrorMsg(null);
-                    setView("LOGIN");
-                  }}
-                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-slate-900"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Back to Login</span>
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#C69749] px-4 py-2.5 text-xs font-extrabold text-[#041E42] transition hover:bg-[#B28336] disabled:opacity-60"
-                >
-                  {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Send Reset OTP</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* VIEW 3: VERIFY 6-DIGIT OTP */}
-          {view === "FORGOT_OTP" && (
-            <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
-              <p className="text-xs text-slate-600">
-                Enter the 6-digit OTP sent to{" "}
-                <strong className="text-[#041E42]">{email}</strong>.
-              </p>
-              <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  6-Digit OTP Code
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  pattern="^\d{6}$"
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="000000"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-center font-mono text-lg font-extrabold tracking-[0.35em] text-[#041E42] focus:border-[#041E42] focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setView("FORGOT_EMAIL")}
-                  className="cursor-pointer rounded-xl bg-slate-800 px-4 py-2.5 text-xs font-extrabold text-white"
-                >
-                  Change Email
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading || otpCode.length !== 6}
-                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#0A2E5C] disabled:opacity-50"
-                >
-                  {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Verify Code</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* VIEW 4: SET NEW PASSWORD */}
-          {view === "RESET_PASSWORD" && (
-            <form onSubmit={handleResetPassword} className="mt-5 space-y-4">
-              <div className="flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>OTP verified — valid for 10 minutes</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  New Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Min 8 chars, upper, lower, digit & symbol"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  Confirm New Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter new password"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-3 text-sm font-extrabold text-white transition hover:bg-[#0A2E5C] disabled:opacity-60"
-              >
-                {loading && <Loader2 className="h-4 w-4 animate-spin text-[#C69749]" />}
-                <span>Update Password &amp; Sign In</span>
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
+      {cardBody}
     </div>
   );
 }

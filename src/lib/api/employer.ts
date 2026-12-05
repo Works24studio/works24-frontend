@@ -65,7 +65,6 @@ export const employerApi = {
       realm: "platform",
     }),
 
-  // Agency Clients
   listClients: (q?: string) => {
     const qs = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
     return apiRequest<AgencyClientItem[]>(`/platform/employer/clients${qs}`, {
@@ -86,7 +85,6 @@ export const employerApi = {
       realm: "platform",
     }),
 
-  // Team Management
   listTeam: () =>
     apiRequest<EmployerTeamMember[]>("/platform/employer/team", {
       method: "GET",

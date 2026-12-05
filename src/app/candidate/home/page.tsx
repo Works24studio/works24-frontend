@@ -7,13 +7,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowRight,
+  BarChart3,
   Bell,
   Bookmark,
   CheckCircle2,
   Eye,
   FileCheck2,
+  FileText,
+  Info,
   Send,
-  UserCog,
+  UploadCloud,
 } from "lucide-react";
 import { CandidateShell } from "@/components/shared/candidate-shell";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
@@ -23,28 +26,80 @@ import { candidateApi } from "@/lib/api/candidate";
 import { candidateJobActionsApi } from "@/lib/api/jobs";
 import type { PublicJobCard } from "@/types/jobs";
 
+function getInitials(fullName?: string | null): string {
+  if (!fullName || !fullName.trim()) return "W24";
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function getStrengthTheme(score: number) {
+  if (score >= 85) {
+    return {
+      stroke: "#059669",
+      badgeBg: "border-emerald-200 bg-emerald-50 text-emerald-800",
+      dotBg: "bg-emerald-600",
+      label: "Profile Complete & Strong",
+      hint: "Your profile is complete and ranks strongly in recruiter searches.",
+    };
+  }
+  if (score >= 50) {
+    return {
+      stroke: "#C69749",
+      badgeBg: "border-[#C69749] bg-[#FBF7F0] text-[#9A6F26]",
+      dotBg: "bg-[#C69749]",
+      label: "Good Progress — Almost Ready",
+      hint: "Complete the remaining checklist items to unlock full recruiter visibility.",
+    };
+  }
+  return {
+    stroke: "#041E42",
+    badgeBg: "border-slate-300 bg-slate-100 text-[#041E42]",
+    dotBg: "bg-[#041E42]",
+    label: "Starter Profile",
+    hint: "Add your skills, education, and resume to start receiving matched roles.",
+  };
+}
+
 function CareerHomeSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="space-y-2">
-            <div className="h-6 w-56 animate-pulse rounded-lg bg-slate-200" />
-            <div className="h-4 w-72 animate-pulse rounded-md bg-slate-100" />
+          <div className="flex items-center gap-4">
+            <div className="h-16 w-16 shrink-0 animate-pulse rounded-full bg-slate-200" />
+            <div className="space-y-2">
+              <div className="h-6 w-48 animate-pulse rounded-lg bg-slate-200" />
+              <div className="h-4 w-64 animate-pulse rounded-md bg-slate-100" />
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:flex">
-            <div className="h-10 w-full animate-pulse rounded-xl bg-slate-200 sm:w-32" />
-            <div className="h-10 w-full animate-pulse rounded-xl bg-slate-200 sm:w-36" />
-          </div>
+          <div className="h-10 w-44 animate-pulse rounded-xl bg-slate-200" />
         </div>
-        <div className="mt-6 h-28 animate-pulse rounded-2xl bg-slate-100" />
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="h-11 animate-pulse rounded-xl bg-slate-100" />
+          <div className="h-11 animate-pulse rounded-xl bg-slate-100" />
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {[1, 2, 3, 4].map((n) => (
           <div
             key={n}
             className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-4"
+          />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white lg:col-span-7" />
+        <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white lg:col-span-5" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {[1, 2, 3].map((n) => (
+          <div
+            key={n}
+            className="h-52 animate-pulse rounded-2xl border border-slate-200 bg-white"
           />
         ))}
       </div>
@@ -56,6 +111,7 @@ export default function CandidateCareerHomePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [toast, setToast] = useState<SideToastState | null>(null);
 
   const profileQuery = useQuery({
@@ -70,7 +126,7 @@ export default function CandidateCareerHomePage() {
 
   const matchedJobsQuery = useQuery({
     queryKey: ["candidate-ai-match-jobs-home"],
-    queryFn: () => candidateJobActionsApi.getAiMatchedJobs(4),
+    queryFn: () => candidateJobActionsApi.getAiMatchedJobs(9),
   });
 
   const saveMutation = useMutation({
@@ -86,13 +142,64 @@ export default function CandidateCareerHomePage() {
       });
       queryClient.invalidateQueries({ queryKey: ["candidate-ai-match-jobs-home"] });
       queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["candidate-saved-jobs"] });
     },
   });
 
   const profile = profileQuery.data;
   const summary = engagementQuery.data;
-  const completeness =
-    profile?.completeness_score ?? summary?.profile_completeness_score ?? 0;
+  const completeness = Math.min(
+    100,
+    Math.max(
+      0,
+      profile?.completeness_score ?? summary?.profile_completeness_score ?? 0
+    )
+  );
+  const strength = getStrengthTheme(completeness);
+  const initials = getInitials(profile?.full_name);
+
+  const ringRadius = 30;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset =
+    ringCircumference - (completeness / 100) * ringCircumference;
+
+  const appliedCount = summary?.applications_funnel.total_applied ?? 0;
+  const shortlistedCount = summary?.applications_funnel.shortlisted ?? 0;
+  const interviewsCount = summary?.applications_funnel.interviews_scheduled ?? 0;
+  const offersCount = summary?.applications_funnel.offers ?? 0;
+  const maxFunnel = Math.max(
+    1,
+    appliedCount,
+    shortlistedCount,
+    interviewsCount,
+    offersCount
+  );
+
+  const funnelStages = [
+    {
+      label: "Applied",
+      count: appliedCount,
+      barColor: "bg-[#041E42]",
+    },
+    {
+      label: "Shortlisted",
+      count: shortlistedCount,
+      barColor: "bg-[#C69749]",
+    },
+    {
+      label: "Interviews",
+      count: interviewsCount,
+      barColor: "bg-sky-600",
+    },
+    {
+      label: "Offers",
+      count: offersCount,
+      barColor: "bg-emerald-600",
+    },
+  ];
+
+  const pulseScore = profile?.cv_quality_score ?? null;
+  const syncScore = profile?.cv_match_score ?? null;
 
   return (
     <CandidateShell>
@@ -101,274 +208,433 @@ export default function CandidateCareerHomePage() {
       {profileQuery.isLoading && engagementQuery.isLoading ? (
         <CareerHomeSkeleton />
       ) : (
-        <div className="space-y-6">
-          {/* Top Welcome & Completeness Hero Card */}
-          <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs transition-all duration-200 sm:p-6">
+        <div className="animate-auth-enter space-y-5">
+          {/* Compact Hero Header with Initials Ring + Hover Info Tooltip */}
+          <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="truncate text-xl font-extrabold text-[#041E42] sm:text-2xl">
-                    Welcome back, {profile?.full_name || "Job Seeker"}
-                  </h1>
-                  {profile?.profile_status && (
-                    <span
-                      className={`rounded-full px-3 py-0.5 text-[11px] font-extrabold ${
-                        profile.profile_status === "ACTIVE"
-                          ? "bg-emerald-600 text-white"
-                          : "bg-amber-600 text-white"
-                      }`}
-                    >
-                      {profile.profile_status === "ACTIVE"
-                        ? "Active Profile"
-                        : "Draft Profile"}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs font-medium text-slate-600 sm:text-sm">
-                  {profile?.headline ||
-                    "Add a profile headline and upload your CV to appear in top recruiter searches."}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:flex lg:shrink-0 lg:items-center">
+              <div className="flex min-w-0 items-center gap-4">
                 <Link
                   href="/candidate/profile"
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white shadow-2xs transition hover:bg-[#0A2E5C] lg:w-auto"
+                  title="Open Profile"
+                  className="group relative flex h-[72px] w-[72px] shrink-0 items-center justify-center"
                 >
-                  <UserCog className="h-4 w-4 text-[#C69749]" />
-                  <span>Edit Profile</span>
+                  <svg
+                    className="h-[72px] w-[72px] -rotate-90"
+                    viewBox="0 0 72 72"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="36"
+                      cy="36"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="#E2E8F0"
+                      strokeWidth="5"
+                    />
+                    <circle
+                      cx="36"
+                      cy="36"
+                      r={ringRadius}
+                      fill="none"
+                      stroke={strength.stroke}
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringOffset}
+                      className="transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    />
+                  </svg>
+                  <span className="absolute flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[#041E42] text-base font-semibold tracking-wide text-white transition-transform duration-200 group-hover:scale-105">
+                    {initials}
+                  </span>
                 </Link>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="truncate text-xl font-semibold text-[#041E42] sm:text-2xl">
+                      Welcome back, {profile?.full_name || "there"}
+                    </h2>
+
+                    <div
+                      className="relative inline-flex items-center"
+                      onMouseEnter={() => setInfoOpen(true)}
+                      onMouseLeave={() => setInfoOpen(false)}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setInfoOpen((prev) => !prev)}
+                        aria-label="Profile strength details"
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${strength.badgeBg}`}
+                      >
+                        <span
+                          className={`h-2 w-2 rounded-full ${strength.dotBg}`}
+                        />
+                        <span>{completeness}% Strength</span>
+                        <Info className="h-3.5 w-3.5 opacity-80" />
+                      </button>
+
+                      {infoOpen && (
+                        <div
+                          role="tooltip"
+                          className="animate-auth-enter absolute top-full left-0 z-30 mt-2 w-64 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950 shadow-lg sm:w-72"
+                        >
+                          <p className="font-semibold text-emerald-800">
+                            {strength.label} ({completeness}%)
+                          </p>
+                          <p className="mt-1 leading-relaxed text-emerald-900/90">
+                            {strength.hint}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="mt-1 truncate text-xs text-slate-600 sm:text-sm">
+                    {profile?.headline ||
+                      "Add a clear role headline and upload your resume to appear in recruiter searches."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center">
                 <Link
                   href="/candidate/cv-tools"
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#C69749] px-4 py-2.5 text-xs font-extrabold text-[#041E42] shadow-2xs transition hover:bg-[#B28336] lg:w-auto"
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] shadow-[0_3px_0_0_rgba(198,151,73,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0 sm:w-auto sm:text-sm"
                 >
-                  <FileCheck2 className="h-4 w-4" />
-                  <span>CV &amp; 100-Pt Sync</span>
+                  <FileCheck2 className="h-4 w-4 text-[#B28336]" />
+                  <span>Works24 Pulse &amp; CV</span>
                 </Link>
               </div>
             </div>
 
-            {/* Profile Completeness Bar & Deep-Link Checklist */}
-            <div className="mt-6 rounded-2xl bg-[#F6F7F9] p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
-                  Profile Strength &amp; Completeness
-                </span>
-                <span className="rounded-lg bg-[#041E42] px-2.5 py-1 text-xs font-extrabold text-[#C69749]">
-                  {completeness}% complete
-                </span>
-              </div>
-
-              <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-slate-200">
-                <div
-                  className="h-full rounded-full bg-[#041E42] transition-all duration-500 ease-out"
-                  style={{ width: `${completeness}%` }}
-                />
-              </div>
-
-              {profile?.missing_items && profile.missing_items.length > 0 ? (
-                <div className="mt-4 space-y-2.5">
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                    Recommended Next Actions
-                  </p>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {profile.missing_items.slice(0, 4).map((item, idx) => {
-                      const targetHref =
-                        item.section_key === "cv_upload"
-                          ? "/candidate/cv-tools"
-                          : `/candidate/profile#${item.section_key}`;
-                      return (
-                        <button
-                          key={`${item.section_key}-${idx}`}
-                          type="button"
-                          onClick={() => router.push(targetHref)}
-                          className="flex cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:border-[#041E42]"
-                        >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <AlertCircle className="h-4 w-4 shrink-0 text-[#C69749]" />
-                            <span className="truncate text-xs font-bold text-[#041E42]">
-                              {item.label}
-                            </span>
-                          </div>
-                          <span className="shrink-0 rounded-lg bg-[#041E42] px-2 py-0.5 text-[11px] font-extrabold text-[#C69749]">
-                            +{item.points}%
+            {profile?.missing_items && profile.missing_items.length > 0 && (
+              <div className="mt-4 border-t border-slate-100 pt-3.5">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {profile.missing_items.slice(0, 4).map((item, idx) => {
+                    const targetHref =
+                      item.section_key === "cv_upload"
+                        ? "/candidate/cv-tools"
+                        : `/candidate/profile#${item.section_key}`;
+                    return (
+                      <button
+                        key={`${item.section_key}-${idx}`}
+                        type="button"
+                        onClick={() => router.push(targetHref)}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F6F7F9]/80 px-3 py-2 text-left transition-colors hover:border-[#C69749] hover:bg-[#FBF7F0]/60"
+                      >
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
+                          <span className="truncate text-xs font-medium text-[#041E42]">
+                            {item.label}
                           </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                        </div>
+                        <span className="shrink-0 rounded-md border border-[#C69749] bg-white px-1.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
+                          +{item.points}%
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : (
-                <div className="mt-3.5 flex items-center gap-2 text-xs font-extrabold text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>
-                    Your profile is 100% complete and ranked for recruiter discovery.
-                  </span>
-                </div>
-              )}
-            </div>
+              </div>
+            )}
           </section>
 
-          {/* 4 Telemetry Metric Cards */}
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+          {/* 3D Elevated KPI Cards */}
+          <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+            <Link
+              href="/candidate/visibility"
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_4px_0_0_rgba(4,30,66,0.08)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-[#C69749] hover:shadow-[0_10px_22px_-8px_rgba(4,30,66,0.16)] active:translate-y-0"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-500">
                   Recruiter Views (30d)
                 </span>
-                <Eye className="h-4 w-4 shrink-0 text-[#C69749]" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#C69749]/50 bg-[#FBF7F0] text-[#9A6F26] transition-colors group-hover:bg-[#041E42] group-hover:text-[#C69749]">
+                  <Eye className="h-4 w-4" />
+                </span>
               </div>
-              <p className="mt-2.5 text-2xl font-extrabold text-[#041E42]">
+              <p className="mt-2.5 text-2xl font-semibold text-[#041E42] sm:text-3xl">
                 {summary?.recruiter_activity.profile_views_last_30_days ?? 0}
               </p>
-              <Link
-                href="/candidate/visibility"
-                className="mt-2 inline-block text-[11px] font-extrabold text-[#041E42] hover:text-[#C69749]"
-              >
-                Visibility settings →
-              </Link>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-[11px]">
-                  Applications Sent
-                </span>
-                <Send className="h-4 w-4 shrink-0 text-[#C69749]" />
-              </div>
-              <p className="mt-2.5 text-2xl font-extrabold text-[#041E42]">
-                {summary?.applications_funnel.total_applied ?? 0}
-              </p>
-              <Link
-                href="/candidate/applications"
-                className="mt-2 inline-block text-[11px] font-extrabold text-[#041E42] hover:text-[#C69749]"
-              >
-                {summary?.applications_funnel.shortlisted ?? 0} shortlisted →
-              </Link>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-[11px]">
-                  Saved Jobs
-                </span>
-                <Bookmark className="h-4 w-4 shrink-0 text-[#C69749]" />
-              </div>
-              <p className="mt-2.5 text-2xl font-extrabold text-[#041E42]">
-                {summary?.discovery_stats.saved_jobs_count ?? 0}
-              </p>
-              <Link
-                href="/candidate/saved-jobs"
-                className="mt-2 inline-block text-[11px] font-extrabold text-[#041E42] hover:text-[#C69749]"
-              >
-                View bookmarks →
-              </Link>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-[11px]">
-                  Active Job Alerts
-                </span>
-                <Bell className="h-4 w-4 shrink-0 text-[#C69749]" />
-              </div>
-              <p className="mt-2.5 text-2xl font-extrabold text-[#041E42]">
-                {summary?.discovery_stats.active_job_alerts_count ?? 0} /{" "}
-                {summary?.discovery_stats.max_job_alerts_allowed ?? 5}
-              </p>
-              <Link
-                href="/candidate/alerts"
-                className="mt-2 inline-block text-[11px] font-extrabold text-[#041E42] hover:text-[#C69749]"
-              >
-                Manage alerts →
-              </Link>
-            </div>
-          </section>
-
-          {/* CV Intelligence Quick Status Strip */}
-          <section className="flex flex-col gap-4 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                CV &amp; Profile Sync Status
-              </p>
-              {profile?.cv.has_cv ? (
-                <p className="mt-1 break-words text-xs font-bold text-[#041E42] sm:text-sm">
-                  {profile.cv.filename} •{" "}
-                  <span className="text-[#C69749]">
-                    Quality: {profile.cv_quality_score ?? "Pending"}/10
-                  </span>{" "}
-                  •{" "}
-                  <span>
-                    Profile Match:{" "}
-                    {profile.cv_match_score !== null &&
-                    profile.cv_match_score !== undefined
-                      ? `${profile.cv_match_score}%`
-                      : "Run Sync"}
-                  </span>
-                </p>
-              ) : (
-                <p className="mt-1 text-xs font-bold text-[#041E42] sm:text-sm">
-                  No CV uploaded yet — upload a PDF or DOCX to check your 0–10 quality score.
-                </p>
-              )}
-            </div>
+              <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#9A6F26] group-hover:text-[#041E42]">
+                <span>Visibility settings</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </Link>
 
             <Link
-              href="/candidate/cv-tools"
-              className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#0A2E5C] sm:w-auto"
+              href="/candidate/applications"
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_4px_0_0_rgba(4,30,66,0.08)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-[#C69749] hover:shadow-[0_10px_22px_-8px_rgba(4,30,66,0.16)] active:translate-y-0"
             >
-              <span>
-                {profile?.cv.has_cv ? "Open CV Review & Sync" : "Upload CV Now"}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-500">
+                  Applications Sent
+                </span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#C69749]/50 bg-[#FBF7F0] text-[#9A6F26] transition-colors group-hover:bg-[#041E42] group-hover:text-[#C69749]">
+                  <Send className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="mt-2.5 text-2xl font-semibold text-[#041E42] sm:text-3xl">
+                {appliedCount}
+              </p>
+              <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#9A6F26] group-hover:text-[#041E42]">
+                <span>{shortlistedCount} shortlisted</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
               </span>
-              <ArrowRight className="h-4 w-4 text-[#C69749]" />
+            </Link>
+
+            <Link
+              href="/candidate/saved-jobs"
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_4px_0_0_rgba(4,30,66,0.08)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-[#C69749] hover:shadow-[0_10px_22px_-8px_rgba(4,30,66,0.16)] active:translate-y-0"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-500">
+                  Saved Jobs
+                </span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#C69749]/50 bg-[#FBF7F0] text-[#9A6F26] transition-colors group-hover:bg-[#041E42] group-hover:text-[#C69749]">
+                  <Bookmark className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="mt-2.5 text-2xl font-semibold text-[#041E42] sm:text-3xl">
+                {summary?.discovery_stats.saved_jobs_count ?? 0}
+              </p>
+              <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#9A6F26] group-hover:text-[#041E42]">
+                <span>View saved roles</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </Link>
+
+            <Link
+              href="/candidate/alerts"
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_4px_0_0_rgba(4,30,66,0.08)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-[#C69749] hover:shadow-[0_10px_22px_-8px_rgba(4,30,66,0.16)] active:translate-y-0"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-500">
+                  Job Alerts
+                </span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#C69749]/50 bg-[#FBF7F0] text-[#9A6F26] transition-colors group-hover:bg-[#041E42] group-hover:text-[#C69749]">
+                  <Bell className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="mt-2.5 text-2xl font-semibold text-[#041E42] sm:text-3xl">
+                {summary?.discovery_stats.active_job_alerts_count ?? 0}{" "}
+                <span className="text-base font-normal text-slate-400">
+                  / {summary?.discovery_stats.max_job_alerts_allowed ?? 5}
+                </span>
+              </p>
+              <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#9A6F26] group-hover:text-[#041E42]">
+                <span>Manage alerts</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </Link>
           </section>
 
-          {/* Top Matched Roles Feed */}
-          <section className="space-y-4">
+          {/* Graphical Analysis + Resume Score & Sync */}
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6 lg:col-span-7">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4 text-[#B28336]" />
+                  <h3 className="text-base font-semibold text-[#041E42]">
+                    Application Pipeline &amp; Activity Graph
+                  </h3>
+                </div>
+                <Link
+                  href="/candidate/applications"
+                  className="text-xs font-medium text-[#9A6F26] hover:text-[#041E42]"
+                >
+                  Full tracker →
+                </Link>
+              </div>
+
+              <div className="mt-4 space-y-3.5">
+                {funnelStages.map((stage) => {
+                  const pct =
+                    stage.count === 0
+                      ? 4
+                      : Math.max(10, Math.round((stage.count / maxFunnel) * 100));
+                  return (
+                    <div key={stage.label} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs sm:text-sm">
+                        <span className="font-medium text-slate-700">
+                          {stage.label}
+                        </span>
+                        <span className="font-semibold text-[#041E42]">
+                          {stage.count}
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          style={{ width: `${pct}%` }}
+                          className={`h-full rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${stage.barColor}`}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-5 grid grid-cols-3 gap-2.5 rounded-xl border border-slate-200/80 bg-[#F6F7F9] p-3 text-center">
+                <div>
+                  <p className="text-[11px] text-slate-500">Skills Added</p>
+                  <p className="mt-0.5 text-sm font-semibold text-[#041E42]">
+                    {profile?.skills?.length ?? 0}
+                  </p>
+                </div>
+                <div className="border-x border-slate-200">
+                  <p className="text-[11px] text-slate-500">Tenure</p>
+                  <p className="mt-0.5 truncate px-1 text-sm font-semibold text-[#041E42]">
+                    {profile?.total_experience_label ?? "Fresher"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-500">Profile Status</p>
+                  <p className="mt-0.5 text-sm font-semibold text-emerald-700">
+                    {profile?.profile_status === "ACTIVE" ? "Live" : "Draft"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6 lg:col-span-5">
+              <div>
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-[#B28336]" />
+                    <h3 className="text-base font-semibold text-[#041E42]">
+                      Resume Score &amp; Sync
+                    </h3>
+                  </div>
+                  {profile?.cv.has_cv && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Uploaded
+                    </span>
+                  )}
+                </div>
+
+                {profile?.cv.has_cv ? (
+                  <>
+                    <div className="mt-4 rounded-xl border border-slate-200/80 bg-[#F6F7F9] px-3.5 py-2.5">
+                      <p className="truncate text-xs font-medium text-[#041E42] sm:text-sm">
+                        {profile.cv.filename}
+                      </p>
+                      {profile.cv.uploaded_at && (
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          Updated{" "}
+                          {new Date(profile.cv.uploaded_at).toLocaleDateString(
+                            "en-IN",
+                            { day: "numeric", month: "short", year: "numeric" }
+                          )}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                      <div className="rounded-xl border border-[#C69749]/70 bg-[#FBF7F0]/60 p-3.5 text-center">
+                        <p className="text-[11px] font-medium tracking-wider text-[#9A6F26] uppercase">
+                          Pulse Quality
+                        </p>
+                        <p className="mt-1.5 text-2xl font-semibold text-[#041E42]">
+                          {pulseScore !== null ? `${pulseScore}/10` : "—"}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {pulseScore !== null ? "7-Pillar Score" : "Pending check"}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 bg-[#F6F7F9] p-3.5 text-center">
+                        <p className="text-[11px] font-medium tracking-wider text-slate-600 uppercase">
+                          Profile Sync
+                        </p>
+                        <p className="mt-1.5 text-2xl font-semibold text-[#041E42]">
+                          {syncScore !== null ? `${syncScore}%` : "—"}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {syncScore !== null ? "100-Pt Match" : "Ready to sync"}
+                        </p>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-[#F6F7F9]/70 p-5 text-center">
+                    <UploadCloud className="mx-auto h-7 w-7 text-[#B28336]" />
+                    <p className="mt-2 text-sm font-medium text-[#041E42]">
+                      No resume uploaded yet
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Upload a PDF or DOCX to get your 0–10 Pulse score and sync profile fields.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <Link
+                href="/candidate/cv-tools"
+                className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:text-sm"
+              >
+                <span>
+                  {profile?.cv.has_cv
+                    ? "Open Works24 Pulse & Sync"
+                    : "Upload Resume Now"}
+                </span>
+                <ArrowRight className="h-4 w-4 text-[#C69749]" />
+              </Link>
+            </div>
+          </section>
+
+          {/* Recommended Jobs (3 x 3 Grid) */}
+          <section className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
-                Jobs Matching Your Profile
-              </h2>
+              <div>
+                <h2 className="text-lg font-semibold text-[#041E42]">
+                  Recommended Jobs for You
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Matched against your skills, preferred roles, and location
+                </p>
+              </div>
               <Link
                 href="/jobs?tab=matched"
-                className="rounded-xl bg-[#041E42] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#0A2E5C]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:text-sm"
               >
-                View All Matches
+                <span>View All Matches</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
             {matchedJobsQuery.isLoading ? (
-              <div className="space-y-3">
-                {[1, 2].map((n) => (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
                   <div
                     key={n}
-                    className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white"
+                    className="h-52 animate-pulse rounded-2xl border border-slate-200 bg-white"
                   />
                 ))}
               </div>
             ) : matchedJobsQuery.data?.items.length ? (
-              <div className="space-y-4">
-                {matchedJobsQuery.data.items.map((job) => (
-                  <JobCard
-                    key={job.id}
-                    job={job}
-                    onSelectJob={(id) => setSelectedJobId(id)}
-                    onToggleSave={(j) => saveMutation.mutate(j)}
-                    isSaving={saveMutation.isPending}
-                  />
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {matchedJobsQuery.data.items.slice(0, 9).map((job) => (
+                  <div key={job.id} className="flex flex-col">
+                    <JobCard
+                      job={job}
+                      onSelectJob={(id) => setSelectedJobId(id)}
+                      onToggleSave={(j) => saveMutation.mutate(j)}
+                      isSaving={saveMutation.isPending}
+                    />
+                  </div>
                 ))}
               </div>
             ) : (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-                <p className="text-sm font-extrabold text-[#041E42]">
-                  Complete your skills and preferences to see tailored roles
+                <p className="text-sm font-medium text-[#041E42]">
+                  Add your skills and job preferences to see roles tailored to you
                 </p>
                 <Link
                   href="/candidate/profile"
-                  className="mt-4 inline-block rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-extrabold text-white"
+                  className="mt-4 inline-flex items-center rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:text-sm"
                 >
-                  Complete Profile
+                  Complete Your Profile
                 </Link>
               </div>
             )}

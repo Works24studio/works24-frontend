@@ -66,26 +66,25 @@ export function ProfileBasicSection({
   return (
     <section
       id="basic_details"
-      className="scroll-mt-24 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs transition-all duration-200 sm:p-6"
+      className="scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-colors sm:p-7"
     >
-      {/* Section Header */}
-      <div className="flex flex-col gap-2.5 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
+          <h2 className="text-lg font-semibold text-[#041E42] sm:text-xl">
             1. Career Stage &amp; Basic Details
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
             Fields marked * are required to publish your active profile
           </p>
         </div>
-        <span className="inline-flex w-fit items-center rounded-xl bg-[#041E42] px-3 py-1.5 text-xs font-extrabold text-[#C69749]">
+        <span className="inline-flex w-fit items-center rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3.5 py-1.5 text-xs font-medium text-[#9A6F26] sm:text-sm">
           Tenure: {totalExperienceLabel}
         </span>
       </div>
 
-      {/* Fresher vs Experienced Solid Segmented Switch */}
+      {/* Career Stage Switcher */}
       <div className="mt-5">
-        <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-600">
+        <label className="block text-xs font-medium tracking-wider text-slate-600 uppercase">
           Experience Level *
         </label>
         <div className="mt-2 grid grid-cols-2 gap-2.5 sm:max-w-md">
@@ -96,10 +95,10 @@ export function ProfileBasicSection({
                 key={mode}
                 type="button"
                 onClick={() => onChangeExperienceMode(mode)}
-                className={`cursor-pointer rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all duration-200 sm:text-sm ${
+                className={`min-h-11 cursor-pointer rounded-xl px-4 py-2.5 text-sm font-medium transition-colors duration-200 ${
                   active
-                    ? "bg-[#041E42] text-white shadow-sm"
-                    : "bg-slate-200/80 text-slate-800 hover:bg-slate-300/80"
+                    ? "bg-[#041E42] text-white"
+                    : "border border-slate-200 bg-[#F6F7F9] text-slate-700 hover:border-[#C69749] hover:text-[#041E42]"
                 }`}
               >
                 {mode === "FRESHER" ? "Fresher" : "Experienced"}
@@ -109,10 +108,10 @@ export function ProfileBasicSection({
         </div>
       </div>
 
-      {/* Core Identity Inputs */}
+      {/* Identity Grid */}
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-bold text-slate-700">
+          <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
             Full Name *
           </label>
           <input
@@ -120,12 +119,12 @@ export function ProfileBasicSection({
             value={fullName}
             onChange={(e) => onChangeFullName(e.target.value)}
             placeholder="e.g., Arjun Mehta"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15 sm:text-[15px]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-700">
+          <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
             Current City *
           </label>
           <input
@@ -133,12 +132,12 @@ export function ProfileBasicSection({
             value={currentCity}
             onChange={(e) => onChangeCurrentCity(e.target.value)}
             placeholder="e.g., Noida, Bengaluru, Mumbai"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15 sm:text-[15px]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-700">
+          <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
             Current Employment Status
           </label>
           <select
@@ -146,7 +145,7 @@ export function ProfileBasicSection({
             onChange={(e) =>
               onChangeEmploymentStatus(e.target.value as EmploymentStatus | "")
             }
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition focus:border-[#041E42] focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           >
             <option value="">Select current status</option>
             {(
@@ -166,11 +165,11 @@ export function ProfileBasicSection({
 
         <div>
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <label className="text-xs font-bold text-slate-700">
+            <label className="text-xs font-medium text-slate-700 sm:text-[13px]">
               Date of Birth
             </label>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
-              <Lock className="h-3 w-3 shrink-0 text-[#C69749]" />
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+              <Lock className="h-3 w-3 shrink-0 text-[#B28336]" />
               <span>Private by default</span>
             </span>
           </div>
@@ -178,25 +177,25 @@ export function ProfileBasicSection({
             type="date"
             value={dateOfBirth}
             onChange={(e) => onChangeDateOfBirth(e.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition focus:border-[#041E42] focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>
       </div>
 
       {/* Verified Contact Strip */}
-      <div className="mt-4 flex flex-col gap-1.5 rounded-xl bg-[#F6F7F9] px-4 py-3 text-xs font-semibold text-slate-700 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-        <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-700">
+      <div className="mt-4 flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-[#F6F7F9] px-4 py-3 text-xs text-slate-700 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:text-sm">
+        <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>Verified Contact:</span>
         </span>
         <span className="break-all font-mono text-[#041E42]">{email}</span>
-        {phone && <span className="font-mono text-slate-600">• {phone}</span>}
+        {phone && <span className="font-mono text-slate-600">· {phone}</span>}
       </div>
 
       {/* Headline & Summary */}
       <div className="mt-4 space-y-4">
         <div>
-          <label className="block text-xs font-bold text-slate-700">
+          <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
             Profile Headline
           </label>
           <input
@@ -204,12 +203,12 @@ export function ProfileBasicSection({
             value={headline}
             onChange={(e) => onChangeHeadline(e.target.value)}
             placeholder="e.g., Senior Backend Engineer | FastAPI, PostgreSQL & Cloud Architecture"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition focus:border-[#041E42] focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-700">
+          <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
             About Me Summary
           </label>
           <textarea
@@ -217,18 +216,18 @@ export function ProfileBasicSection({
             value={aboutMe}
             onChange={(e) => onChangeAboutMe(e.target.value)}
             placeholder="Summarize your core strengths, key domains, and career goals..."
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-[#041E42] transition focus:border-[#041E42] focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>
       </div>
 
-      {/* Professional Links */}
+      {/* Links */}
       <div
         id="links_certifications"
         className="mt-4 grid grid-cols-1 gap-4 scroll-mt-24 sm:grid-cols-2"
       >
         <div>
-          <label className="block text-xs font-bold text-slate-700">
+          <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
             LinkedIn Profile URL
           </label>
           <input
@@ -236,11 +235,11 @@ export function ProfileBasicSection({
             value={linkedinUrl}
             onChange={(e) => onChangeLinkedinUrl(e.target.value)}
             placeholder="https://linkedin.com/in/your-handle"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition focus:border-[#041E42] focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-slate-700">
+          <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
             GitHub / Portfolio URL
           </label>
           <input
@@ -248,7 +247,7 @@ export function ProfileBasicSection({
             value={portfolioGithubUrl}
             onChange={(e) => onChangePortfolioGithubUrl(e.target.value)}
             placeholder="https://github.com/your-username"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition focus:border-[#041E42] focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>
       </div>

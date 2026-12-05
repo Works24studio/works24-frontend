@@ -1,5 +1,7 @@
 import { apiRequest } from "@/lib/api/client";
 import type {
+  AdminCandidateActionLogItem,
+  AdminCandidateApplicationEntry,
   AdminCandidateDetailResponse,
   AdminCandidateListItem,
   AdminCvAnalysisDetailResponse,
@@ -32,7 +34,7 @@ export const adminUsersGovernanceApi = {
     if (typeof params?.has_cv === "boolean")
       qs.set("has_cv", String(params.has_cv));
     if (params?.q?.trim()) qs.set("q", params.q.trim());
-    qs.set("limit", String(params?.limit ?? 40));
+    qs.set("limit", String(params?.limit ?? 50));
     qs.set("offset", String(params?.offset ?? 0));
 
     return apiRequest<{
@@ -52,6 +54,15 @@ export const adminUsersGovernanceApi = {
       realm: "admin",
     }),
 
+  getCandidateActions: (profileId: string) =>
+    apiRequest<AdminCandidateActionLogItem[]>(
+      `/admin/candidates/${profileId}/actions`,
+      {
+        method: "GET",
+        realm: "admin",
+      }
+    ),
+
   moderateCandidateProfile: (
     profileId: string,
     payload: { profile_status: "ACTIVE" | "DRAFT"; reason?: string }
@@ -64,6 +75,49 @@ export const adminUsersGovernanceApi = {
         realm: "admin",
       }
     ),
+
+  updateCandidateUserAccountStatus: (
+    userId: string,
+    payload: { account_status: "ACTIVE" | "SUSPENDED"; reason: string }
+  ) =>
+    apiRequest<{
+      user_id: string;
+      email: string;
+      account_status: string;
+    }>(`/admin/candidates/users/${userId}/status`, {
+      method: "PATCH",
+      body: payload,
+      realm: "admin",
+    }),
+
+  /* --- Candidate ATS / Job Applications (via User 360° & ATS Governance) --- */
+  getCandidateApplications: async (
+    userId: string,
+    profileId: string
+  ): Promise<{
+    total: number;
+    items: AdminCandidateApplicationEntry[];
+  }> => {
+    try {
+      const dossier = await apiRequest<{
+        applications?: AdminCandidateApplicationEntry[];
+        recent_applications?: AdminCandidateApplicationEntry[];
+      }>(`/admin/users/${userId}`, {
+        method: "GET",
+        realm: "admin",
+      });
+      const list = dossier.applications ?? dossier.recent_applications ?? [];
+      return { total: list.length, items: list };
+    } catch {
+      return apiRequest<{
+        total: number;
+        items: AdminCandidateApplicationEntry[];
+      }>(`/admin/candidates/${profileId}/applications`, {
+        method: "GET",
+        realm: "admin",
+      });
+    }
+  },
 
   /* --- CV Intelligence Governance (/admin/cv-intelligence/*) --- */
   getCvTelemetry: () =>

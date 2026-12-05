@@ -26,7 +26,8 @@ interface AuthState {
   }) => void;
   updatePlatformTokens: (accessToken: string, refreshToken: string) => void;
   setPlatformUser: (user: PlatformUser) => void;
-  setActiveCompanyId: (companyId: string) => void;
+  setActiveCompanyId: (companyId: string | null) => void;
+  setActiveCompany: (companyId: string | null) => void;
   clearPlatformSession: () => void;
 
   setAdminSession: (params: {
@@ -94,10 +95,18 @@ export const useAuthStore = create<AuthState>()(
       },
 
       setActiveCompanyId: (companyId) => {
+        if (!companyId) {
+          set({ activeCompanyId: null });
+          return;
+        }
         const companies = get().platformUser?.companies ?? [];
         if (companies.some((c) => c.company_id === companyId)) {
           set({ activeCompanyId: companyId });
         }
+      },
+
+      setActiveCompany: (companyId) => {
+        get().setActiveCompanyId(companyId);
       },
 
       clearPlatformSession: () => {

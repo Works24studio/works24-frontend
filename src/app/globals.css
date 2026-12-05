@@ -1,15 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  /* Works24 Brand Colors (Logo & Search Reference) */
+  /* Works24 Brand Colors */
   --w24-navy: #041e42;
   --w24-navy-hover: #0a2e5c;
-  --w24-gold: #c69749;
-  --w24-gold-hover: #b28336;
-  --w24-gold-soft: #fbf7f0;
-  --w24-gold-border: #e8d5b5;
+  --w24-bronze: #b28336;
+  --w24-bronze-border: #c69749;
+  --w24-bronze-soft: #fbf7f0;
 
-  /* Bright Modern Light-Grey Search Canvas */
+  /* Bright Light-Grey Search Canvas */
   --background: #f6f7f9;
   --foreground: #041e42;
   --card: #ffffff;
@@ -24,12 +23,11 @@
 
   --color-w24-navy: var(--w24-navy);
   --color-w24-navy-hover: var(--w24-navy-hover);
-  --color-w24-gold: var(--w24-gold);
-  --color-w24-gold-hover: var(--w24-gold-hover);
-  --color-w24-gold-soft: var(--w24-gold-soft);
-  --color-w24-gold-border: var(--w24-gold-border);
+  --color-w24-bronze: var(--w24-bronze);
+  --color-w24-bronze-border: var(--w24-bronze-border);
+  --color-w24-bronze-soft: var(--w24-bronze-soft);
 
-  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-rubik), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -38,20 +36,37 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-family: var(--font-sans);
   }
 
   body {
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    font-weight: 400;
   }
 }
 
-/* Crisp, subtle search-engine grid background with soft radial edge fade */
 .bg-w24-grid {
   background-color: #f6f7f9;
   background-image:
-    linear-gradient(to right, rgba(4, 30, 66, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(4, 30, 66, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(4, 30, 66, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(4, 30, 66, 0.04) 1px, transparent 1px);
   background-size: 40px 40px;
+}
+
+@keyframes authEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-auth-enter {
+  animation: authEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

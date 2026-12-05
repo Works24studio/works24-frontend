@@ -1,60 +1,87 @@
 export type PortalRealm = "platform" | "admin";
 
+export type PlatformPortal = "CANDIDATE" | "EMPLOYER";
+export type PlatformGlobalRole = "CANDIDATE";
+export type CompanyRole = "EMPLOYER_ADMIN" | "RECRUITER" | string;
+export type AdminRole = "SUPER_ADMIN" | "SUPPORT_LEAD" | "SUPPORT_AGENT" | string;
 export type HiringAccountType = "DIRECT_EMPLOYER" | "RECRUITMENT_AGENCY";
-export type VerificationStatus = "DRAFT" | "PENDING" | "APPROVED" | "VERIFIED" | "REJECTED";
+export type VerificationStatus =
+  | "DRAFT"
+  | "PENDING"
+  | "APPROVED"
+  | "VERIFIED"
+  | "REJECTED";
 
 export interface CompanyWorkspaceItem {
   company_id: string;
   company_name: string;
   account_type: HiringAccountType;
   verification_status: VerificationStatus;
-  roles: string[];
+  roles: CompanyRole[];
   permissions: string[];
 }
 
-export interface PlatformUser {
+export interface PlatformUserSummary {
   id: string;
   email: string;
   phone?: string | null;
-  account_status: "ACTIVE" | "SUSPENDED" | "PENDING_VERIFICATION";
+  account_status: "ACTIVE" | "SUSPENDED" | "PENDING_VERIFICATION" | string;
   is_verified: boolean;
   candidate_profile_id?: string | null;
   full_name?: string | null;
-  global_roles: string[];
+  primary_portal: PlatformPortal;
+  active_company_id?: string | null;
+  next_route: string;
+  global_roles: PlatformGlobalRole[] | string[];
   global_permissions: string[];
   companies: CompanyWorkspaceItem[];
   created_at: string;
 }
+
+export type PlatformUser = PlatformUserSummary;
 
 export interface PlatformTokenResponse {
   access_token: string;
   refresh_token: string;
   token_type: "bearer";
   expires_in: number;
-  user: PlatformUser;
+  primary_portal?: PlatformPortal;
+  active_company_id?: string | null;
+  next_route?: string;
+  user: PlatformUserSummary;
 }
 
-export interface AdminUser {
+export interface AdminProfileSummary {
   id: string;
   email: string;
-  account_status: "ACTIVE" | "SUSPENDED";
-  roles: string[];
+  account_status: "ACTIVE" | "SUSPENDED" | string;
+  roles: AdminRole[];
   permissions: string[];
   created_at: string;
 }
+
+export type AdminUser = AdminProfileSummary;
 
 export interface AdminTokenResponse {
   access_token: string;
   refresh_token: string;
   token_type: "bearer";
   expires_in: number;
-  admin: AdminUser;
+  admin: AdminProfileSummary;
 }
 
 export type OtpPurpose = "verify_email" | "reset_password";
 
+export interface ValidationErrorItem {
+  loc: (string | number)[];
+  msg: string;
+  type: string;
+}
+
 export interface ApiErrorPayload {
-  detail?: string | Array<{ loc: (string | number)[]; msg: string; type: string }>;
+  detail?: string | ValidationErrorItem[];
   code?: string;
   message?: string;
+  errors?: ValidationErrorItem[];
+  redirect_to?: string;
 }

@@ -1,13 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Building2, CheckCircle2, Loader2, MailCheck, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  MailCheck,
+  Users,
+} from "lucide-react";
+import { AuthChrome } from "@/components/shared/auth-chrome";
 import { OtpVerificationModal } from "@/components/shared/otp-verification-modal";
 import { platformAuthApi } from "@/lib/api/auth";
 import { extractApiErrorMessage } from "@/lib/api/client";
@@ -16,12 +25,17 @@ import type { HiringAccountType } from "@/types/auth";
 
 const employerRegisterSchema = z.object({
   account_type: z.enum(["DIRECT_EMPLOYER", "RECRUITMENT_AGENCY"]),
-  organisation_name: z.string().min(2, "Organisation or agency name is required"),
+  organisation_name: z
+    .string()
+    .min(2, "Organisation or agency name is required"),
   full_name: z.string().min(2, "Representative full name is required"),
   work_email: z.string().email("Enter a valid official work email"),
   phone: z
     .string()
-    .regex(/^\+?[1-9]\d{9,13}$/, "Enter a valid mobile number (e.g. +919811122233)"),
+    .regex(
+      /^\+?[1-9]\d{9,13}$/,
+      "Enter a valid mobile number (e.g. +919811122233)"
+    ),
   password: z
     .string()
     .min(8, "Minimum 8 characters")
@@ -40,6 +54,7 @@ export default function EmployerRegisterPage() {
   const router = useRouter();
   const setPlatformSession = useAuthStore((s) => s.setPlatformSession);
 
+  const [showPassword, setShowPassword] = useState(false);
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -111,252 +126,256 @@ export default function EmployerRegisterPage() {
   };
 
   return (
-    <div className="bg-w24-grid flex min-h-screen flex-col justify-center px-4 py-10 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-xl">
-        <Link href="/" className="flex justify-center">
-          <Image
-            src="/images/logo.png"
-            alt="Works24"
-            width={156}
-            height={48}
-            className="h-11 w-auto object-contain"
-            priority
-          />
-        </Link>
-        <h1 className="mt-5 text-center text-2xl font-extrabold text-[#041E42]">
-          Create Employer or Agency Account
-        </h1>
-        <p className="mt-1 text-center text-sm text-slate-600">
-          Post verified jobs, manage client mandates, and hire across India
-        </p>
-      </div>
+    <AuthChrome
+      badge="Employer & Agency Onboarding"
+      title="Create Hiring Workspace"
+      subtitle="Post roles, manage client mandates, and review applicants across India"
+      maxWidthClass="max-w-[560px]"
+    >
+      {serverError && (
+        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+          {serverError}
+        </div>
+      )}
 
-      <div className="mt-7 sm:mx-auto sm:w-full sm:max-w-xl">
-        <div className="rounded-2xl border border-slate-200/95 bg-white p-6 shadow-lg shadow-slate-900/5 sm:p-8">
-          {serverError && (
-            <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
-              {serverError}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            <div>
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                Account Type *
-              </label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => handleAccountTypeSwitch("DIRECT_EMPLOYER")}
-                  className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition ${
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div>
+          <label className="mb-2 block text-xs font-medium tracking-wider text-slate-700 uppercase">
+            Account Type *
+          </label>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => handleAccountTypeSwitch("DIRECT_EMPLOYER")}
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                selectedAccountType === "DIRECT_EMPLOYER"
+                  ? "border-[#041E42] bg-[#041E42] text-white"
+                  : "border-slate-200 bg-[#F6F7F9]/60 text-[#041E42] hover:border-[#C69749]"
+              }`}
+            >
+              <Building2
+                className={`mt-0.5 h-5 w-5 shrink-0 ${
+                  selectedAccountType === "DIRECT_EMPLOYER"
+                    ? "text-[#C69749]"
+                    : "text-[#9A6F26]"
+                }`}
+              />
+              <div>
+                <div className="text-sm font-medium">Direct Employer</div>
+                <div
+                  className={`text-xs ${
                     selectedAccountType === "DIRECT_EMPLOYER"
-                      ? "border-[#041E42] bg-[#041E42]/[0.03] ring-1 ring-[#041E42]"
-                      : "border-slate-200 hover:border-slate-300"
+                      ? "text-white/80"
+                      : "text-slate-500"
                   }`}
                 >
-                  <Building2
-                    className={`mt-0.5 h-5 w-5 shrink-0 ${
-                      selectedAccountType === "DIRECT_EMPLOYER"
-                        ? "text-[#041E42]"
-                        : "text-slate-400"
-                    }`}
-                  />
-                  <div>
-                    <div className="text-sm font-bold text-[#041E42]">
-                      Direct Employer
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      Hiring directly for your own company
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleAccountTypeSwitch("RECRUITMENT_AGENCY")}
-                  className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition ${
-                    selectedAccountType === "RECRUITMENT_AGENCY"
-                      ? "border-[#041E42] bg-[#FBF7F0] ring-1 ring-[#041E42]"
-                      : "border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <Users
-                    className={`mt-0.5 h-5 w-5 shrink-0 ${
-                      selectedAccountType === "RECRUITMENT_AGENCY"
-                        ? "text-[#C69749]"
-                        : "text-slate-400"
-                    }`}
-                  />
-                  <div>
-                    <div className="text-sm font-bold text-[#041E42]">
-                      Recruitment Agency
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      Recruiting on behalf of client companies
-                    </div>
-                  </div>
-                </button>
+                  Hiring directly for your own company
+                </div>
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                {selectedAccountType === "RECRUITMENT_AGENCY"
-                  ? "Recruitment Agency Name *"
-                  : "Company Name *"}
-              </label>
-              <input
-                type="text"
-                placeholder={
-                  selectedAccountType === "RECRUITMENT_AGENCY"
-                    ? "Apex Talent Partners Pvt Ltd"
-                    : "Acme Technologies India Pvt Ltd"
-                }
-                {...register("organisation_name")}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
-              />
-              {errors.organisation_name && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.organisation_name.message}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                Representative Full Name *
-              </label>
-              <input
-                type="text"
-                placeholder="Ananya Verma"
-                {...register("full_name")}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
-              />
-              {errors.full_name && (
-                <p className="mt-1 text-xs text-red-600">{errors.full_name.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                Official Work Email *
-              </label>
-              <div className="mt-1 flex gap-2">
-                <input
-                  type="email"
-                  placeholder="ananya@company.com"
-                  {...register("work_email")}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
-                />
-                {isWorkEmailVerified ? (
-                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Verified
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleOpenEmailOtp}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#041E42] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0A2E5C]"
-                  >
-                    <MailCheck className="h-4 w-4 text-[#C69749]" />
-                    Verify Email
-                  </button>
-                )}
-              </div>
-              {errors.work_email && (
-                <p className="mt-1 text-xs text-red-600">{errors.work_email.message}</p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                  Mobile Number *
-                </label>
-                <input
-                  type="tel"
-                  placeholder="+919811122233"
-                  {...register("phone")}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
-                />
-                {errors.phone && (
-                  <p className="mt-1 text-xs text-red-600">{errors.phone.message}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                  Password *
-                </label>
-                <input
-                  type="password"
-                  placeholder="8+ chars, upper, lower, number & symbol"
-                  {...register("password")}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
-                />
-                {errors.password && (
-                  <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-[#F6F7F9] p-3.5">
-              <label className="flex items-start gap-2.5 text-xs text-slate-700">
-                <input
-                  type="checkbox"
-                  {...register("is_authorized")}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#041E42] focus:ring-[#041E42]"
-                />
-                <span>
-                  {selectedAccountType === "RECRUITMENT_AGENCY"
-                    ? "I represent this agency and will only post jobs I’m authorised to recruit for."
-                    : "I confirm that I’m authorised to hire for this company."}
-                </span>
-              </label>
-              {errors.is_authorized && (
-                <p className="mt-1.5 text-xs text-red-600">
-                  {errors.is_authorized.message}
-                </p>
-              )}
-            </div>
-
-            <p className="text-center text-[11px] text-slate-500">
-              By creating an account, you agree to Works24&apos;s{" "}
-              <Link href="/terms" className="font-semibold text-[#041E42] underline">
-                Terms of Use
-              </Link>{" "}
-              and{" "}
-              <Link href="/privacy" className="font-semibold text-[#041E42] underline">
-                Privacy Policy
-              </Link>
-              .
-            </p>
+            </button>
 
             <button
-              type="submit"
-              disabled={isSubmitting || !isWorkEmailVerified}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0A2E5C] disabled:cursor-not-allowed disabled:opacity-50"
+              type="button"
+              onClick={() => handleAccountTypeSwitch("RECRUITMENT_AGENCY")}
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                selectedAccountType === "RECRUITMENT_AGENCY"
+                  ? "border-[#041E42] bg-[#041E42] text-white"
+                  : "border-slate-200 bg-[#F6F7F9]/60 text-[#041E42] hover:border-[#C69749]"
+              }`}
             >
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>
-                {isWorkEmailVerified
-                  ? "Create Employer Account"
-                  : "Verify Work Email to Continue"}
-              </span>
+              <Users
+                className={`mt-0.5 h-5 w-5 shrink-0 ${
+                  selectedAccountType === "RECRUITMENT_AGENCY"
+                    ? "text-[#C69749]"
+                    : "text-[#9A6F26]"
+                }`}
+              />
+              <div>
+                <div className="text-sm font-medium">Recruitment Agency</div>
+                <div
+                  className={`text-xs ${
+                    selectedAccountType === "RECRUITMENT_AGENCY"
+                      ? "text-white/80"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Recruiting on behalf of client companies
+                </div>
+              </div>
             </button>
-          </form>
-
-          <p className="mt-6 text-center text-xs text-slate-600">
-            Already registered?{" "}
-            <Link
-              href="/login?role=employer"
-              className="font-semibold text-[#041E42] hover:text-[#C69749]"
-            >
-              Sign in to workspace
-            </Link>
-          </p>
+          </div>
         </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-medium tracking-wider text-slate-700 uppercase">
+              {selectedAccountType === "RECRUITMENT_AGENCY"
+                ? "Agency Name *"
+                : "Company Name *"}
+            </label>
+            <input
+              type="text"
+              placeholder={
+                selectedAccountType === "RECRUITMENT_AGENCY"
+                  ? "Apex Talent Partners"
+                  : "Acme Technologies Pvt Ltd"
+              }
+              {...register("organisation_name")}
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+            />
+            {errors.organisation_name && (
+              <p className="mt-1 text-xs text-red-600">
+                {errors.organisation_name.message}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium tracking-wider text-slate-700 uppercase">
+              Representative Name *
+            </label>
+            <input
+              type="text"
+              placeholder="Ananya Verma"
+              {...register("full_name")}
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+            />
+            {errors.full_name && (
+              <p className="mt-1 text-xs text-red-600">
+                {errors.full_name.message}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium tracking-wider text-slate-700 uppercase">
+            Official Work Email *
+          </label>
+          <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+            <input
+              type="email"
+              placeholder="ananya@company.com"
+              {...register("work_email")}
+              className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+            />
+            {isWorkEmailVerified ? (
+              <span className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                Verified
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleOpenEmailOtp}
+                className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42]"
+              >
+                <MailCheck className="h-4 w-4 text-[#B28336]" />
+                Verify Email
+              </button>
+            )}
+          </div>
+          {errors.work_email && (
+            <p className="mt-1 text-xs text-red-600">
+              {errors.work_email.message}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-medium tracking-wider text-slate-700 uppercase">
+              Mobile Number *
+            </label>
+            <input
+              type="tel"
+              placeholder="+919811122233"
+              {...register("phone")}
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+            />
+            {errors.phone && (
+              <p className="mt-1 text-xs text-red-600">{errors.phone.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium tracking-wider text-slate-700 uppercase">
+              Password *
+            </label>
+            <div className="relative mt-1.5">
+              <input
+                type={showPassword ? "text" : "password"}
+                placeholder="8+ chars, upper, lower, number & symbol"
+                {...register("password")}
+                className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 pr-10 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute inset-y-0 right-3 flex cursor-pointer items-center text-slate-400 transition-colors hover:text-[#041E42]"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+            {errors.password && (
+              <p className="mt-1 text-xs text-red-600">
+                {errors.password.message}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-[#F6F7F9] p-3.5">
+          <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-slate-700">
+            <input
+              type="checkbox"
+              {...register("is_authorized")}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#041E42] focus:ring-[#041E42]"
+            />
+            <span>
+              {selectedAccountType === "RECRUITMENT_AGENCY"
+                ? "I represent this agency and will only post jobs I’m authorised to recruit for."
+                : "I confirm that I’m authorised to hire for this company."}
+            </span>
+          </label>
+          {errors.is_authorized && (
+            <p className="mt-1.5 text-xs text-red-600">
+              {errors.is_authorized.message}
+            </p>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          disabled={isSubmitting || !isWorkEmailVerified}
+          className="group flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0A2E5C] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+          <span>
+            {isWorkEmailVerified
+              ? "Create Employer Account"
+              : "Verify Work Email to Continue"}
+          </span>
+          {isWorkEmailVerified && (
+            <ArrowRight className="h-4 w-4 text-[#C69749] transition-transform duration-200 group-hover:translate-x-0.5" />
+          )}
+        </button>
+      </form>
+
+      <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-slate-100 pt-5 text-xs sm:flex-row">
+        <span className="text-slate-500">Already registered?</span>
+        <Link
+          href="/login?role=employer"
+          className="inline-flex items-center gap-1 rounded-xl border border-[#C69749] bg-white px-3.5 py-1.5 font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42]"
+        >
+          Sign in to workspace
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </div>
 
       <OtpVerificationModal
@@ -371,6 +390,6 @@ export default function EmployerRegisterPage() {
           setOtpModalOpen(false);
         }}
       />
-    </div>
+    </AuthChrome>
   );
 }

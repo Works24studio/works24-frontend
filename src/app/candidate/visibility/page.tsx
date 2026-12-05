@@ -12,7 +12,7 @@ const VISIBILITY_MODES = [
   {
     value: "ACTIVE_LOOKING" as const,
     title: "Actively Looking",
-    desc: "Highest search ranking for recruiters actively hiring for your skill set.",
+    desc: "Highest search visibility for recruiters actively hiring for your skill set.",
     icon: Target,
   },
   {
@@ -99,12 +99,12 @@ export default function CandidateVisibilityPage() {
     <CandidateShell>
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
-      <div className="space-y-6">
-        <div className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
-          <h1 className="text-xl font-extrabold text-[#041E42] sm:text-2xl">
-            Profile Visibility &amp; Employer Privacy
-          </h1>
-          <p className="mt-1 text-xs text-slate-500">
+      <div className="animate-auth-enter space-y-5">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
+          <h2 className="text-xl font-semibold text-[#041E42] sm:text-2xl">
+            Profile Visibility &amp; Privacy
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
             Control how hiring teams discover your profile and block specific company domains
           </p>
         </div>
@@ -114,17 +114,16 @@ export default function CandidateVisibilityPage() {
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white"
+                className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white"
               />
             ))}
           </div>
         ) : (
           <>
-            {/* Visibility Mode Selector */}
-            <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
-              <h2 className="text-base font-extrabold text-[#041E42]">
+            <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
+              <h3 className="text-base font-semibold text-[#041E42] sm:text-lg">
                 1. Search Visibility Status
-              </h2>
+              </h3>
               <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                 {VISIBILITY_MODES.map((mode) => {
                   const Icon = mode.icon;
@@ -134,18 +133,18 @@ export default function CandidateVisibilityPage() {
                       key={mode.value}
                       type="button"
                       onClick={() => setVisibilityMode(mode.value)}
-                      className={`cursor-pointer rounded-2xl border p-4 text-left transition-all duration-150 ${
+                      className={`cursor-pointer rounded-2xl border p-4 text-left transition-colors ${
                         active
-                          ? "border-[#041E42] bg-[#041E42] text-white shadow-sm"
-                          : "border-slate-200 bg-[#F6F7F9]/80 text-[#041E42] hover:border-[#041E42]"
+                          ? "border-[#041E42] bg-[#041E42] text-white"
+                          : "border-slate-200 bg-[#F6F7F9]/70 text-[#041E42] hover:border-[#C69749]"
                       }`}
                     >
                       <Icon
                         className={`h-5 w-5 ${
-                          active ? "text-[#C69749]" : "text-[#041E42]"
+                          active ? "text-[#C69749]" : "text-[#9A6F26]"
                         }`}
                       />
-                      <p className="mt-2.5 text-sm font-extrabold">{mode.title}</p>
+                      <p className="mt-2.5 text-sm font-semibold">{mode.title}</p>
                       <p
                         className={`mt-1 text-xs leading-relaxed ${
                           active ? "text-slate-200" : "text-slate-600"
@@ -159,21 +158,20 @@ export default function CandidateVisibilityPage() {
               </div>
             </section>
 
-            {/* Blocked Company Domains */}
-            <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
+            <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
               <div className="flex items-start gap-2.5 sm:items-center">
-                <ShieldBan className="mt-0.5 h-5 w-5 shrink-0 text-[#C69749] sm:mt-0" />
+                <ShieldBan className="mt-0.5 h-5 w-5 shrink-0 text-[#B28336] sm:mt-0" />
                 <div>
-                  <h2 className="text-base font-extrabold text-[#041E42]">
+                  <h3 className="text-base font-semibold text-[#041E42] sm:text-lg">
                     2. Blocked Employer Domains
-                  </h2>
-                  <p className="text-xs text-slate-500">
+                  </h3>
+                  <p className="text-xs text-slate-500 sm:text-sm">
                     Recruiters registered under these domains cannot view your profile
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-col gap-2 sm:max-w-lg sm:flex-row">
+              <div className="mt-4 flex flex-col gap-2.5 sm:max-w-lg sm:flex-row">
                 <input
                   type="text"
                   value={domainInput}
@@ -190,7 +188,7 @@ export default function CandidateVisibilityPage() {
                 <button
                   type="button"
                   onClick={addBlockedDomain}
-                  className="w-full cursor-pointer rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#0A2E5C] sm:w-auto"
+                  className="min-h-10 w-full cursor-pointer rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
                 >
                   Block Domain
                 </button>
@@ -201,7 +199,7 @@ export default function CandidateVisibilityPage() {
                   {blockedDomains.map((dom) => (
                     <span
                       key={dom}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-extrabold text-white"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700"
                     >
                       <span>{dom}</span>
                       <button
@@ -211,7 +209,7 @@ export default function CandidateVisibilityPage() {
                             blockedDomains.filter((d) => d !== dom)
                           )
                         }
-                        className="cursor-pointer text-white/80 hover:text-white"
+                        className="cursor-pointer text-red-500 hover:text-red-800"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -221,12 +219,11 @@ export default function CandidateVisibilityPage() {
               )}
             </section>
 
-            {/* Email Notification Toggles + Solid Save CTA */}
-            <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
-              <h2 className="text-base font-extrabold text-[#041E42]">
+            <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
+              <h3 className="text-base font-semibold text-[#041E42] sm:text-lg">
                 3. Email Notifications
-              </h2>
-              <div className="mt-3.5 space-y-3 text-xs font-bold text-[#041E42]">
+              </h3>
+              <div className="mt-3.5 space-y-3 text-xs text-[#041E42] sm:text-sm">
                 <label className="flex cursor-pointer items-start gap-2.5 sm:items-center">
                   <input
                     type="checkbox"
@@ -234,7 +231,7 @@ export default function CandidateVisibilityPage() {
                     onChange={(e) => setDailyDigest(e.target.checked)}
                     className="mt-0.5 h-4 w-4 shrink-0 accent-[#041E42] sm:mt-0"
                   />
-                  <span>Send daily job alert &amp; profile match digests</span>
+                  <span>Send job alert and matched role digests</span>
                 </label>
                 <label className="flex cursor-pointer items-start gap-2.5 sm:items-center">
                   <input
@@ -254,7 +251,7 @@ export default function CandidateVisibilityPage() {
                   type="button"
                   disabled={saveMutation.isPending}
                   onClick={() => saveMutation.mutate()}
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-6 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-6 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
                 >
                   {saveMutation.isPending && (
                     <Loader2 className="h-4 w-4 animate-spin" />

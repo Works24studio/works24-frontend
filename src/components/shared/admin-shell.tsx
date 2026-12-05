@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ChevronDown,
   ChevronRight,
   ClipboardCheck,
   FileSearch,
@@ -25,101 +24,76 @@ import { adminAuthApi } from "@/lib/api/admin-auth";
 import { useAuthStore } from "@/store/auth-store";
 import type { AdminNavItem } from "@/types/admin-crm";
 
-interface AdminSubNavItem {
-  label: string;
-  href: string;
-}
-
-interface ExtendedNavItem extends AdminNavItem {
-  subItems?: AdminSubNavItem[];
-}
-
 interface GroupedNavSection {
   title: string;
-  items: ExtendedNavItem[];
+  items: AdminNavItem[];
 }
 
 const NAV_SECTIONS: GroupedNavSection[] = [
   {
-    title: "CRM Operations",
+    title: "Overview",
     items: [
       {
         key: "dashboard",
         href: "/admin/dashboard",
-        label: "Command Dashboard",
+        label: "Home",
         shortLabel: "Home",
       },
-      {
-        key: "support",
-        href: "/admin/support",
-        label: "Support & Team View",
-        shortLabel: "Tickets",
-        subItems: [
-          { label: "All Tickets", href: "/admin/support?view=all" },
-          { label: "My Queue", href: "/admin/support?view=my_queue" },
-          { label: "Unassigned Pool", href: "/admin/support?view=unassigned" },
-          { label: "SLA Breached", href: "/admin/support?view=sla_breached" },
-        ],
-      },
+    ],
+  },
+  {
+    title: "Approvals & Reviews",
+    items: [
       {
         key: "verifications",
         href: "/admin/verifications",
-        label: "Org & Client Verification",
-        shortLabel: "Verify",
+        label: "Company Approvals",
+        shortLabel: "Companies",
       },
       {
         key: "jobs",
         href: "/admin/jobs",
-        label: "Job Moderation Queue",
+        label: "Job Reviews",
         shortLabel: "Jobs",
       },
     ],
   },
   {
-    title: "Governance & RBAC",
+    title: "People & Records",
     items: [
       {
         key: "users",
         href: "/admin/users",
-        label: "Users 360° Directory",
+        label: "Candidates & Users",
         shortLabel: "Users",
-        subItems: [
-          {
-            label: "Candidates & Resumes",
-            href: "/admin/users?tab=candidates",
-          },
-          {
-            label: "CV Intelligence & AI Sync",
-            href: "/admin/users?tab=cv-intelligence",
-          },
-          {
-            label: "All Platform Accounts",
-            href: "/admin/users?tab=all-users",
-          },
-        ],
       },
       {
         key: "staff",
         href: "/admin/staff",
-        label: "Staff & Role RBAC",
-        shortLabel: "Staff",
-        subItems: [
-          { label: "Staff Directory", href: "/admin/staff?subtab=directory" },
-          { label: "RBAC Permission Matrix", href: "/admin/staff?subtab=matrix" },
-        ],
+        label: "Team & Access",
+        shortLabel: "Team",
       },
+    ],
+  },
+  {
+    title: "System & Logs",
+    items: [
       {
         key: "audit-logs",
         href: "/admin/audit-logs",
-        label: "Global Audit Logs",
-        shortLabel: "Audit",
-        subItems: [
-          { label: "Audit Log Explorer", href: "/admin/audit-logs?subtab=audit" },
-          {
-            label: "Background Workers",
-            href: "/admin/audit-logs?subtab=workers",
-          },
-        ],
+        label: "Activity & Tasks",
+        shortLabel: "Logs",
+      },
+    ],
+  },
+  {
+    title: "Helpdesk",
+    items: [
+      {
+        key: "support",
+        href: "/admin/support",
+        label: "Support Tickets",
+        shortLabel: "Tickets",
       },
     ],
   },
@@ -127,12 +101,18 @@ const NAV_SECTIONS: GroupedNavSection[] = [
 
 const ALL_NAV_ITEMS = NAV_SECTIONS.flatMap((s) => s.items);
 
+const MOBILE_TAB_ITEMS = [
+  ALL_NAV_ITEMS[0], // Home
+  ALL_NAV_ITEMS[1], // Companies
+  ALL_NAV_ITEMS[2], // Jobs
+  ALL_NAV_ITEMS[3], // Users
+  ALL_NAV_ITEMS[6], // Support Tickets
+];
+
 function getNavIcon(key: string) {
   switch (key) {
     case "dashboard":
       return LayoutDashboard;
-    case "support":
-      return Headphones;
     case "verifications":
       return ClipboardCheck;
     case "jobs":
@@ -141,9 +121,20 @@ function getNavIcon(key: string) {
       return Users;
     case "staff":
       return UserCog;
+    case "support":
+      return Headphones;
     default:
       return FileSearch;
   }
+}
+
+function formatRoleLabel(role?: string): string {
+  if (!role) return "Team Member";
+  return role
+    .toLowerCase()
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -151,36 +142,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { adminUser, adminRefreshToken, clearAdminSession } = useAuthStore();
 
-  const [mounted, setMounted] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
+  const [signingOut, setSigningOut] = useState(false);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const raf = requestAnimationFrame(() => setMounted(true));
     return () => {
-      cancelAnimationFrame(raf);
       if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    const match = ALL_NAV_ITEMS.find(
-      (item) =>
-        item.subItems &&
-        (pathname === item.href || pathname.startsWith(`${item.href}/`))
-    );
-    if (match) {
-      setExpandedKeys((prev) => ({ ...prev, [match.key]: true }));
-    }
-  }, [pathname]);
-
-  const toggleSubMenu = (key: string) => {
-    setExpandedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
 
   const openMobileDrawer = () => {
     if (closeTimeoutRef.current) {
@@ -203,11 +176,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!mobileDrawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeMobileDrawer();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mobileDrawerOpen]);
 
@@ -217,205 +195,237 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     ) ?? ALL_NAV_ITEMS[0];
 
   const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
     try {
       if (adminRefreshToken) {
         await adminAuthApi.logout(adminRefreshToken);
       }
     } finally {
       clearAdminSession();
+      setSigningOut(false);
       router.replace("/admin/login");
     }
   };
 
+  const roleDisplay = formatRoleLabel(adminUser?.roles?.[0]);
+
   return (
     <AdminGuard>
-      <div className="relative flex min-h-dvh overflow-x-clip bg-[#F4F6FA] text-[#041E42]">
-        {/* Soft Ambient Liquid Glow */}
-        <div className="pointer-events-none fixed inset-0 overflow-hidden">
-          <div className="absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-[#041E42]/[0.05] blur-3xl" />
-          <div className="absolute right-0 -bottom-32 h-96 w-96 rounded-full bg-[#C69749]/[0.11] blur-3xl" />
-        </div>
-
-        {/* DESKTOP SOFT LIQUID CORPORATE SIDEBAR */}
+      <div className="flex min-h-dvh overflow-x-clip bg-[#F4F6FA] text-[#041E42]">
+        {/* DESKTOP DEEP-NAVY SIDEBAR */}
         <aside
-          aria-label="Corporate CRM Sidebar"
-          className={`relative z-20 hidden shrink-0 flex-col border-r border-slate-200/80 bg-white/90 shadow-sm backdrop-blur-xl transition-[width] duration-350 ease-[cubic-bezier(0.25,0.8,0.25,1)] will-change-[width] lg:flex ${
-            collapsed ? "w-20" : "w-72"
+          aria-label="Admin Navigation"
+          className={`relative z-20 hidden shrink-0 flex-col border-r border-[#0E2B57] bg-[#031733] text-white transition-[width] duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] lg:flex ${
+            collapsed ? "w-20" : "w-68"
           }`}
         >
+          {/* Brand Header */}
           <div
-            className={`flex h-18 items-center border-b border-slate-200/75 transition-all duration-300 ${
+            className={`flex h-16 items-center border-b border-[#0E2B57] transition-[padding] duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               collapsed ? "justify-center px-2" : "justify-between px-4"
             }`}
           >
-            {!collapsed && (
-              <Link
-                href="/admin/dashboard"
-                className="flex min-w-0 items-center gap-3 transition-all duration-300 ease-out focus:outline-none"
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#041E42] text-[#C69749] shadow-md shadow-[#041E42]/15">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-extrabold tracking-tight text-[#041E42]">
-                    Works24 CRM
-                  </p>
-                  <p className="truncate text-[10px] font-extrabold tracking-widest text-[#C69749] uppercase">
-                    Enterprise Suite
-                  </p>
-                </div>
-              </Link>
-            )}
+            <Link
+              href="/admin/dashboard"
+              className={`flex min-w-0 items-center rounded-xl focus:outline-none ${
+                collapsed ? "w-0 overflow-hidden opacity-0" : "gap-2.5 opacity-100"
+              } transition-[opacity,width] duration-200 ease-out`}
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/50 bg-[#0A2752] text-[#C69749]">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold tracking-tight text-white">
+                  Works24 Admin
+                </p>
+                <p className="truncate text-[10px] font-medium tracking-wider text-[#C69749] uppercase">
+                  Control Panel
+                </p>
+              </div>
+            </Link>
 
             <button
               type="button"
               onClick={() => setCollapsed((c) => !c)}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200/90 bg-[#F6F7F9] text-[#041E42] transition-all duration-250 ease-out hover:scale-105 hover:bg-[#041E42] hover:text-white active:scale-95"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#14376B] bg-[#072248] text-slate-200 transition-[color,background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#C69749] hover:bg-[#0D3266] hover:text-white active:scale-95"
             >
               {collapsed ? (
-                <PanelLeftOpen className="h-4 w-4 text-[#041E42] transition-transform duration-200 group-hover:text-white" />
+                <PanelLeftOpen className="h-4 w-4" />
               ) : (
                 <PanelLeftClose className="h-4 w-4" />
               )}
             </button>
           </div>
 
-          <div className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
-            {NAV_SECTIONS.map((section) => (
-              <div key={section.title} className="space-y-1.5">
-                <div
-                  className={`overflow-hidden transition-all duration-250 ease-out ${
-                    collapsed
-                      ? "max-h-0 opacity-0"
-                      : "max-h-6 px-3 opacity-100"
-                  }`}
-                >
-                  <p className="truncate text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
-                    {section.title}
-                  </p>
-                </div>
+          {/* Clean Single-Level Navigation */}
+          <nav className="flex flex-1 flex-col justify-between overflow-y-auto px-3 py-4">
+            <div className="space-y-4">
+              {NAV_SECTIONS.slice(0, -1).map((section) => (
+                <div key={section.title} className="space-y-1">
+                  <div
+                    className={`overflow-hidden transition-[opacity,max-height] duration-200 ease-out ${
+                      collapsed
+                        ? "max-h-0 opacity-0"
+                        : "max-h-6 px-3 pb-1 opacity-100"
+                    }`}
+                  >
+                    <p className="truncate text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
+                      {section.title}
+                    </p>
+                  </div>
 
-                <div className="space-y-1">
+                  <div className="space-y-1">
+                    {section.items.map((item) => {
+                      const Icon = getNavIcon(item.key);
+                      const active =
+                        pathname === item.href ||
+                        pathname.startsWith(`${item.href}/`);
+
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          title={collapsed ? item.label : undefined}
+                          className={`group flex min-w-0 items-center rounded-xl text-xs font-semibold transition-[color,background-color,box-shadow,transform,padding] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            collapsed
+                              ? "mx-auto h-10 w-10 justify-center px-0 py-0"
+                              : "justify-between px-3 py-2.5"
+                          } ${
+                            active
+                              ? "bg-[#0B2C5C] text-white shadow-[inset_3px_0_0_0_#C69749]"
+                              : "text-slate-300 hover:translate-x-0.5 hover:bg-[#072248] hover:text-white"
+                          }`}
+                        >
+                          <span
+                            className={`flex min-w-0 items-center ${
+                              collapsed ? "justify-center" : "gap-2.5"
+                            }`}
+                          >
+                            <Icon
+                              className={`h-4 w-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                active
+                                  ? "scale-105 text-[#C69749]"
+                                  : "text-slate-400 group-hover:scale-105 group-hover:text-[#C69749]"
+                              }`}
+                            />
+                            <span
+                              className={`truncate transition-[opacity,transform] duration-200 ease-out ${
+                                collapsed
+                                  ? "w-0 -translate-x-2 overflow-hidden opacity-0"
+                                  : "translate-x-0 opacity-100"
+                              }`}
+                            >
+                              {item.label}
+                            </span>
+                          </span>
+
+                          {!collapsed && active && (
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#C69749] transition-transform duration-200" />
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Bottom Helpdesk Section */}
+            <div className="mt-4 border-t border-[#0E2B57] pt-3">
+              {NAV_SECTIONS.slice(-1).map((section) => (
+                <div key={section.title} className="space-y-1">
+                  <div
+                    className={`overflow-hidden transition-[opacity,max-height] duration-200 ease-out ${
+                      collapsed
+                        ? "max-h-0 opacity-0"
+                        : "max-h-6 px-3 pb-1 opacity-100"
+                    }`}
+                  >
+                    <p className="truncate text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
+                      {section.title}
+                    </p>
+                  </div>
+
                   {section.items.map((item) => {
                     const Icon = getNavIcon(item.key);
                     const active =
                       pathname === item.href ||
                       pathname.startsWith(`${item.href}/`);
-                    const hasSub = Boolean(item.subItems?.length);
-                    const isExpanded = Boolean(expandedKeys[item.key]);
 
                     return (
-                      <div key={item.href} className="space-y-1">
-                        <div className="flex items-center gap-1">
-                          <Link
-                            href={item.href}
-                            title={collapsed ? item.label : undefined}
-                            className={`group relative flex min-w-0 flex-1 items-center rounded-2xl text-xs font-extrabold transition-all duration-300 ease-[cubic-bezier(0.25,0.8,0.25,1)] ${
-                              collapsed
-                                ? "mx-auto h-11 w-11 justify-center"
-                                : "justify-between px-3.5 py-2.5"
-                            } ${
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        title={collapsed ? item.label : undefined}
+                        className={`group flex min-w-0 items-center rounded-xl text-xs font-semibold transition-[color,background-color,box-shadow,transform,padding] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          collapsed
+                            ? "mx-auto h-10 w-10 justify-center px-0 py-0"
+                            : "justify-between px-3 py-2.5"
+                        } ${
+                          active
+                            ? "bg-[#0B2C5C] text-white shadow-[inset_3px_0_0_0_#C69749]"
+                            : "text-slate-300 hover:translate-x-0.5 hover:bg-[#072248] hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className={`flex min-w-0 items-center ${
+                            collapsed ? "justify-center" : "gap-2.5"
+                          }`}
+                        >
+                          <Icon
+                            className={`h-4 w-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                               active
-                                ? "bg-[#041E42] text-white shadow-md shadow-[#041E42]/20"
-                                : "text-slate-700 hover:bg-slate-100/90 hover:text-[#041E42]"
+                                ? "scale-105 text-[#C69749]"
+                                : "text-slate-400 group-hover:scale-105 group-hover:text-[#C69749]"
+                            }`}
+                          />
+                          <span
+                            className={`truncate transition-[opacity,transform] duration-200 ease-out ${
+                              collapsed
+                                ? "w-0 -translate-x-2 overflow-hidden opacity-0"
+                                : "translate-x-0 opacity-100"
                             }`}
                           >
-                            <span
-                              className={`absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-[#C69749] transition-all duration-300 ease-out ${
-                                active && !collapsed
-                                  ? "scale-y-100 opacity-100"
-                                  : "scale-y-0 opacity-0"
-                              }`}
-                            />
+                            {item.label}
+                          </span>
+                        </span>
 
-                            <span
-                              className={`flex min-w-0 items-center ${
-                                collapsed ? "justify-center" : "gap-3"
-                              }`}
-                            >
-                              <Icon
-                                className={`h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.25,0.8,0.25,1)] ${
-                                  active
-                                    ? "scale-105 text-[#C69749]"
-                                    : "text-slate-400 group-hover:translate-x-0.5 group-hover:text-[#041E42]"
-                                }`}
-                              />
-                              <span
-                                className={`truncate transition-all duration-250 ease-out ${
-                                  collapsed
-                                    ? "max-w-0 -translate-x-2 overflow-hidden opacity-0"
-                                    : "max-w-40 translate-x-0 opacity-100"
-                                }`}
-                              >
-                                {item.label}
-                              </span>
-                            </span>
-
-                            {!collapsed && !hasSub && active && (
-                              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#C69749]" />
-                            )}
-                          </Link>
-
-                          {!collapsed && hasSub && (
-                            <button
-                              type="button"
-                              onClick={() => toggleSubMenu(item.key)}
-                              aria-label={`Toggle ${item.label} sub-menu`}
-                              className="flex h-9 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-[#041E42]"
-                            >
-                              <ChevronDown
-                                className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                                  isExpanded ? "rotate-180 text-[#041E42]" : ""
-                                }`}
-                              />
-                            </button>
-                          )}
-                        </div>
-
-                        {!collapsed && hasSub && isExpanded && (
-                          <div className="ml-6 space-y-0.5 border-l-2 border-slate-200/80 pl-3">
-                            {item.subItems!.map((sub) => (
-                              <Link
-                                key={sub.href}
-                                href={sub.href}
-                                className="block rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-slate-600 transition hover:bg-[#FBF7F0] hover:text-[#041E42]"
-                              >
-                                {sub.label}
-                              </Link>
-                            ))}
-                          </div>
+                        {!collapsed && active && (
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#C69749] transition-transform duration-200" />
                         )}
-                      </div>
+                      </Link>
                     );
                   })}
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </nav>
 
+          {/* Operator Profile Footer */}
           {adminUser && (
-            <div className="border-t border-slate-200/75 p-3">
+            <div className="border-t border-[#0E2B57] p-3">
               <div
-                className={`flex items-center rounded-2xl bg-[#F6F7F9] transition-all duration-300 ${
-                  collapsed ? "justify-center p-2" : "gap-3 p-2.5"
+                className={`flex items-center rounded-xl border border-[#14376B] bg-[#072248] transition-[padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  collapsed ? "justify-center p-2" : "gap-2.5 p-2.5"
                 }`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#C69749] text-xs font-extrabold text-[#041E42] shadow-2xs">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#C69749] text-xs font-bold text-[#031733]">
                   {adminUser.email.slice(0, 2).toUpperCase()}
                 </div>
                 <div
-                  className={`min-w-0 flex-1 overflow-hidden transition-all duration-250 ease-out ${
+                  className={`min-w-0 overflow-hidden transition-[opacity,transform,max-width] duration-200 ease-out ${
                     collapsed
                       ? "max-w-0 -translate-x-2 opacity-0"
-                      : "max-w-44 translate-x-0 opacity-100"
+                      : "max-w-44 flex-1 translate-x-0 opacity-100"
                   }`}
                 >
-                  <p className="truncate text-xs font-extrabold text-[#041E42]">
-                    {adminUser.roles[0] || "ADMIN_STAFF"}
+                  <p className="truncate text-xs font-semibold text-white">
+                    {roleDisplay}
                   </p>
-                  <p className="truncate text-[11px] text-slate-500">
+                  <p className="truncate text-[11px] text-slate-400">
                     {adminUser.email}
                   </p>
                 </div>
@@ -424,29 +434,29 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           )}
         </aside>
 
-        {/* TOP BAR + CANVAS COLUMN */}
-        <div className="relative z-10 flex min-w-0 flex-1 flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8">
-          <header className="sticky top-0 z-30 border-b border-white/80 bg-white/85 shadow-2xs backdrop-blur-xl">
-            <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:h-18 sm:gap-3 sm:px-6 lg:px-8">
+        {/* TOP BAR + MAIN WORKSPACE */}
+        <div className="flex min-w-0 flex-1 flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8">
+          <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white shadow-2xs">
+            <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
               <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={openMobileDrawer}
-                  aria-label="Open navigation menu"
-                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#041E42] text-white transition-all duration-200 active:scale-95 hover:bg-[#0A2E5C] lg:hidden"
+                  aria-label="Open menu"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#031733] text-white transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#072248] active:scale-95 lg:hidden"
                 >
                   <Menu className="h-4 w-4 text-[#C69749]" />
                 </button>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 text-[10px] font-bold text-slate-400 sm:text-[11px]">
-                    <span className="shrink-0">Works24 CRM</span>
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-400 sm:text-[11px]">
+                    <span className="shrink-0">Works24 Admin</span>
                     <ChevronRight className="h-3 w-3 shrink-0" />
-                    <span className="truncate text-[#C69749]">
+                    <span className="truncate text-[#9A6F26]">
                       {activeNav.label}
                     </span>
                   </div>
-                  <h2 className="truncate text-xs font-extrabold tracking-tight text-[#041E42] sm:text-base">
+                  <h2 className="truncate text-sm font-semibold tracking-tight text-[#041E42] sm:text-base">
                     {activeNav.label}
                   </h2>
                 </div>
@@ -454,7 +464,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
               <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {adminUser && (
-                  <span className="hidden rounded-xl bg-[#F6F7F9] px-3 py-2 text-xs font-extrabold text-[#041E42] md:inline-flex">
+                  <span className="hidden h-9 items-center rounded-xl border border-slate-200 bg-[#F6F7F9] px-3 text-xs font-medium text-[#041E42] md:inline-flex">
                     {adminUser.email}
                   </span>
                 )}
@@ -462,58 +472,57 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setAuthModalOpen(true)}
-                  className="shrink-0 cursor-pointer rounded-xl bg-[#C69749] px-2.5 py-2 text-[11px] font-extrabold text-[#041E42] shadow-2xs transition-all duration-200 hover:bg-[#B28336] active:scale-98 sm:px-3.5 sm:text-xs"
+                  className="h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 text-xs font-semibold text-[#9A6F26] transition-[color,background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#C69749] hover:text-[#041E42] active:scale-95"
                 >
-                  Auth Modal
+                  My Account
                 </button>
 
                 <button
                   type="button"
+                  disabled={signingOut}
                   onClick={handleSignOut}
-                  aria-label="Sign Out"
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-red-600 px-2.5 py-2 text-[11px] font-extrabold text-white transition-all duration-200 hover:bg-red-700 active:scale-98 sm:px-3.5 sm:text-xs"
+                  aria-label="Sign out"
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-red-600 px-3 text-xs font-semibold text-white transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-red-700 active:scale-95 disabled:opacity-60"
                 >
                   <LogOut className="h-3.5 w-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Sign Out</span>
+                  <span className="hidden sm:inline">
+                    {signingOut ? "Signing out..." : "Sign out"}
+                  </span>
                 </button>
               </div>
             </div>
           </header>
 
-          <main
-            className={`mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3 pt-4 transition-all duration-350 ease-[cubic-bezier(0.25,0.8,0.25,1)] sm:px-6 sm:pt-6 lg:px-8 ${
-              mounted ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
-            }`}
-          >
+          <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3 pt-4 sm:px-6 sm:pt-6 lg:px-8">
             {children}
           </main>
         </div>
 
-        {/* MOBILE SMOOTH LIQUID SLIDE-OVER DRAWER WITH SUB-MENUS */}
+        {/* MOBILE DEEP-NAVY DRAWER */}
         {mobileDrawerOpen && (
           <div
             onClick={closeMobileDrawer}
-            className={`fixed inset-0 z-50 flex bg-[#041E42]/60 backdrop-blur-xs transition-opacity duration-320 ease-out will-change-opacity lg:hidden ${
+            className={`fixed inset-0 z-50 flex bg-[#041E42]/60 transition-opacity duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden ${
               drawerVisible ? "opacity-100" : "opacity-0"
             }`}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`flex h-full w-80 max-w-[85vw] flex-col rounded-r-3xl border-r border-white/70 bg-white/95 shadow-2xl backdrop-blur-xl transition-transform duration-320 ease-[cubic-bezier(0.25,0.8,0.25,1)] will-change-transform ${
+              className={`flex h-full w-76 max-w-[85vw] flex-col border-r border-[#0E2B57] bg-[#031733] text-white shadow-2xl transition-transform duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
                 drawerVisible ? "translate-x-0" : "-translate-x-full"
               }`}
             >
-              <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-4">
+              <div className="flex items-center justify-between border-b border-[#0E2B57] px-4 py-3.5">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#041E42] text-[#C69749]">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/50 bg-[#0A2752] text-[#C69749]">
                     <ShieldCheck className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-extrabold text-[#041E42]">
-                      Works24 CRM
+                    <p className="truncate text-sm font-semibold text-white">
+                      Works24 Admin
                     </p>
-                    <p className="truncate text-[10px] font-extrabold text-[#C69749] uppercase">
-                      {adminUser?.roles[0] || "Admin Realm"}
+                    <p className="truncate text-[11px] font-medium text-[#C69749]">
+                      {roleDisplay}
                     </p>
                   </div>
                 </div>
@@ -522,108 +531,120 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={closeMobileDrawer}
                   aria-label="Close menu"
-                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-slate-900 text-white transition-all duration-200 active:scale-95"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#14376B] bg-[#072248] text-slate-200 transition-[color,background-color,transform] duration-200 hover:bg-[#0D3266] active:scale-95"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4 [webkit-overflow-scrolling:touch]">
-                {NAV_SECTIONS.map((section) => (
-                  <div key={section.title} className="space-y-1.5">
-                    <p className="px-3 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
-                      {section.title}
-                    </p>
-                    <div className="space-y-1">
+              <nav className="flex flex-1 flex-col justify-between overflow-y-auto overscroll-contain px-3 py-4 pb-8 [webkit-overflow-scrolling:touch]">
+                <div className="space-y-4">
+                  {NAV_SECTIONS.slice(0, -1).map((section) => (
+                    <div key={section.title} className="space-y-1">
+                      <p className="px-3 pb-1 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
+                        {section.title}
+                      </p>
+                      <div className="space-y-1">
+                        {section.items.map((item) => {
+                          const Icon = getNavIcon(item.key);
+                          const active =
+                            pathname === item.href ||
+                            pathname.startsWith(`${item.href}/`);
+
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={closeMobileDrawer}
+                              className={`flex min-w-0 items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-[color,background-color,box-shadow,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                active
+                                  ? "bg-[#0B2C5C] text-white shadow-[inset_3px_0_0_0_#C69749]"
+                                  : "text-slate-300 hover:translate-x-0.5 hover:bg-[#072248] hover:text-white"
+                              }`}
+                            >
+                              <span className="flex min-w-0 items-center gap-2.5">
+                                <Icon
+                                  className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                                    active
+                                      ? "scale-105 text-[#C69749]"
+                                      : "text-slate-400"
+                                  }`}
+                                />
+                                <span className="truncate">{item.label}</span>
+                              </span>
+                              {active && (
+                                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#C69749]" />
+                              )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 border-t border-[#0E2B57] pt-3">
+                  {NAV_SECTIONS.slice(-1).map((section) => (
+                    <div key={section.title} className="space-y-1">
+                      <p className="px-3 pb-1 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
+                        {section.title}
+                      </p>
                       {section.items.map((item) => {
                         const Icon = getNavIcon(item.key);
                         const active =
                           pathname === item.href ||
                           pathname.startsWith(`${item.href}/`);
-                        const hasSub = Boolean(item.subItems?.length);
-                        const isExpanded = Boolean(expandedKeys[item.key]);
 
                         return (
-                          <div key={item.href} className="space-y-1">
-                            <div className="flex items-center gap-1">
-                              <Link
-                                href={item.href}
-                                onClick={closeMobileDrawer}
-                                className={`group flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-3.5 py-2.5 text-xs font-extrabold transition-all duration-250 ease-out ${
-                                  active
-                                    ? "bg-[#041E42] text-white shadow-sm"
-                                    : "text-slate-700 hover:bg-slate-100"
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={closeMobileDrawer}
+                            className={`flex min-w-0 items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-[color,background-color,box-shadow,transform] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                              active
+                                ? "bg-[#0B2C5C] text-white shadow-[inset_3px_0_0_0_#C69749]"
+                                : "text-slate-300 hover:translate-x-0.5 hover:bg-[#072248] hover:text-white"
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <Icon
+                                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                                  active ? "text-[#C69749]" : "text-slate-400"
                                 }`}
-                              >
-                                <Icon
-                                  className={`h-4 w-4 shrink-0 ${
-                                    active ? "text-[#C69749]" : "text-slate-400"
-                                  }`}
-                                />
-                                <span className="truncate">{item.label}</span>
-                              </Link>
-
-                              {hasSub && (
-                                <button
-                                  type="button"
-                                  onClick={() => toggleSubMenu(item.key)}
-                                  aria-label={`Toggle ${item.label} sub-menu`}
-                                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100"
-                                >
-                                  <ChevronDown
-                                    className={`h-4 w-4 transition-transform duration-200 ${
-                                      isExpanded
-                                        ? "rotate-180 text-[#041E42]"
-                                        : ""
-                                    }`}
-                                  />
-                                </button>
-                              )}
-                            </div>
-
-                            {hasSub && isExpanded && (
-                              <div className="ml-6 space-y-1 border-l-2 border-slate-200/80 pl-3">
-                                {item.subItems!.map((sub) => (
-                                  <Link
-                                    key={sub.href}
-                                    href={sub.href}
-                                    onClick={closeMobileDrawer}
-                                    className="block rounded-xl px-2.5 py-2 text-[11px] font-bold text-slate-600 transition hover:bg-[#FBF7F0] hover:text-[#041E42]"
-                                  >
-                                    {sub.label}
-                                  </Link>
-                                ))}
-                              </div>
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            {active && (
+                              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#C69749]" />
                             )}
-                          </div>
+                          </Link>
                         );
                       })}
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </nav>
             </div>
           </div>
         )}
 
-        {/* MOBILE APP BOTTOM TAB BAR */}
+        {/* MOBILE BOTTOM TAB BAR */}
         <nav
-          aria-label="Mobile CRM Quick Tabs"
-          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200/90 bg-white/95 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-xl lg:hidden"
+          aria-label="Quick Navigation"
+          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"
         >
-          {ALL_NAV_ITEMS.slice(0, 5).map((item) => {
+          {MOBILE_TAB_ITEMS.map((item) => {
             const Icon = getNavIcon(item.key);
             const active =
-              pathname === item.href ||
-              pathname.startsWith(`${item.href}/`);
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-extrabold transition-all duration-250 ease-out ${
+                className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   active
-                    ? "bg-[#041E42] text-white shadow-2xs"
-                    : "text-slate-600 hover:text-[#041E42]"
+                    ? "bg-[#031733] text-white"
+                    : "text-slate-600 hover:bg-[#F6F7F9] hover:text-[#041E42]"
                 }`}
               >
                 <Icon
@@ -639,6 +660,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         <AdminAuthModal
           isOpen={authModalOpen}
+          variant="modal"
           dismissible={true}
           onClose={() => setAuthModalOpen(false)}
           onSuccess={() => setAuthModalOpen(false)}

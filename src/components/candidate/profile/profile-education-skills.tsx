@@ -90,19 +90,18 @@ export function ProfileEducationSkills({
 
   return (
     <div className="space-y-6">
-      {/* Education Section */}
       <section
         id="education"
-        className="scroll-mt-24 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs transition-all duration-200 sm:p-6"
+        className="scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-colors sm:p-7"
       >
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5 sm:items-center">
-            <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-[#C69749] sm:mt-0" />
+            <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-[#B28336] sm:mt-0" />
             <div>
-              <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
+              <h2 className="text-lg font-semibold text-[#041E42] sm:text-xl">
                 3. Education *
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 sm:text-sm">
                 Add your highest qualification first
               </p>
             </div>
@@ -111,9 +110,9 @@ export function ProfileEducationSkills({
           <button
             type="button"
             onClick={addEducation}
-            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white shadow-2xs transition hover:bg-[#0A2E5C] sm:w-auto"
+            className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
           >
-            <Plus className="h-3.5 w-3.5 text-[#C69749]" />
+            <Plus className="h-4 w-4 text-[#C69749]" />
             <span>Add Education</span>
           </button>
         </div>
@@ -122,10 +121,10 @@ export function ProfileEducationSkills({
           {educations.map((edu, idx) => (
             <div
               key={idx}
-              className="rounded-2xl border border-slate-200 bg-[#F6F7F9]/70 p-4 transition-all duration-200"
+              className="animate-auth-enter rounded-2xl border border-slate-200 bg-[#F6F7F9]/70 p-4"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="rounded-lg bg-[#041E42] px-2.5 py-1 text-[11px] font-extrabold text-white">
+                <span className="rounded-lg bg-[#041E42] px-2.5 py-1 text-xs font-medium text-white">
                   Qualification #{idx + 1}
                 </span>
                 {educations.length > 1 && (
@@ -134,7 +133,7 @@ export function ProfileEducationSkills({
                     onClick={() =>
                       onChangeEducations(educations.filter((_, i) => i !== idx))
                     }
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-red-700"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>Remove</span>
@@ -144,7 +143,7 @@ export function ProfileEducationSkills({
 
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Qualification *
                   </label>
                   <input
@@ -154,11 +153,11 @@ export function ProfileEducationSkills({
                       updateEdu(idx, { qualification: e.target.value })
                     }
                     placeholder="e.g., B.Tech, MBA, B.Com, Diploma"
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     College or University *
                   </label>
                   <input
@@ -168,11 +167,11 @@ export function ProfileEducationSkills({
                       updateEdu(idx, { institution: e.target.value })
                     }
                     placeholder="e.g., Delhi Technological University"
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Field of Study
                   </label>
                   <input
@@ -182,11 +181,11 @@ export function ProfileEducationSkills({
                       updateEdu(idx, { field_of_study: e.target.value })
                     }
                     placeholder="e.g., Computer Science, Finance"
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     {edu.is_currently_studying
                       ? "Expected Graduation Year *"
                       : "Graduation Year *"}
@@ -197,14 +196,16 @@ export function ProfileEducationSkills({
                     max={2035}
                     value={edu.graduation_year}
                     onChange={(e) =>
-                      updateEdu(idx, { graduation_year: Number(e.target.value) })
+                      updateEdu(idx, {
+                        graduation_year: Number(e.target.value),
+                      })
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
                   />
                 </div>
               </div>
 
-              <label className="mt-3.5 inline-flex cursor-pointer items-center gap-2 text-xs font-extrabold text-[#041E42]">
+              <label className="mt-3.5 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#041E42] sm:text-sm">
                 <input
                   type="checkbox"
                   checked={edu.is_currently_studying}
@@ -220,21 +221,21 @@ export function ProfileEducationSkills({
         </div>
       </section>
 
-      {/* Key Skills Section */}
+      {/* Key Skills */}
       <section
         id="skills"
-        className="scroll-mt-24 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs transition-all duration-200 sm:p-6"
+        className="scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-colors sm:p-7"
       >
         <div className="border-b border-slate-100 pb-4">
-          <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
+          <h2 className="text-lg font-semibold text-[#041E42] sm:text-xl">
             4. Key Skills *
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Add at least 3 key skills and tap the pin icon to highlight your top skills
+          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+            Add at least 3 key skills and tap the pin icon to feature top skills
           </p>
         </div>
 
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
           <input
             type="text"
             value={skillInput}
@@ -246,12 +247,12 @@ export function ProfileEducationSkills({
               }
             }}
             placeholder="Type a skill (e.g., Python, PostgreSQL, React, Power BI)..."
-            className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none"
+            className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
           <button
             type="button"
             onClick={handleAddSkill}
-            className="w-full cursor-pointer rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#0A2E5C] sm:w-auto"
+            className="min-h-11 w-full cursor-pointer rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
           >
             Add Skill
           </button>
@@ -263,17 +264,19 @@ export function ProfileEducationSkills({
             return (
               <span
                 key={`${label}-${idx}`}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
                   sk.is_pinned
-                    ? "bg-[#041E42] text-white shadow-2xs"
-                    : "bg-slate-200/90 text-slate-800"
+                    ? "bg-[#041E42] text-white"
+                    : "border border-[#C69749]/70 bg-[#FBF7F0] text-[#041E42]"
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => togglePinSkill(idx)}
                   title={sk.is_pinned ? "Unpin skill" : "Pin top skill"}
-                  className="cursor-pointer text-[#C69749] hover:opacity-80"
+                  className={`cursor-pointer transition-opacity hover:opacity-80 ${
+                    sk.is_pinned ? "text-[#C69749]" : "text-[#9A6F26]"
+                  }`}
                 >
                   <Pin className="h-3.5 w-3.5" />
                 </button>
@@ -298,16 +301,16 @@ export function ProfileEducationSkills({
         </div>
       </section>
 
-      {/* Certifications Section */}
-      <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs transition-all duration-200 sm:p-6">
+      {/* Certifications */}
+      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-colors sm:p-7">
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5 sm:items-center">
-            <Award className="mt-0.5 h-5 w-5 shrink-0 text-[#C69749] sm:mt-0" />
+            <Award className="mt-0.5 h-5 w-5 shrink-0 text-[#B28336] sm:mt-0" />
             <div>
-              <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
+              <h2 className="text-lg font-semibold text-[#041E42] sm:text-xl">
                 Certifications (Optional)
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 sm:text-sm">
                 Industry credentials that validate your expertise
               </p>
             </div>
@@ -316,9 +319,9 @@ export function ProfileEducationSkills({
           <button
             type="button"
             onClick={addCertification}
-            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#C69749] px-4 py-2.5 text-xs font-extrabold text-[#041E42] shadow-2xs transition hover:bg-[#B28336] sm:w-auto"
+            className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:w-auto sm:text-sm"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4 text-[#B28336]" />
             <span>Add Certification</span>
           </button>
         </div>
@@ -328,7 +331,7 @@ export function ProfileEducationSkills({
             {certifications.map((cert, idx) => (
               <div
                 key={idx}
-                className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-[#F6F7F9]/70 p-3.5 sm:flex-row sm:items-center"
+                className="animate-auth-enter flex flex-col gap-3 rounded-xl border border-slate-200 bg-[#F6F7F9]/70 p-3.5 sm:flex-row sm:items-center"
               >
                 <input
                   type="text"
@@ -339,7 +342,7 @@ export function ProfileEducationSkills({
                     onChangeCertifications(next);
                   }}
                   placeholder="Certification Name (e.g., AWS Solutions Architect)"
-                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#041E42]"
+                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
                 />
                 <input
                   type="text"
@@ -353,7 +356,7 @@ export function ProfileEducationSkills({
                     onChangeCertifications(next);
                   }}
                   placeholder="Issuing Org"
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#041E42] sm:w-48"
+                  className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] sm:w-52"
                 />
                 <button
                   type="button"
@@ -362,7 +365,7 @@ export function ProfileEducationSkills({
                       certifications.filter((_, i) => i !== idx)
                     )
                   }
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2.5 text-xs font-extrabold text-white transition hover:bg-red-700 sm:w-auto"
+                  className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 sm:w-auto"
                 >
                   <Trash2 className="h-4 w-4" />
                   <span className="sm:hidden">Remove Certification</span>

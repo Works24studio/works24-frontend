@@ -1,28 +1,80 @@
 import { apiRequest } from "@/lib/api/client";
 import type {
+  AdminProfileSummary,
   AdminTokenResponse,
-  AdminUser,
   HiringAccountType,
   OtpPurpose,
   PlatformTokenResponse,
-  PlatformUser,
+  PlatformUserSummary,
 } from "@/types/auth";
 
+export interface SendOtpPayload {
+  email: string;
+  purpose: OtpPurpose;
+  recipient_name?: string;
+}
+
+export interface VerifyOtpPayload {
+  email: string;
+  code: string;
+  purpose: OtpPurpose;
+}
+
+export interface CandidateRegisterPayload {
+  full_name: string;
+  email: string;
+  phone?: string | null;
+  password: string;
+}
+
+export interface EmployerRegisterPayload {
+  full_name: string;
+  work_email: string;
+  phone?: string | null;
+  password: string;
+  account_type: HiringAccountType;
+  organisation_name: string;
+  is_authorized: boolean;
+}
+
+export interface CredentialsLoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface ForgotPasswordVerifyOtpPayload {
+  email: string;
+  code: string;
+}
+
+export interface ResetPasswordPayload {
+  reset_token: string;
+  new_password: string;
+  confirm_password: string;
+}
+
 export const platformAuthApi = {
-  login: (payload: { email: string; password: string }) =>
-    apiRequest<PlatformTokenResponse>("/platform/auth/login", {
+  sendOtp: (payload: SendOtpPayload) =>
+    apiRequest<{ message: string }>("/platform/auth/otp/send", {
+      method: "POST",
+      body: {
+        email: payload.email,
+        purpose: payload.purpose,
+        recipient_name: payload.recipient_name ?? "there",
+      },
+      realm: "platform",
+      skipAuth: true,
+    }),
+
+  verifyOtp: (payload: VerifyOtpPayload) =>
+    apiRequest<{ verified: boolean; message: string }>("/platform/auth/otp/verify", {
       method: "POST",
       body: payload,
       realm: "platform",
       skipAuth: true,
     }),
 
-  registerCandidate: (payload: {
-    full_name: string;
-    email: string;
-    phone?: string;
-    password: string;
-  }) =>
+  registerCandidate: (payload: CandidateRegisterPayload) =>
     apiRequest<PlatformTokenResponse>("/platform/auth/register/candidate", {
       method: "POST",
       body: payload,
@@ -30,15 +82,7 @@ export const platformAuthApi = {
       skipAuth: true,
     }),
 
-  registerEmployer: (payload: {
-    full_name: string;
-    work_email: string;
-    phone?: string;
-    password: string;
-    account_type: HiringAccountType;
-    organisation_name: string;
-    is_authorized: boolean;
-  }) =>
+  registerEmployer: (payload: EmployerRegisterPayload) =>
     apiRequest<PlatformTokenResponse>("/platform/auth/register/employer", {
       method: "POST",
       body: payload,
@@ -46,38 +90,44 @@ export const platformAuthApi = {
       skipAuth: true,
     }),
 
-  sendOtp: (payload: {
-    email: string;
-    purpose: OtpPurpose;
-    recipient_name?: string;
-  }) =>
-    apiRequest<{ message: string }>("/platform/auth/otp/send", {
+  login: (payload: CredentialsLoginPayload) =>
+    apiRequest<PlatformTokenResponse>("/platform/auth/login", {
       method: "POST",
       body: payload,
       realm: "platform",
       skipAuth: true,
     }),
 
-  verifyOtp: (payload: { email: string; code: string; purpose: OtpPurpose }) =>
-    apiRequest<{ verified: boolean; message: string }>(
-      "/platform/auth/otp/verify",
-      {
-        method: "POST",
-        body: payload,
-        realm: "platform",
-        skipAuth: true,
-      }
-    ),
+  refresh: (refreshToken: string) =>
+    apiRequest<PlatformTokenResponse>("/platform/auth/refresh", {
+      method: "POST",
+      body: { refresh_token: refreshToken },
+      realm: "platform",
+      skipAuth: true,
+    }),
 
-  forgotPassword: (payload: { email: string }) =>
+  me: () =>
+    apiRequest<PlatformUserSummary>("/platform/auth/me", {
+      method: "GET",
+      realm: "platform",
+    }),
+
+  logout: (refreshToken: string) =>
+    apiRequest<void>("/platform/auth/logout", {
+      method: "POST",
+      body: { refresh_token: refreshToken },
+      realm: "platform",
+    }),
+
+  forgotPassword: (email: string) =>
     apiRequest<{ message: string }>("/platform/auth/forgot-password", {
       method: "POST",
-      body: payload,
+      body: { email },
       realm: "platform",
       skipAuth: true,
     }),
 
-  verifyForgotPasswordOtp: (payload: { email: string; code: string }) =>
+  verifyForgotPasswordOtp: (payload: ForgotPasswordVerifyOtpPayload) =>
     apiRequest<{
       reset_token: string;
       expires_in_seconds: number;
@@ -89,34 +139,17 @@ export const platformAuthApi = {
       skipAuth: true,
     }),
 
-  resetPassword: (payload: {
-    reset_token: string;
-    new_password: string;
-    confirm_password: string;
-  }) =>
+  resetPassword: (payload: ResetPasswordPayload) =>
     apiRequest<{ message: string }>("/platform/auth/reset-password", {
       method: "POST",
       body: payload,
       realm: "platform",
       skipAuth: true,
     }),
-
-  me: () =>
-    apiRequest<PlatformUser>("/platform/auth/me", {
-      method: "GET",
-      realm: "platform",
-    }),
-
-  logout: (refreshToken: string) =>
-    apiRequest<void>("/platform/auth/logout", {
-      method: "POST",
-      body: { refresh_token: refreshToken },
-      realm: "platform",
-    }),
 };
 
 export const adminAuthApi = {
-  login: (payload: { email: string; password: string }) =>
+  login: (payload: CredentialsLoginPayload) =>
     apiRequest<AdminTokenResponse>("/admin/auth/login", {
       method: "POST",
       body: payload,
@@ -124,8 +157,16 @@ export const adminAuthApi = {
       skipAuth: true,
     }),
 
+  refresh: (refreshToken: string) =>
+    apiRequest<AdminTokenResponse>("/admin/auth/refresh", {
+      method: "POST",
+      body: { refresh_token: refreshToken },
+      realm: "admin",
+      skipAuth: true,
+    }),
+
   me: () =>
-    apiRequest<AdminUser>("/admin/auth/me", {
+    apiRequest<AdminProfileSummary>("/admin/auth/me", {
       method: "GET",
       realm: "admin",
     }),
@@ -135,5 +176,33 @@ export const adminAuthApi = {
       method: "POST",
       body: { refresh_token: refreshToken },
       realm: "admin",
+    }),
+
+  forgotPassword: (email: string) =>
+    apiRequest<{ message: string }>("/admin/auth/forgot-password", {
+      method: "POST",
+      body: { email },
+      realm: "admin",
+      skipAuth: true,
+    }),
+
+  verifyForgotPasswordOtp: (payload: ForgotPasswordVerifyOtpPayload) =>
+    apiRequest<{
+      reset_token: string;
+      expires_in_seconds: number;
+      message: string;
+    }>("/admin/auth/forgot-password/verify-otp", {
+      method: "POST",
+      body: payload,
+      realm: "admin",
+      skipAuth: true,
+    }),
+
+  resetPassword: (payload: ResetPasswordPayload) =>
+    apiRequest<{ message: string }>("/admin/auth/reset-password", {
+      method: "POST",
+      body: payload,
+      realm: "admin",
+      skipAuth: true,
     }),
 };

@@ -1,70 +1,76 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileCheck2, Loader2, X } from "lucide-react";
 import { CandidateShell } from "@/components/shared/candidate-shell";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
-import { CvUploadCard } from "@/components/candidate/cv/cv-upload-card";
-import { CvQualityScorecard } from "@/components/candidate/cv/cv-quality-scorecard";
-import { CvSyncDiffStudio } from "@/components/candidate/cv/cv-sync-diff-studio";
-import { CvProcessingBanner } from "@/components/candidate/cv/cv-processing-banner";
+import { CvUploadParsingStage } from "@/components/candidate/cv/cv-upload-parsing-stage";
+import { PulseQualityStage } from "@/components/candidate/cv/pulse-quality-stage";
+import { CvSyncDiffStage } from "@/components/candidate/cv/cv-sync-diff-studio";
 import { candidateApi } from "@/lib/api/candidate";
+import { cvToolsApi } from "@/lib/api/cv-tools";
+import { candidateJobActionsApi } from "@/lib/api/jobs";
 import { extractApiErrorMessage } from "@/lib/api/client";
+import type { CvSyncApplyPayload } from "@/types/cv-tools";
 
 export default function CandidateCvToolsPage() {
   const queryClient = useQueryClient();
+  const [selectedJobId, setSelectedJobId] = useState("");
+  const [hasTriggeredPulse, setHasTriggeredPulse] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [toast, setToast] = useState<SideToastState | null>(null);
-  const [reviewPopupOpen, setReviewPopupOpen] = useState(false);
-  const [popupAnimated, setPopupAnimated] = useState(false);
-
-  useEffect(() => {
-    if (!reviewPopupOpen) {
-      setPopupAnimated(false);
-      return;
-    }
-    const raf = requestAnimationFrame(() => setPopupAnimated(true));
-    return () => cancelAnimationFrame(raf);
-  }, [reviewPopupOpen]);
-
-  const closeReviewPopup = () => {
-    setPopupAnimated(false);
-    setTimeout(() => setReviewPopupOpen(false), 200);
-  };
 
   const profileQuery = useQuery({
     queryKey: ["candidate-profile-self"],
     queryFn: candidateApi.getMyProfile,
   });
 
-  const hasCv = Boolean(profileQuery.data?.cv.has_cv);
+  const matchedJobsQuery = useQuery({
+    queryKey: ["candidate-ai-match-jobs-cv-tailor"],
+    queryFn: () => candidateJobActionsApi.getAiMatchedJobs(10),
+  });
+
+  const hasCv = Boolean(profileQuery.data?.cv?.has_cv);
+  const shouldFetchPulse =
+    hasCv && (hasTriggeredPulse || profileQuery.data?.cv_quality_score != null);
 
   const qualityQuery = useQuery({
-    queryKey: ["candidate-cv-quality"],
-    queryFn: () => candidateApi.getCvQualityScore(false),
-    enabled: hasCv,
+    queryKey: [
+      "cv-pulse-quality",
+      profileQuery.data?.cv?.filename,
+      selectedJobId,
+    ],
+    queryFn: () =>
+      cvToolsApi.getQualityScore({
+        forceReparse: false,
+        jobId: selectedJobId || null,
+      }),
+    enabled: shouldFetchPulse,
   });
 
   const syncQuery = useQuery({
-    queryKey: ["candidate-cv-sync"],
-    queryFn: candidateApi.getCvSyncComparison,
-    enabled: hasCv,
+    queryKey: ["cv-profile-sync", profileQuery.data?.cv?.filename],
+    queryFn: cvToolsApi.getSyncComparison,
+    enabled: shouldFetchPulse,
   });
+
+  const refreshAllCvQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
+    queryClient.invalidateQueries({ queryKey: ["cv-pulse-quality"] });
+    queryClient.invalidateQueries({ queryKey: ["cv-profile-sync"] });
+    queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+  };
 
   const uploadMutation = useMutation({
     mutationFn: (file: File) => candidateApi.uploadCv(file),
-    onSuccess: async (res) => {
+    onSuccess: (res) => {
+      setHasTriggeredPulse(true);
       setToast({
         type: "success",
-        title: "CV Uploaded",
-        message: res.message || "CV uploaded and analyzed successfully.",
+        title: "Resume Uploaded",
+        message: res.message || "Checking your resume now...",
       });
-      await queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
-      await Promise.all([
-        queryClient.refetchQueries({ queryKey: ["candidate-cv-quality"] }),
-        queryClient.refetchQueries({ queryKey: ["candidate-cv-sync"] }),
-      ]);
-      setReviewPopupOpen(true);
+      refreshAllCvQueries();
     },
     onError: (err) => {
       setToast({
@@ -75,243 +81,171 @@ export default function CandidateCvToolsPage() {
     },
   });
 
-  const previewMutation = useMutation({
+  const viewCvMutation = useMutation({
     mutationFn: candidateApi.getCvViewUrl,
     onSuccess: (res) => {
-      window.open(res.signed_url, "_blank", "noopener,noreferrer");
+      if (res.signed_url && typeof window !== "undefined") {
+        window.open(res.signed_url, "_blank", "noopener,noreferrer");
+      }
     },
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Preview Error",
+        title: "Unable to Open Resume",
         message: extractApiErrorMessage(err),
       });
     },
   });
 
-  const removeMutation = useMutation({
+  const removeCvMutation = useMutation({
     mutationFn: candidateApi.removeCv,
     onSuccess: (res) => {
+      setHasTriggeredPulse(false);
       setToast({
         type: "success",
-        title: "CV Removed",
-        message: res.message,
+        title: "Resume Removed",
+        message: res.message || "Your resume has been removed.",
       });
-      queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
-      queryClient.removeQueries({ queryKey: ["candidate-cv-quality"] });
-      queryClient.removeQueries({ queryKey: ["candidate-cv-sync"] });
+      refreshAllCvQueries();
     },
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Removal Failed",
+        title: "Remove Failed",
         message: extractApiErrorMessage(err),
       });
     },
   });
 
-  const recheckMutation = useMutation({
-    mutationFn: () => candidateApi.getCvQualityScore(true),
+  const rescanMutation = useMutation({
+    mutationFn: () =>
+      cvToolsApi.getQualityScore({
+        forceReparse: true,
+        jobId: selectedJobId || null,
+      }),
     onSuccess: () => {
+      setHasTriggeredPulse(true);
       setToast({
         type: "success",
-        title: "CV Re-Analyzed",
-        message: "Quality score and 100-point profile match refreshed.",
+        title: "Resume Checked",
+        message: "Your score and profile comparison are up to date.",
       });
-      queryClient.invalidateQueries({ queryKey: ["candidate-cv-quality"] });
-      queryClient.invalidateQueries({ queryKey: ["candidate-cv-sync"] });
+      refreshAllCvQueries();
     },
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Analysis Failed",
+        title: "Check Failed",
         message: extractApiErrorMessage(err),
       });
     },
   });
 
   const applySyncMutation = useMutation({
-    mutationFn: candidateApi.applyCvSyncChanges,
+    mutationFn: (payload: CvSyncApplyPayload) =>
+      cvToolsApi.applySyncUpdates(payload),
     onSuccess: (res) => {
       setToast({
         type: "success",
-        title: "Profile Synced",
-        message: res.message || "Selected CV updates saved to your Works24 profile.",
+        title: "Profile Updated",
+        message:
+          res.message ||
+          `Your profile is now ${res.completeness_score}% complete.`,
       });
-      queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
-      queryClient.invalidateQueries({ queryKey: ["candidate-cv-sync"] });
-      queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+      refreshAllCvQueries();
     },
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Sync Failed",
+        title: "Update Failed",
         message: extractApiErrorMessage(err),
       });
     },
   });
 
-  const popupSummary = syncQuery.data?.sync_report?.popup_summary;
-  const qualitySummary = syncQuery.data?.quality_summary;
+  const handleDownloadPdf = async () => {
+    setIsDownloadingPdf(true);
+    try {
+      await cvToolsApi.downloadPdfReport(
+        selectedJobId || null,
+        profileQuery.data?.full_name || "Candidate"
+      );
+      setToast({
+        type: "success",
+        title: "PDF Report Ready",
+        message: "Your formatted resume report has been downloaded.",
+      });
+    } catch (err) {
+      setToast({
+        type: "error",
+        title: "Download Failed",
+        message: extractApiErrorMessage(err),
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
 
-  const activeMode = uploadMutation.isPending
-    ? "UPLOAD"
-    : recheckMutation.isPending
-      ? "REANALYZE"
-      : applySyncMutation.isPending
-        ? "SYNC"
-        : null;
+  const isProcessing =
+    uploadMutation.isPending ||
+    rescanMutation.isPending ||
+    qualityQuery.isFetching;
+
+  const pulseUnlocked = Boolean(hasCv && qualityQuery.data?.is_readable);
+  const syncUnlocked = Boolean(pulseUnlocked && syncQuery.data?.sync_report);
 
   return (
     <CandidateShell>
-      {/* Smooth Slide-In Side Notification Pop-Up */}
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
-      <div className="space-y-6">
-        <CvUploadCard
+      <div className="relative space-y-6 before:hidden before:sm:block before:sm:absolute before:sm:top-8 before:sm:bottom-8 before:sm:left-[35px] before:sm:w-0.5 before:sm:bg-gradient-to-b before:sm:from-[#041E42] before:sm:via-[#C69749] before:sm:to-slate-200">
+        <CvUploadParsingStage
           hasCv={hasCv}
-          filename={profileQuery.data?.cv.filename}
-          uploadedAt={profileQuery.data?.cv.uploaded_at}
+          filename={profileQuery.data?.cv?.filename}
+          uploadedAt={profileQuery.data?.cv?.uploaded_at}
+          isProcessing={isProcessing}
           isUploading={uploadMutation.isPending}
-          isRemoving={removeMutation.isPending}
-          isOpeningPreview={previewMutation.isPending}
+          isViewingCv={viewCvMutation.isPending}
+          isRemovingCv={removeCvMutation.isPending}
+          selectedJobId={selectedJobId}
+          onSelectJobId={(id) => {
+            setSelectedJobId(id);
+            setHasTriggeredPulse(true);
+          }}
+          jobOptions={matchedJobsQuery.data?.items ?? []}
           onUploadFile={(file) => uploadMutation.mutate(file)}
-          onViewCv={() => previewMutation.mutate()}
-          onRemoveCv={() => removeMutation.mutate()}
-          onValidationError={(msg) =>
-            setToast({ type: "error", title: "Invalid File", message: msg })
-          }
+          onViewCv={() => viewCvMutation.mutate()}
+          onRemoveCv={() => removeCvMutation.mutate()}
+          onRunPulse={(force) => {
+            if (force) {
+              rescanMutation.mutate();
+            } else {
+              setHasTriggeredPulse(true);
+              qualityQuery.refetch();
+              syncQuery.refetch();
+            }
+          }}
         />
 
-        {/* Animated Step-by-Step Progress Banner While Processing */}
-        {activeMode && <CvProcessingBanner isActive={true} mode={activeMode} />}
+        <PulseQualityStage
+          unlocked={pulseUnlocked}
+          quality={qualityQuery.data}
+          isLoading={isProcessing}
+          isDownloadingPdf={isDownloadingPdf}
+          onForceReparse={() => rescanMutation.mutate()}
+          onDownloadPdf={handleDownloadPdf}
+        />
 
-        {hasCv && (
-          <>
-            <CvQualityScorecard
-              quality={qualityQuery.data}
-              isLoading={qualityQuery.isLoading}
-              isRechecking={recheckMutation.isPending}
-              onRecheck={() => recheckMutation.mutate()}
-            />
-
-            {syncQuery.isLoading ? (
-              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#041E42] text-[#C69749]">
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-extrabold text-[#041E42]">
-                      Running 100-Point CV &amp; Profile Comparison...
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Comparing experience timelines, education &amp; skills side-by-side
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-5 space-y-3">
-                  {[1, 2].map((n) => (
-                    <div key={n} className="h-28 animate-pulse rounded-2xl bg-slate-100" />
-                  ))}
-                </div>
-              </section>
-            ) : (
-              <CvSyncDiffStudio
-                syncData={syncQuery.data}
-                isLoading={false}
-                isApplying={applySyncMutation.isPending}
-                onAcceptAll={() =>
-                  applySyncMutation.mutate({ accept_all_cv_updates: true })
-                }
-                onSaveSelected={(selectedPayload) =>
-                  applySyncMutation.mutate({
-                    accept_all_cv_updates: false,
-                    ...selectedPayload,
-                  })
-                }
-              />
-            )}
-          </>
-        )}
+        <CvSyncDiffStage
+          unlocked={syncUnlocked}
+          syncData={syncQuery.data}
+          isLoading={syncQuery.isFetching}
+          isApplying={applySyncMutation.isPending}
+          onApplySync={(payload: CvSyncApplyPayload) =>
+            applySyncMutation.mutate(payload)
+          }
+        />
       </div>
-
-      {/* Smooth Animated Post-Upload CV Review Complete Pop-Up */}
-      {reviewPopupOpen && popupSummary && (
-        <div
-          onClick={closeReviewPopup}
-          className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-4 backdrop-blur-xs transition-opacity duration-200 sm:items-center ${
-            popupAnimated ? "opacity-100" : "opacity-0"
-          }`}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl transition-all duration-250 ease-out sm:rounded-2xl sm:p-6 ${
-              popupAnimated
-                ? "translate-y-0 scale-100 opacity-100"
-                : "translate-y-6 scale-95 opacity-0"
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#041E42] text-[#C69749]">
-                  <FileCheck2 className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#041E42]">
-                    {popupSummary.heading}
-                  </h3>
-                  <p className="text-xs font-bold text-[#C69749]">
-                    {popupSummary.match_line}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={closeReviewPopup}
-                className="cursor-pointer rounded-lg bg-slate-100 p-1.5 text-slate-600 hover:bg-slate-200"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-2.5 rounded-xl bg-[#F6F7F9] p-4 text-xs text-slate-700">
-              <p>
-                <strong className="text-[#041E42]">Difference:</strong>{" "}
-                {popupSummary.difference_line}
-              </p>
-              {qualitySummary?.headline_feedback && (
-                <p>
-                  <strong className="text-[#041E42]">CV Quality:</strong>{" "}
-                  {qualitySummary.headline_feedback}
-                </p>
-              )}
-            </div>
-
-            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  closeReviewPopup();
-                  document
-                    .getElementById("sync-studio")
-                    ?.scrollIntoView({ behavior: "smooth" });
-                }}
-                className="cursor-pointer rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#0A2E5C]"
-              >
-                Review Differences
-              </button>
-              <button
-                type="button"
-                onClick={closeReviewPopup}
-                className="cursor-pointer rounded-xl bg-[#C69749] px-4 py-2.5 text-xs font-extrabold text-[#041E42] transition hover:bg-[#B28336]"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </CandidateShell>
   );
 }

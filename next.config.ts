@@ -9,6 +9,16 @@ const nextConfig: NextConfig = {
         hostname: "res.cloudinary.com",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "works24.in",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "**.works24.in",
+        pathname: "/**",
+      },
     ],
   },
   cacheComponents: true,

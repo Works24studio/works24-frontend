@@ -1,13 +1,14 @@
-import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Rubik, JetBrains_Mono } from "next/font/google";
 import { QueryProvider } from "@/components/providers/query-provider";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const rubik = Rubik({
   subsets: ["latin"],
-  variable: "--font-plus-jakarta",
-  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-rubik",
+  weight: ["300", "400", "500", "600", "700"],
   display: "swap",
+  preload: true,
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -15,7 +16,14 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   weight: ["400", "500", "600"],
   display: "swap",
+  preload: true,
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#041E42",
+};
 
 export const metadata: Metadata = {
   title: {
@@ -33,11 +41,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
-    >
-      <body className="min-h-screen bg-[#FAF9F6] text-[#041E42] antialiased selection:bg-[#C69749]/20 selection:text-[#041E42]">
+    <html lang="en" className={`${rubik.variable} ${jetbrainsMono.variable}`}>
+      <body className="min-h-dvh bg-[#F6F7F9] font-sans text-[#041E42] antialiased selection:bg-[#C69749]/15 selection:text-[#041E42]">
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>

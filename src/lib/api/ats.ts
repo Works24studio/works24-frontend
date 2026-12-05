@@ -29,10 +29,13 @@ export const employerAtsApi = {
   },
 
   openApplicantDetail: (applicationId: string) =>
-    apiRequest<AtsApplicantItem>(`/platform/employer/applications/${applicationId}`, {
-      method: "GET",
-      realm: "platform",
-    }),
+    apiRequest<AtsApplicantItem>(
+      `/platform/employer/applications/${applicationId}`,
+      {
+        method: "GET",
+        realm: "platform",
+      }
+    ),
 
   transitionStage: (
     applicationId: string,

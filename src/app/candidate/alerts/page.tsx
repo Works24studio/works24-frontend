@@ -144,14 +144,14 @@ export default function CandidateJobAlertsPage() {
     <CandidateShell>
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
-      <div className="space-y-6">
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="animate-auth-enter space-y-5">
+        <div className="flex flex-col gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
-            <h1 className="text-xl font-extrabold text-[#041E42] sm:text-2xl">
+            <h2 className="text-xl font-semibold text-[#041E42] sm:text-2xl">
               Custom Job Alerts ({alerts.length} / 5)
-            </h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Receive instant email digests when matching roles are published
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+              Receive email digests when matching roles are published
             </p>
           </div>
 
@@ -159,24 +159,23 @@ export default function CandidateJobAlertsPage() {
             type="button"
             disabled={alerts.length >= 5}
             onClick={() => setCreateOpen(true)}
-            className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white shadow-2xs transition hover:bg-[#0A2E5C] disabled:opacity-50 sm:w-auto"
+            className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-50 sm:w-auto sm:text-sm"
           >
             <Plus className="h-4 w-4 text-[#C69749]" />
             <span>Create Job Alert</span>
           </button>
         </div>
 
-        {/* Create Alert Form Card */}
         {createOpen && (
-          <div className="rounded-2xl border-2 border-[#041E42] bg-white p-4 shadow-md transition-all duration-200 sm:p-6">
+          <div className="animate-auth-enter rounded-2xl border border-[#C69749] bg-white p-5 shadow-md sm:p-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
-              <h2 className="text-base font-extrabold text-[#041E42]">
+              <h3 className="text-base font-semibold text-[#041E42] sm:text-lg">
                 New Custom Job Alert
-              </h2>
+              </h3>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="cursor-pointer rounded-lg bg-slate-100 p-1.5 text-slate-600 hover:bg-slate-200"
+                className="cursor-pointer rounded-xl border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -184,7 +183,7 @@ export default function CandidateJobAlertsPage() {
 
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-bold text-slate-700">
+                <label className="block text-xs font-medium text-slate-700">
                   Alert Name *
                 </label>
                 <input
@@ -197,7 +196,7 @@ export default function CandidateJobAlertsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700">
+                <label className="block text-xs font-medium text-slate-700">
                   Role Keywords (comma-separated)
                 </label>
                 <input
@@ -210,7 +209,7 @@ export default function CandidateJobAlertsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700">
+                <label className="block text-xs font-medium text-slate-700">
                   Preferred Cities (comma-separated)
                 </label>
                 <input
@@ -224,7 +223,7 @@ export default function CandidateJobAlertsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Min CTC (LPA)
                   </label>
                   <input
@@ -233,11 +232,11 @@ export default function CandidateJobAlertsPage() {
                     value={minCtc}
                     onChange={(e) => setMinCtc(e.target.value)}
                     placeholder="e.g., 12"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Frequency
                   </label>
                   <select
@@ -245,7 +244,7 @@ export default function CandidateJobAlertsPage() {
                     onChange={(e) =>
                       setFrequency(e.target.value as "DAILY" | "WEEKLY")
                     }
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
                   >
                     <option value="DAILY">Daily Digest</option>
                     <option value="WEEKLY">Weekly Digest</option>
@@ -255,7 +254,7 @@ export default function CandidateJobAlertsPage() {
             </div>
 
             <div className="mt-4">
-              <label className="block text-xs font-bold text-slate-700">
+              <label className="block text-xs font-medium text-slate-700">
                 Work Modes
               </label>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -266,10 +265,10 @@ export default function CandidateJobAlertsPage() {
                       key={m}
                       type="button"
                       onClick={() => toggleWorkMode(m)}
-                      className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                      className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium transition-colors ${
                         active
                           ? "bg-[#041E42] text-white"
-                          : "bg-slate-200/80 text-slate-800 hover:bg-slate-300"
+                          : "border border-slate-200 bg-[#F6F7F9] text-slate-700 hover:border-[#C69749]"
                       }`}
                     >
                       {m}
@@ -283,7 +282,7 @@ export default function CandidateJobAlertsPage() {
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="cursor-pointer rounded-xl bg-slate-800 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-slate-900"
+                className="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:text-sm"
               >
                 Cancel
               </button>
@@ -293,7 +292,7 @@ export default function CandidateJobAlertsPage() {
                   createMutation.isPending || alertName.trim().length < 2
                 }
                 onClick={() => createMutation.mutate()}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[#0A2E5C] disabled:opacity-50"
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-medium text-white hover:bg-[#0A2E5C] disabled:opacity-50 sm:text-sm"
               >
                 {createMutation.isPending && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -304,9 +303,8 @@ export default function CandidateJobAlertsPage() {
           </div>
         )}
 
-        {/* Saved Alerts List */}
         {alertsQuery.isLoading ? (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {[1, 2].map((n) => (
               <div
                 key={n}
@@ -315,42 +313,42 @@ export default function CandidateJobAlertsPage() {
             ))}
           </div>
         ) : alerts.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center sm:p-12">
-            <Bell className="mx-auto h-10 w-10 text-slate-300" />
-            <h2 className="mt-3 text-base font-extrabold text-[#041E42]">
+          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
+            <Bell className="mx-auto h-9 w-9 text-slate-300" />
+            <h3 className="mt-3 text-base font-semibold text-[#041E42]">
               No job alerts configured yet
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            </h3>
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
               Set up to 5 tailored alerts by role keyword, city, and minimum salary.
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {alerts.map((al) => (
               <div
                 key={al.id}
-                className="flex flex-col gap-4 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs transition-all duration-150 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
+                className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-colors hover:border-[#C69749]/70 lg:flex-row lg:items-center lg:justify-between"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-extrabold text-[#041E42]">
+                    <h3 className="text-base font-semibold text-[#041E42]">
                       {al.alert_name}
-                    </h2>
+                    </h3>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         al.frequency === "PAUSED"
-                          ? "bg-slate-600 text-white"
-                          : "bg-emerald-600 text-white"
+                          ? "border border-slate-200 bg-slate-100 text-slate-600"
+                          : "border border-emerald-200 bg-emerald-50 text-emerald-800"
                       }`}
                     >
                       {al.frequency}
                     </span>
-                    <span className="rounded-full bg-[#041E42] px-2.5 py-0.5 text-[11px] font-extrabold text-[#C69749]">
+                    <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-xs font-medium text-[#9A6F26]">
                       {al.current_matching_jobs_count} matching jobs
                     </span>
                   </div>
 
-                  <p className="mt-1.5 text-xs text-slate-600">
+                  <p className="mt-1.5 text-xs text-slate-600 sm:text-sm">
                     {[
                       al.keywords.length
                         ? `Keywords: ${al.keywords.join(", ")}`
@@ -361,34 +359,33 @@ export default function CandidateJobAlertsPage() {
                       al.min_ctc_lpa ? `Min ₹${al.min_ctc_lpa} LPA` : null,
                     ]
                       .filter(Boolean)
-                      .join(" • ") || "All newly published roles"}
+                      .join(" · ") || "All newly published roles"}
                   </p>
                 </div>
 
-                {/* Adaptive Mobile Grid -> Desktop Solid Buttons */}
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:shrink-0 lg:items-center">
                   <button
                     type="button"
                     onClick={() => setPreviewAlertId(al.id)}
-                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#C69749] px-3.5 py-2.5 text-xs font-extrabold text-[#041E42] transition hover:bg-[#B28336] lg:w-auto"
+                    className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-3.5 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] lg:w-auto"
                   >
-                    <Eye className="h-3.5 w-3.5" />
+                    <Eye className="h-3.5 w-3.5 text-[#B28336]" />
                     <span>See Matching Jobs</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => togglePauseMutation.mutate(al)}
-                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3.5 py-2.5 text-xs font-extrabold text-white transition hover:bg-slate-900 lg:w-auto"
+                    className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-[#041E42] transition-colors hover:bg-slate-50 lg:w-auto"
                   >
                     {al.frequency === "PAUSED" ? (
                       <>
-                        <PlayCircle className="h-3.5 w-3.5 text-emerald-400" />
+                        <PlayCircle className="h-3.5 w-3.5 text-emerald-600" />
                         <span>Resume</span>
                       </>
                     ) : (
                       <>
-                        <PauseCircle className="h-3.5 w-3.5 text-[#C69749]" />
+                        <PauseCircle className="h-3.5 w-3.5 text-[#B28336]" />
                         <span>Pause</span>
                       </>
                     )}
@@ -398,7 +395,7 @@ export default function CandidateJobAlertsPage() {
                     type="button"
                     onClick={() => deleteMutation.mutate(al.id)}
                     aria-label="Delete alert"
-                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2.5 text-xs font-extrabold text-white transition hover:bg-red-700 lg:w-auto"
+                    className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 lg:w-auto"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span className="lg:hidden">Delete</span>
@@ -410,17 +407,17 @@ export default function CandidateJobAlertsPage() {
         )}
       </div>
 
-      {/* Smooth Animated "See Matching Jobs Now" Drawer */}
+      {/* Matching Jobs Drawer */}
       {previewAlertId && (
         <div
           onClick={closePreviewDrawer}
-          className={`fixed inset-0 z-50 flex items-end justify-end bg-slate-950/60 backdrop-blur-xs transition-opacity duration-200 md:items-stretch ${
+          className={`fixed inset-0 z-50 flex items-end justify-end bg-[#041E42]/55 backdrop-blur-xs transition-opacity duration-200 md:items-stretch ${
             drawerVisible ? "opacity-100" : "opacity-0"
           }`}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`flex max-h-[88dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl transition-transform duration-250 ease-out md:h-full md:max-h-full md:max-w-2xl md:rounded-none md:rounded-l-3xl ${
+            className={`flex max-h-[88dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] md:h-full md:max-h-full md:max-w-2xl md:rounded-none md:rounded-l-3xl ${
               drawerVisible
                 ? "translate-y-0 md:translate-x-0"
                 : "translate-y-full md:translate-y-0 md:translate-x-full"
@@ -428,7 +425,7 @@ export default function CandidateJobAlertsPage() {
           >
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
               <div>
-                <h3 className="text-base font-extrabold text-[#041E42]">
+                <h3 className="text-base font-semibold text-[#041E42]">
                   {previewQuery.data?.alert.alert_name || "Matching Jobs"}
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -438,7 +435,7 @@ export default function CandidateJobAlertsPage() {
               <button
                 type="button"
                 onClick={closePreviewDrawer}
-                className="cursor-pointer rounded-full bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
+                className="cursor-pointer rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -462,26 +459,26 @@ export default function CandidateJobAlertsPage() {
                       closePreviewDrawer();
                       setSelectedJobId(job.id);
                     }}
-                    className="cursor-pointer rounded-2xl border border-slate-200 p-4 transition hover:border-[#041E42]"
+                    className="cursor-pointer rounded-2xl border border-slate-200 p-4 transition-colors hover:border-[#C69749] hover:bg-[#FBF7F0]/40"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-extrabold text-[#041E42]">
+                      <p className="text-sm font-semibold text-[#041E42]">
                         {job.job_title}
                       </p>
                       {job.ai_match_score !== undefined && (
-                        <span className="shrink-0 rounded-full bg-[#041E42] px-2.5 py-0.5 text-xs font-extrabold text-[#C69749]">
-                          {job.ai_match_score}% Fit
+                        <span className="shrink-0 rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-xs font-medium text-[#9A6F26]">
+                          {job.ai_match_score}% Match
                         </span>
                       )}
                     </div>
                     <p className="mt-1 text-xs text-slate-600">
-                      {job.hiring_organisation_display} •{" "}
+                      {job.hiring_organisation_display} ·{" "}
                       {job.job_location || "India"}
                     </p>
                   </div>
                 ))
               ) : (
-                <p className="py-12 text-center text-xs font-semibold text-slate-500">
+                <p className="py-12 text-center text-xs text-slate-500 sm:text-sm">
                   No currently published roles match this alert yet. We&apos;ll
                   email you as soon as new ones go live.
                 </p>

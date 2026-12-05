@@ -24,6 +24,8 @@ export interface AgencyClientCompanyOption {
   client_website?: string | null;
 }
 
+export type EmployerJobLifecycleTarget = "PAUSED" | "PUBLISHED" | "CLOSED";
+
 export const employerJobsApi = {
   getFormOptions: () =>
     apiRequest<JobPostingFormOptions>("/platform/employer/jobs/form-options", {
@@ -125,7 +127,10 @@ export const employerJobsApi = {
       { method: "PUT", body: payload, realm: "platform" }
     ),
 
-  updateLifecycleStatus: (jobId: string, newStatus: "PAUSED" | "CLOSED") =>
+  updateLifecycleStatus: (
+    jobId: string,
+    newStatus: EmployerJobLifecycleTarget
+  ) =>
     apiRequest<EmployerJobItem>(`/platform/employer/jobs/${jobId}/status`, {
       method: "PATCH",
       body: { status: newStatus },

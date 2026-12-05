@@ -30,6 +30,14 @@ import type { HiringAccountType } from "@/types/employer";
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB
 
+const PROFILE_STAGES = [
+  { id: "stage-1", step: "1", label: "Account Type" },
+  { id: "stage-2", step: "2", label: "Your Details" },
+  { id: "stage-3", step: "3", label: "Organisation" },
+  { id: "stage-4", step: "4", label: "Hiring Plans" },
+  { id: "stage-5", step: "5", label: "Authorisation" },
+] as const;
+
 export default function EmployerHiringProfilePage() {
   const queryClient = useQueryClient();
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -46,13 +54,17 @@ export default function EmployerHiringProfilePage() {
   });
 
   const [hydrated, setHydrated] = useState(false);
-  const [accountType, setAccountType] = useState<HiringAccountType>("DIRECT_EMPLOYER");
+  const [activeStageId, setActiveStageId] = useState<string>("stage-1");
+  const [accountType, setAccountType] =
+    useState<HiringAccountType>("DIRECT_EMPLOYER");
 
   // Your Details
   const [representativeName, setRepresentativeName] = useState("");
   const [representativeJobTitle, setRepresentativeJobTitle] = useState("");
   const [workEmail, setWorkEmail] = useState("");
-  const [verifiedEmailSnapshot, setVerifiedEmailSnapshot] = useState<string | null>(null);
+  const [verifiedEmailSnapshot, setVerifiedEmailSnapshot] = useState<
+    string | null
+  >(null);
   const [mobileNumber, setMobileNumber] = useState("");
   const [alternateContactNumber, setAlternateContactNumber] = useState("");
 
@@ -79,6 +91,7 @@ export default function EmployerHiringProfilePage() {
   // Authorisation & Terms
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Pop-ups & Modals
   const [toast, setToast] = useState<SideToastState | null>(null);
@@ -87,6 +100,7 @@ export default function EmployerHiringProfilePage() {
 
   useEffect(() => {
     setHydrated(false);
+    setFormError(null);
   }, [activeCompanyId]);
 
   useEffect(() => {
@@ -94,12 +108,16 @@ export default function EmployerHiringProfilePage() {
     if (!p || hydrated) return;
 
     setAccountType(p.account_type);
-    setRepresentativeName(p.representative_name ?? platformUser?.full_name ?? "");
+    setRepresentativeName(
+      p.representative_name ?? platformUser?.full_name ?? ""
+    );
     setRepresentativeJobTitle(p.representative_job_title ?? "");
     const initialEmail = p.work_email ?? platformUser?.email ?? "";
     setWorkEmail(initialEmail);
     if (p.work_email_verified && initialEmail) {
       setVerifiedEmailSnapshot(initialEmail.toLowerCase());
+    } else {
+      setVerifiedEmailSnapshot(null);
     }
     setMobileNumber(p.mobile_number ?? platformUser?.phone ?? "+91");
     setAlternateContactNumber(p.alternate_contact_number ?? "");
@@ -126,6 +144,14 @@ export default function EmployerHiringProfilePage() {
     setHydrated(true);
   }, [profileQuery.data, hydrated, platformUser]);
 
+  const scrollToStage = (stageId: string) => {
+    setActiveStageId(stageId);
+    if (typeof document !== "undefined") {
+      const el = document.getElementById(stageId);
+      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   const isEmailVerified =
     Boolean(verifiedEmailSnapshot) &&
     verifiedEmailSnapshot === workEmail.trim().toLowerCase();
@@ -137,6 +163,7 @@ export default function EmployerHiringProfilePage() {
     onSuccess: (updated) => {
       setAccountType(updated.account_type);
       setIsAuthorized(false);
+      setFormError(null);
       if (updated.account_type === "DIRECT_EMPLOYER") {
         setRecruitmentServices([]);
         setRecruiterTeamSize("");
@@ -157,12 +184,12 @@ export default function EmployerHiringProfilePage() {
       }
       setToast({
         type: "success",
-        title: "Account Type Switched",
+        title: "Workspace Mode Switched",
         message: `Switched to ${
           updated.account_type === "RECRUITMENT_AGENCY"
             ? "Recruitment Agency"
             : "Direct Employer"
-        }. Please confirm authorisation below.`,
+        }. Please confirm hiring authorisation before saving.`,
       });
       queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
     },
@@ -242,13 +269,58 @@ export default function EmployerHiringProfilePage() {
     accepted_terms_and_privacy: acceptedTerms,
   });
 
+  const validateSubmission = (): string | null => {
+    if (representativeName.trim().length < 2) {
+      return "Please enter your full name in Your Details.";
+    }
+    if (representativeJobTitle.trim().length < 2) {
+      return "Please enter your job title in Your Details.";
+    }
+    if (!workEmail.trim().includes("@")) {
+      return "Please enter a valid work email address.";
+    }
+    if (mobileNumber.trim().length < 8) {
+      return "Please enter a valid mobile number.";
+    }
+    if (organisationName.trim().length < 2) {
+      return "Please enter your organisation name.";
+    }
+    if (city.trim().length < 2) {
+      return "Please enter your organisation city.";
+    }
+    if (accountType === "DIRECT_EMPLOYER") {
+      if (industries.length !== 1) {
+        return "Please select one primary industry for your company.";
+      }
+      if (!companySize) {
+        return "Please select your company size.";
+      }
+    } else {
+      if (industries.length < 1) {
+        return "Please select at least one industry your agency serves.";
+      }
+      if (recruitmentServices.length < 1) {
+        return "Please select at least one recruitment service.";
+      }
+    }
+    if (!isAuthorized) {
+      return "Please confirm that you are authorised to hire for this organisation.";
+    }
+    if (!acceptedTerms) {
+      return "Please accept the Terms of Use and Privacy Policy to continue.";
+    }
+    return null;
+  };
+
   const draftMutation = useMutation({
     mutationFn: () => employerApi.saveDraft(buildPayload()),
     onSuccess: (res) => {
+      setFormError(null);
       setToast({
         type: "success",
         title: "Draft Saved",
-        message: res.message || "Draft saved. You can finish your profile later.",
+        message:
+          res.message || "Draft saved. You can finish your profile anytime.",
       });
       queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
     },
@@ -261,8 +333,13 @@ export default function EmployerHiringProfilePage() {
   });
 
   const submitMutation = useMutation({
-    mutationFn: () => employerApi.submitProfile(buildPayload()),
+    mutationFn: () => {
+      const errMsg = validateSubmission();
+      if (errMsg) throw new Error(errMsg);
+      return employerApi.submitProfile(buildPayload());
+    },
     onSuccess: (updated) => {
+      setFormError(null);
       if (platformUser) {
         setPlatformUser({
           ...platformUser,
@@ -284,16 +361,19 @@ export default function EmployerHiringProfilePage() {
           updated.account_type === "RECRUITMENT_AGENCY"
             ? "Recruitment Agency"
             : "Employer"
-        } profile is active.`,
+        } profile is now active.`,
       });
       queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
     },
-    onError: (err) =>
+    onError: (err) => {
+      const msg = extractApiErrorMessage(err);
+      setFormError(msg);
       setToast({
         type: "error",
-        title: "Validation Error",
-        message: extractApiErrorMessage(err),
-      }),
+        title: "Please Check Required Fields",
+        message: msg,
+      });
+    },
   });
 
   const handleLogoFileChange = (file: File) => {
@@ -344,22 +424,30 @@ export default function EmployerHiringProfilePage() {
     <EmployerShell>
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
-      <div className="space-y-6">
-        {/* Top Header Card */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="space-y-5">
+        {/* Top Adaptive Header Card */}
+        <div
+          style={{ perspective: "1200px" }}
+          className="animate-auth-enter flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749]/80 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+        >
           <div>
-            <h1 className="text-xl font-extrabold text-[#041E42] sm:text-2xl">
+            <span className="inline-flex items-center rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
+              {profile?.profile_status === "ACTIVE"
+                ? "Active Workspace Profile"
+                : "Profile Setup"}
+            </span>
+            <h1 className="mt-1.5 text-xl font-semibold text-[#041E42] sm:text-2xl">
               Hiring Profile
             </h1>
-            <p className="mt-1 text-xs text-slate-500">
-              Use this form to hire for your company or recruit for clients. Fields marked * are required.
+            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+              Configure how your organisation hires directly or recruits for client mandates. Fields marked * are required.
             </p>
           </div>
 
           {profile?.profile_status === "ACTIVE" && (
             <Link
               href="/employer/jobs/new"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-extrabold text-white shadow-2xs transition hover:bg-[#0A2E5C] sm:w-auto"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 sm:w-auto sm:text-sm"
             >
               <span>{profile.next_cta_label}</span>
               <ArrowRight className="h-4 w-4 text-[#C69749]" />
@@ -367,17 +455,57 @@ export default function EmployerHiringProfilePage() {
           )}
         </div>
 
+        {/* Stage Jump Bar with Smooth Scroll Transitions */}
+        <div className="animate-auth-enter flex gap-2 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-2xs">
+          {PROFILE_STAGES.map((st) => {
+            const active = activeStageId === st.id;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => scrollToStage(st.id)}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium transition-all duration-150 sm:text-sm ${
+                  active
+                    ? "bg-[#041E42] text-white shadow-2xs"
+                    : "bg-[#F6F7F9] text-slate-700 hover:border-[#C69749] hover:bg-[#FBF7F0]"
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold ${
+                    active
+                      ? "bg-[#C69749] text-[#041E42]"
+                      : "bg-white text-[#041E42]"
+                  }`}
+                >
+                  {st.step}
+                </span>
+                <span>{st.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Admin Rejection Alert (if rejected) */}
         {profile?.verification_status === "REJECTED" && (
-          <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+          <div className="animate-auth-enter flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 sm:text-sm">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
             <div>
-              <p className="font-extrabold">Verification Feedback from Works24 Review Team</p>
+              <p className="font-semibold">
+                Verification Feedback from Works24 Review Team
+              </p>
               <p className="mt-1">
                 {profile.rejection_reason ||
                   "Please verify your official company website, work email domain, and representative details, then resubmit."}
               </p>
             </div>
+          </div>
+        )}
+
+        {/* Inline Form Validation Banner */}
+        {formError && (
+          <div className="animate-auth-enter flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-medium text-red-800 sm:text-sm">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <span>{formError}</span>
           </div>
         )}
 
@@ -391,14 +519,21 @@ export default function EmployerHiringProfilePage() {
             ))}
           </div>
         ) : (
-          <>
-            {/* 1. Account Type Polymorphic Selector */}
-            <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
+          <div
+            style={{ perspective: "1200px" }}
+            className="space-y-5"
+          >
+            {/* Stage 1: Account Type Polymorphic Selector */}
+            <section
+              id="stage-1"
+              style={{ animationDelay: "30ms" }}
+              className="animate-auth-enter scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749]/80 sm:p-6"
+            >
               <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
+                <h2 className="text-base font-semibold text-[#041E42] sm:text-lg">
                   1. Account Type *
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
                   How are you hiring? Switching types preserves shared contact details and resets authorisation.
                 </p>
               </div>
@@ -412,10 +547,10 @@ export default function EmployerHiringProfilePage() {
                       switchTypeMutation.mutate("DIRECT_EMPLOYER");
                     }
                   }}
-                  className={`flex cursor-pointer items-start gap-3.5 rounded-2xl border p-4 text-left transition ${
+                  className={`flex cursor-pointer items-start gap-3.5 rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${
                     accountType === "DIRECT_EMPLOYER"
-                      ? "border-[#041E42] bg-[#041E42] text-white shadow-sm"
-                      : "border-slate-200 bg-[#F6F7F9]/80 text-[#041E42] hover:border-[#041E42]"
+                      ? "border-[#041E42] bg-[#041E42] text-white shadow-[0_4px_0_0_#021126]"
+                      : "border-slate-200 bg-[#F6F7F9]/80 text-[#041E42] hover:border-[#C69749] hover:bg-white"
                   }`}
                 >
                   <Building2
@@ -426,7 +561,7 @@ export default function EmployerHiringProfilePage() {
                     }`}
                   />
                   <div>
-                    <p className="text-sm font-extrabold">Direct Employer</p>
+                    <p className="text-sm font-semibold">Direct Employer</p>
                     <p
                       className={`mt-0.5 text-xs ${
                         accountType === "DIRECT_EMPLOYER"
@@ -434,7 +569,7 @@ export default function EmployerHiringProfilePage() {
                           : "text-slate-600"
                       }`}
                     >
-                      I&apos;m hiring for my own organisation.
+                      Hiring directly for your own organisation.
                     </p>
                   </div>
                 </button>
@@ -447,10 +582,10 @@ export default function EmployerHiringProfilePage() {
                       switchTypeMutation.mutate("RECRUITMENT_AGENCY");
                     }
                   }}
-                  className={`flex cursor-pointer items-start gap-3.5 rounded-2xl border p-4 text-left transition ${
+                  className={`flex cursor-pointer items-start gap-3.5 rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${
                     accountType === "RECRUITMENT_AGENCY"
-                      ? "border-[#041E42] bg-[#041E42] text-white shadow-sm"
-                      : "border-slate-200 bg-[#F6F7F9]/80 text-[#041E42] hover:border-[#041E42]"
+                      ? "border-[#041E42] bg-[#041E42] text-white shadow-[0_4px_0_0_#021126]"
+                      : "border-slate-200 bg-[#F6F7F9]/80 text-[#041E42] hover:border-[#C69749] hover:bg-white"
                   }`}
                 >
                   <Users
@@ -461,7 +596,7 @@ export default function EmployerHiringProfilePage() {
                     }`}
                   />
                   <div>
-                    <p className="text-sm font-extrabold">Recruitment Agency</p>
+                    <p className="text-sm font-semibold">Recruitment Agency</p>
                     <p
                       className={`mt-0.5 text-xs ${
                         accountType === "RECRUITMENT_AGENCY"
@@ -469,33 +604,37 @@ export default function EmployerHiringProfilePage() {
                           : "text-slate-600"
                       }`}
                     >
-                      I&apos;m hiring on behalf of a client.
+                      Recruiting on behalf of client companies.
                     </p>
                   </div>
                 </button>
               </div>
             </section>
 
-            {/* 2. Your Details (Private Representative Contact) */}
-            <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
+            {/* Stage 2: Your Details (Private Representative Contact) */}
+            <section
+              id="stage-2"
+              style={{ animationDelay: "70ms" }}
+              className="animate-auth-enter scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749]/80 sm:p-6"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                 <div>
-                  <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
+                  <h2 className="text-base font-semibold text-[#041E42] sm:text-lg">
                     2. Your Details
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Representative contact details stay private by default on public listings
+                  <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                    Representative contact details remain private on public job cards
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-lg bg-[#F6F7F9] px-3 py-1 text-[11px] font-bold text-slate-600">
-                  <Lock className="h-3 w-3 text-[#C69749]" />
+                <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-1 text-xs font-medium text-slate-600">
+                  <Lock className="h-3.5 w-3.5 text-[#B28336]" />
                   <span>Private Contact</span>
                 </span>
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Full Name *
                   </label>
                   <input
@@ -503,25 +642,25 @@ export default function EmployerHiringProfilePage() {
                     value={representativeName}
                     onChange={(e) => setRepresentativeName(e.target.value)}
                     placeholder="Enter your full name"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Job Title *
                   </label>
                   <input
                     type="text"
                     value={representativeJobTitle}
                     onChange={(e) => setRepresentativeJobTitle(e.target.value)}
-                    placeholder="Example: HR Manager or Recruitment Consultant"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                    placeholder="e.g., Talent Lead or HR Manager"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Work Email *
                   </label>
                   <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
@@ -529,12 +668,12 @@ export default function EmployerHiringProfilePage() {
                       type="email"
                       value={workEmail}
                       onChange={(e) => setWorkEmail(e.target.value)}
-                      placeholder="Enter your work email and verify it with a code"
-                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                      placeholder="name@company.com"
+                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                     />
                     {isEmailVerified ? (
-                      <span className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white">
-                        <CheckCircle2 className="h-4 w-4" />
+                      <span className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-800 sm:text-sm">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                         <span>Verified</span>
                       </span>
                     ) : (
@@ -542,7 +681,7 @@ export default function EmployerHiringProfilePage() {
                         type="button"
                         onClick={() => setOtpModalOpen(true)}
                         disabled={!workEmail.includes("@")}
-                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#0A2E5C] disabled:opacity-50"
+                        className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-50 sm:text-sm"
                       >
                         <MailCheck className="h-4 w-4 text-[#C69749]" />
                         <span>Verify Email</span>
@@ -552,7 +691,7 @@ export default function EmployerHiringProfilePage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Mobile Number *
                   </label>
                   <input
@@ -560,43 +699,47 @@ export default function EmployerHiringProfilePage() {
                     value={mobileNumber}
                     onChange={(e) => setMobileNumber(e.target.value)}
                     placeholder="+919811122233"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
-                    Alternate Contact Number
+                  <label className="block text-xs font-medium text-slate-700">
+                    Alternate Contact Number (Optional)
                   </label>
                   <input
                     type="tel"
                     value={alternateContactNumber}
                     onChange={(e) => setAlternateContactNumber(e.target.value)}
-                    placeholder="Enter a backup number (optional)"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                    placeholder="Backup phone number"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
             </section>
 
-            {/* 3. Organisation Details & Logo */}
-            <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
+            {/* Stage 3: Organisation Details & Logo */}
+            <section
+              id="stage-3"
+              style={{ animationDelay: "110ms" }}
+              className="animate-auth-enter scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749]/80 sm:p-6"
+            >
               <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
+                <h2 className="text-base font-semibold text-[#041E42] sm:text-lg">
                   3.{" "}
                   {accountType === "RECRUITMENT_AGENCY"
                     ? "Agency Details"
                     : "Organisation Details"}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Logo, website, and LinkedIn page are optional — you can skip all three and still create your profile
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                  Logo, website, and LinkedIn are optional and can be updated anytime.
                 </p>
               </div>
 
               {/* Organisation Logo Uploader */}
-              <div className="mt-4 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-[#F6F7F9] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-4 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-[#F6F7F9]/80 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white text-xs font-extrabold text-[#041E42]">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#C69749] bg-white text-xs font-semibold text-[#041E42]">
                     {profile?.logo_url ? (
                       <Image
                         src={profile.logo_url}
@@ -606,16 +749,16 @@ export default function EmployerHiringProfilePage() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <ImagePlus className="h-6 w-6 text-slate-400" />
+                      <ImagePlus className="h-6 w-6 text-[#B28336]" />
                     )}
                   </div>
                   <div>
-                    <p className="text-xs font-extrabold text-[#041E42]">
+                    <p className="text-xs font-semibold text-[#041E42] sm:text-sm">
                       {accountType === "RECRUITMENT_AGENCY"
                         ? "Agency Logo (Optional)"
                         : "Company Logo (Optional)"}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       PNG or JPG up to 2 MB
                     </p>
                   </div>
@@ -638,14 +781,16 @@ export default function EmployerHiringProfilePage() {
                     type="button"
                     disabled={logoUploadMutation.isPending}
                     onClick={() => logoInputRef.current?.click()}
-                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#0A2E5C]"
+                    className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:text-sm"
                   >
                     {logoUploadMutation.isPending ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <RefreshCw className="h-3.5 w-3.5 text-[#C69749]" />
                     )}
-                    <span>{profile?.logo_url ? "Replace Logo" : "Upload Logo"}</span>
+                    <span>
+                      {profile?.logo_url ? "Replace Logo" : "Upload Logo"}
+                    </span>
                   </button>
 
                   {profile?.logo_url && (
@@ -653,10 +798,10 @@ export default function EmployerHiringProfilePage() {
                       type="button"
                       disabled={logoRemoveMutation.isPending}
                       onClick={() => setConfirmLogoDeleteOpen(true)}
-                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-red-700"
+                      className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 sm:text-sm"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>Remove Logo</span>
+                      <span>Remove</span>
                     </button>
                   )}
                 </div>
@@ -664,7 +809,7 @@ export default function EmployerHiringProfilePage() {
 
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     {accountType === "RECRUITMENT_AGENCY"
                       ? "Agency Name *"
                       : "Company Name *"}
@@ -673,12 +818,12 @@ export default function EmployerHiringProfilePage() {
                     type="text"
                     value={organisationName}
                     onChange={(e) => setOrganisationName(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     {accountType === "RECRUITMENT_AGENCY"
                       ? "Agency City *"
                       : "Company City *"}
@@ -688,20 +833,19 @@ export default function EmployerHiringProfilePage() {
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="e.g., Bengaluru, Noida, Mumbai"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                   />
                 </div>
 
-                {/* Polymorphic Field: Company Size (Employer) vs Recruitment Services (Agency) */}
                 {accountType === "DIRECT_EMPLOYER" ? (
                   <div>
-                    <label className="block text-xs font-bold text-slate-700">
+                    <label className="block text-xs font-medium text-slate-700">
                       Company Size *
                     </label>
                     <select
                       value={companySize}
                       onChange={(e) => setCompanySize(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                     >
                       <option value="">Choose an employee range</option>
                       {(
@@ -722,7 +866,7 @@ export default function EmployerHiringProfilePage() {
                   </div>
                 ) : (
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700">
+                    <label className="block text-xs font-medium text-slate-700">
                       Recruitment Services * (Select one or more)
                     </label>
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -741,10 +885,10 @@ export default function EmployerHiringProfilePage() {
                             key={srv}
                             type="button"
                             onClick={() => toggleService(srv)}
-                            className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                            className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
                               active
                                 ? "bg-[#041E42] text-white"
-                                : "bg-slate-200/80 text-slate-800 hover:bg-slate-300"
+                                : "border border-slate-200 bg-[#F6F7F9] text-slate-700 hover:border-[#C69749]"
                             }`}
                           >
                             {srv}
@@ -756,42 +900,41 @@ export default function EmployerHiringProfilePage() {
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     {accountType === "RECRUITMENT_AGENCY"
-                      ? "Agency Website"
-                      : "Company Website"}
+                      ? "Agency Website (Optional)"
+                      : "Company Website (Optional)"}
                   </label>
                   <input
                     type="url"
                     value={website}
                     onChange={(e) => setWebsite(e.target.value)}
                     placeholder="https://yourcompany.com"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     {accountType === "RECRUITMENT_AGENCY"
-                      ? "Agency LinkedIn Page"
-                      : "Company LinkedIn Page"}
+                      ? "Agency LinkedIn Page (Optional)"
+                      : "Company LinkedIn Page (Optional)"}
                   </label>
                   <input
                     type="url"
                     value={linkedinUrl}
                     onChange={(e) => setLinkedinUrl(e.target.value)}
                     placeholder="https://linkedin.com/company/yourcompany"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
 
-              {/* Industry Selection (Single for Direct Employer, Multi for Agency) */}
               <div className="mt-4">
-                <label className="block text-xs font-bold text-slate-700">
+                <label className="block text-xs font-medium text-slate-700">
                   {accountType === "RECRUITMENT_AGENCY"
                     ? "Industries Served * (Select one or more)"
-                    : "Main Industry * (Select one)"}
+                    : "Primary Industry * (Select one)"}
                 </label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {(options?.industry_options ?? []).map((ind) => {
@@ -801,10 +944,10 @@ export default function EmployerHiringProfilePage() {
                         key={ind}
                         type="button"
                         onClick={() => toggleIndustry(ind)}
-                        className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                        className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
                           active
                             ? "bg-[#041E42] text-white"
-                            : "bg-slate-200/80 text-slate-800 hover:bg-slate-300"
+                            : "border border-slate-200 bg-[#F6F7F9] text-slate-700 hover:border-[#C69749]"
                         }`}
                       >
                         {ind}
@@ -815,35 +958,39 @@ export default function EmployerHiringProfilePage() {
               </div>
 
               <div className="mt-4">
-                <label className="block text-xs font-bold text-slate-700">
+                <label className="block text-xs font-medium text-slate-700">
                   {accountType === "RECRUITMENT_AGENCY"
-                    ? "About the Agency"
-                    : "About the Company"}
+                    ? "About the Agency (Optional)"
+                    : "About the Company (Optional)"}
                 </label>
                 <textarea
                   rows={3}
                   value={about}
                   onChange={(e) => setAbout(e.target.value)}
-                  placeholder="Describe your company culture, hiring focus, or client specializations..."
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-[#041E42]"
+                  placeholder="Share a short overview of your organisation or hiring focus..."
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                 />
               </div>
             </section>
 
-            {/* 4. Optional Hiring Details */}
-            <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
+            {/* Stage 4: Optional Hiring Details */}
+            <section
+              id="stage-4"
+              style={{ animationDelay: "150ms" }}
+              className="animate-auth-enter scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749]/80 sm:p-6"
+            >
               <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
-                  4. Hiring Details (Optional)
+                <h2 className="text-base font-semibold text-[#041E42] sm:text-lg">
+                  4. Hiring Plans (Optional)
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Helps Works24 calibrate candidate recommendations for your workspace
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                  Helps tailor role suggestions and hiring insights for your workspace.
                 </p>
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     {accountType === "RECRUITMENT_AGENCY"
                       ? "Roles You Recruit For"
                       : "Roles You Usually Hire For"}
@@ -864,7 +1011,7 @@ export default function EmployerHiringProfilePage() {
                         }
                       }}
                       placeholder="e.g., Backend Engineer"
-                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#041E42]"
+                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                     />
                     <button
                       type="button"
@@ -875,34 +1022,37 @@ export default function EmployerHiringProfilePage() {
                         }
                         setRoleInput("");
                       }}
-                      className="cursor-pointer rounded-xl bg-[#041E42] px-4 py-2 text-xs font-extrabold text-white"
+                      className="cursor-pointer rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:text-sm"
                     >
                       Add
                     </button>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {usualRoles.map((r) => (
-                      <span
-                        key={r}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#041E42] px-3 py-1 text-xs font-extrabold text-white"
-                      >
-                        {r}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setUsualRoles(usualRoles.filter((x) => x !== r))
-                          }
-                          className="cursor-pointer text-white/80 hover:text-white"
+                  {usualRoles.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {usualRoles.map((r) => (
+                        <span
+                          key={r}
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#041E42] px-3 py-1 text-xs font-medium text-white"
                         >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
+                          <span>{r}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setUsualRoles(usualRoles.filter((x) => x !== r))
+                            }
+                            aria-label={`Remove ${r}`}
+                            className="cursor-pointer text-white/80 hover:text-white"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700">
                     Hiring Locations (including Remote)
                   </label>
                   <div className="mt-1.5 flex gap-2">
@@ -921,7 +1071,7 @@ export default function EmployerHiringProfilePage() {
                         }
                       }}
                       placeholder="e.g., Bengaluru, Remote"
-                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#041E42]"
+                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                     />
                     <button
                       type="button"
@@ -932,37 +1082,40 @@ export default function EmployerHiringProfilePage() {
                         }
                         setLocationInput("");
                       }}
-                      className="cursor-pointer rounded-xl bg-[#041E42] px-4 py-2 text-xs font-extrabold text-white"
+                      className="cursor-pointer rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:text-sm"
                     >
                       Add
                     </button>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {hiringLocations.map((loc) => (
-                      <span
-                        key={loc}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#C69749] px-3 py-1 text-xs font-extrabold text-[#041E42]"
-                      >
-                        {loc}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setHiringLocations(
-                              hiringLocations.filter((x) => x !== loc)
-                            )
-                          }
-                          className="cursor-pointer text-[#041E42]/80 hover:text-red-700"
+                  {hiringLocations.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {hiringLocations.map((loc) => (
+                        <span
+                          key={loc}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-1 text-xs font-medium text-[#9A6F26]"
                         >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
+                          <span>{loc}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setHiringLocations(
+                                hiringLocations.filter((x) => x !== loc)
+                              )
+                            }
+                            aria-label={`Remove ${loc}`}
+                            className="cursor-pointer text-[#9A6F26] hover:text-red-700"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {accountType === "DIRECT_EMPLOYER" ? (
                   <div>
-                    <label className="block text-xs font-bold text-slate-700">
+                    <label className="block text-xs font-medium text-slate-700">
                       Planned Number of Hires
                     </label>
                     <input
@@ -971,12 +1124,12 @@ export default function EmployerHiringProfilePage() {
                       value={plannedHires}
                       onChange={(e) => setPlannedHires(e.target.value)}
                       placeholder="e.g., 15"
-                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                     />
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-xs font-bold text-slate-700">
+                    <label className="block text-xs font-medium text-slate-700">
                       Recruiter Team Size
                     </label>
                     <input
@@ -984,17 +1137,21 @@ export default function EmployerHiringProfilePage() {
                       value={recruiterTeamSize}
                       onChange={(e) => setRecruiterTeamSize(e.target.value)}
                       placeholder="e.g., 11–25 recruiters"
-                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-sm"
                     />
                   </div>
                 )}
               </div>
             </section>
 
-            {/* 5. Hiring Authorisation & Solid Save Buttons */}
-            <section className="rounded-2xl border border-slate-200/95 bg-white p-4 shadow-2xs sm:p-6">
-              <div className="rounded-xl bg-[#F6F7F9] p-4">
-                <label className="flex items-start gap-2.5 text-xs font-extrabold text-[#041E42]">
+            {/* Stage 5: Hiring Authorisation & Save Actions */}
+            <section
+              id="stage-5"
+              style={{ animationDelay: "190ms" }}
+              className="animate-auth-enter scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749]/80 sm:p-6"
+            >
+              <div className="rounded-xl border border-[#C69749]/50 bg-[#FBF7F0]/70 p-4">
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs font-medium text-[#041E42] sm:text-sm">
                   <input
                     type="checkbox"
                     checked={isAuthorized}
@@ -1003,13 +1160,13 @@ export default function EmployerHiringProfilePage() {
                   />
                   <span>
                     {accountType === "RECRUITMENT_AGENCY"
-                      ? "I represent this agency and will only post jobs I’m authorised to recruit for. *"
-                      : "I confirm that I’m authorised to hire for this company. *"}
+                      ? "I represent this agency and will only post roles I am authorised to recruit for. *"
+                      : "I confirm that I am authorised to hire for this organisation. *"}
                   </span>
                 </label>
               </div>
 
-              <label className="mt-4 flex items-start gap-2.5 text-xs font-medium text-slate-700">
+              <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-xs text-slate-700 sm:text-sm">
                 <input
                   type="checkbox"
                   checked={acceptedTerms}
@@ -1020,14 +1177,14 @@ export default function EmployerHiringProfilePage() {
                   I agree to Works24&apos;s{" "}
                   <Link
                     href="/terms"
-                    className="font-bold text-[#041E42] underline"
+                    className="font-medium text-[#041E42] underline"
                   >
                     Terms of Use
                   </Link>{" "}
                   and{" "}
                   <Link
                     href="/privacy"
-                    className="font-bold text-[#041E42] underline"
+                    className="font-medium text-[#041E42] underline"
                   >
                     Privacy Policy
                   </Link>
@@ -1035,26 +1192,26 @@ export default function EmployerHiringProfilePage() {
                 </span>
               </label>
 
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:flex sm:justify-end">
+              <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:flex sm:justify-end">
                 <button
                   type="button"
                   disabled={draftMutation.isPending || submitMutation.isPending}
                   onClick={() => draftMutation.mutate()}
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#C69749] px-6 py-3 text-xs font-extrabold text-[#041E42] shadow-2xs transition hover:bg-[#B28336] disabled:opacity-60 sm:w-auto sm:text-sm"
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-6 py-2.5 text-xs font-medium text-[#9A6F26] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#C69749] hover:text-[#041E42] disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {draftMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <Save className="h-4 w-4" />
                   )}
-                  <span>Save as Draft</span>
+                  <span>Save Draft</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={draftMutation.isPending || submitMutation.isPending}
                   onClick={() => submitMutation.mutate()}
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-7 py-3 text-xs font-extrabold text-white shadow-md shadow-[#041E42]/20 transition hover:bg-[#0A2E5C] disabled:opacity-60 sm:w-auto sm:text-sm"
+                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-7 py-2.5 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {submitMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1064,12 +1221,12 @@ export default function EmployerHiringProfilePage() {
                   <span>
                     {profile?.profile_status === "ACTIVE"
                       ? "Save Profile"
-                      : "Create Hiring Profile"}
+                      : "Activate Hiring Profile"}
                   </span>
                 </button>
               </div>
             </section>
-          </>
+          </div>
         )}
       </div>
 
@@ -1087,26 +1244,30 @@ export default function EmployerHiringProfilePage() {
           setToast({
             type: "success",
             title: "Work Email Verified",
-            message: "Your official work email is verified.",
+            message: "Your official work email is now verified.",
           });
         }}
       />
 
       {/* Confirmed Logo Deletion Dialog */}
       {confirmLogoDeleteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
-            <h3 className="text-base font-extrabold text-[#041E42]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="animate-auth-enter w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
+            <h3 className="text-base font-semibold text-[#041E42] sm:text-lg">
               Remove Organisation Logo?
             </h3>
-            <p className="mt-2 text-xs leading-relaxed text-slate-600">
-              Your company monogram will be shown on job listings until you upload a new PNG or JPG logo.
+            <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+              Your organisation initials will appear on job listings until you upload a new PNG or JPG logo.
             </p>
             <div className="mt-5 grid grid-cols-2 gap-2.5 sm:flex sm:justify-end">
               <button
                 type="button"
                 onClick={() => setConfirmLogoDeleteOpen(false)}
-                className="cursor-pointer rounded-xl bg-slate-800 px-4 py-2.5 text-xs font-extrabold text-white"
+                className="cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-[#041E42] hover:bg-slate-50 sm:text-sm"
               >
                 Keep Logo
               </button>
@@ -1116,9 +1277,9 @@ export default function EmployerHiringProfilePage() {
                   setConfirmLogoDeleteOpen(false);
                   logoRemoveMutation.mutate();
                 }}
-                className="cursor-pointer rounded-xl bg-red-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-red-700"
+                className="cursor-pointer rounded-xl bg-red-600 px-4 py-2.5 text-xs font-medium text-white hover:bg-red-700 sm:text-sm"
               >
-                Yes, Remove
+                Remove Logo
               </button>
             </div>
           </div>
