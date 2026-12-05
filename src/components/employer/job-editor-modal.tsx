@@ -151,11 +151,17 @@ export function JobEditorModal({
       setDepartment(editingJob.department || "IT");
       setWorkforceTrack(editingJob.workforce_track || "IT");
       setOpenings(String(editingJob.number_of_openings || 1));
-      setEmploymentType(editingJob.employment_type || "FULL_TIME");
-      setWorkplaceType(editingJob.workplace_type || "HYBRID");
+      setEmploymentType(
+        (editingJob.employment_type as EmployerEmploymentType) || "FULL_TIME"
+      );
+      setWorkplaceType(
+        (editingJob.workplace_type as EmployerWorkplaceType) || "HYBRID"
+      );
       setJobLocation(editingJob.job_location ?? "");
       setRemoteRestriction(editingJob.remote_location_restriction ?? "");
-      setExperienceRange(editingJob.experience_range || "1_3");
+      setExperienceRange(
+        (editingJob.experience_range as EmployerExperienceRange) || "1_3"
+      );
       setSalaryMinLpa(
         editingJob.salary_min_lpa != null ? String(editingJob.salary_min_lpa) : ""
       );
@@ -253,7 +259,7 @@ export function JobEditorModal({
     is_client_confidential: isAgency ? isClientConfidential : false,
   });
 
-const draftMutation = useMutation({
+  const draftMutation = useMutation({
     mutationFn: () =>
       editingJob
         ? employerJobsApi.updateDraft(editingJob.id, buildPayload())
@@ -428,7 +434,7 @@ const draftMutation = useMutation({
           {step === 1 && (
             <div className="space-y-4">
               {isAgency && (
-                <div className="rounded-2xl border border-[#E8D5B5] bg-[#FBF7F0] p-4 space-y-3">
+                <div className="space-y-3 rounded-2xl border border-[#E8D5B5] bg-[#FBF7F0] p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#041E42]">
                       <Building2 className="h-4 w-4 text-[#C69749]" />
@@ -812,7 +818,7 @@ const draftMutation = useMutation({
                   {perks.map((pk) => (
                     <span
                       key={pk}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#FBF7F0] border border-[#E8D5B5] px-3 py-1 text-xs font-bold text-[#041E42]"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8D5B5] bg-[#FBF7F0] px-3 py-1 text-xs font-bold text-[#041E42]"
                     >
                       <span>{pk}</span>
                       <button
