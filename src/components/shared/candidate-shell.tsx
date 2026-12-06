@@ -13,9 +13,11 @@ import {
   Eye,
   FileCheck2,
   Headphones,
+  Home,
   LayoutDashboard,
   LogOut,
   Menu,
+  OrbitIcon,
   Search,
   UserCog,
   X,
@@ -68,6 +70,13 @@ const NAV_ITEMS: CandidateNavItem[] = [
     shortLabel: "Jobs",
     section: "discovery",
     icon: Search,
+  },
+  {
+    href: "/candidate/ai-match",
+    label: "AI Match Jobs",
+    shortLabel: "Ai Jobs",
+    section: "discovery",
+    icon: OrbitIcon,
   },
   {
     href: "/candidate/saved-jobs",
@@ -220,31 +229,41 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
         >
           {/* Brand Header */}
           <div
-            className={`flex h-16 items-center border-b border-white/10 px-3.5 ${
-              collapsed ? "justify-center" : "justify-between"
+            className={`flex h-16 items-center border-b border-white/10 px-3 ${
+              collapsed ? "justify-center" : "justify-between gap-2"
             }`}
           >
             {!collapsed && (
-              <Link
-                href="/"
-                className="inline-flex h-10 items-center rounded-xl bg-white px-3 py-1.5 shadow-2xs transition-transform duration-150 hover:scale-[1.01]"
-              >
-                <Image
-                  src="/images/logo.png"
-                  alt="Works24"
-                  width={136}
-                  height={38}
-                  className="h-6 w-auto object-contain"
-                  priority
-                />
-              </Link>
+              <div className="flex min-w-0 items-center gap-2">
+                <Link
+                  href="/"
+                  className="inline-flex h-9 shrink-0 items-center rounded-xl bg-white px-2.5 py-1.5 shadow-2xs transition-transform duration-150 hover:scale-[1.01]"
+                >
+                  <Image
+                    src="/images/logo.png"
+                    alt="Works24"
+                    width={136}
+                    height={38}
+                    className="h-5.5 w-auto object-contain"
+                    priority
+                  />
+                </Link>
+                <Link
+                  href="/"
+                  title="Main Home Page"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#C69749]/60 bg-white/10 px-2.5 text-xs font-medium text-white transition-colors"
+                >
+                  <Home className="h-3.5 w-3.5 text-[#C69749]" />
+                  <span>Home</span>
+                </Link>
+              </div>
             )}
 
             <button
               type="button"
               onClick={() => setCollapsed((prev) => !prev)}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20"
             >
               {collapsed ? (
                 <ChevronRight className="h-4 w-4 text-[#C69749]" />
@@ -265,24 +284,33 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
               className="fixed inset-0 bg-[#041E42]/55 backdrop-blur-xs transition-opacity"
             />
             <div className="animate-auth-enter relative z-10 flex h-full w-72 max-w-[82vw] flex-col bg-[#041E42] text-white shadow-2xl">
-              <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
-                <Link
-                  href="/"
-                  className="inline-flex h-10 items-center rounded-xl bg-white px-3 py-1.5"
-                >
-                  <Image
-                    src="/images/logo.png"
-                    alt="Works24"
-                    width={136}
-                    height={38}
-                    className="h-6 w-auto object-contain"
-                  />
-                </Link>
+              <div className="flex h-16 items-center justify-between gap-2 border-b border-white/10 px-3.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Link
+                    href="/"
+                    className="inline-flex h-9 shrink-0 items-center rounded-xl bg-white px-2.5 py-1.5"
+                  >
+                    <Image
+                      src="/images/logo.png"
+                      alt="Works24"
+                      width={136}
+                      height={38}
+                      className="h-5.5 w-auto object-contain"
+                    />
+                  </Link>
+                  <Link
+                    href="/"
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#C69749]/60 bg-white/10 px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
+                  >
+                    <Home className="h-3.5 w-3.5 text-[#C69749]" />
+                    <span>Home</span>
+                  </Link>
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
                   aria-label="Close navigation menu"
-                  className="rounded-xl border border-white/15 bg-white/10 p-2 text-white"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white"
                 >
                   <X className="h-4 w-4" />
                 </button>

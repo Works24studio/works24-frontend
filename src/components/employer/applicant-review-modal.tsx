@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   Briefcase,
   Calendar,
   CheckCircle2,
@@ -12,6 +14,7 @@ import {
   Loader2,
   Mail,
   MapPin,
+  MessageSquareText,
   Phone,
   Send,
   X,
@@ -25,6 +28,7 @@ import type { AtsStageTransitionPayload } from "@/types/ats";
 interface ApplicantReviewModalProps {
   applicationId: string | null;
   jobId: string;
+  initialStage?: AtsStageTransitionPayload["new_status"];
   onClose: () => void;
   onStageUpdated: (toast: SideToastState) => void;
 }
@@ -37,36 +41,52 @@ const TRANSITION_OPTIONS: Array<{
   { value: "INTERVIEW_SCHEDULED", label: "Schedule Interview" },
   { value: "OFFERED", label: "Extend Offer" },
   { value: "HIRED", label: "Mark as Hired" },
-  { value: "REJECTED", label: "Reject Application" },
+  { value: "REJECTED", label: "Decline / Reject" },
 ];
+
+const INPUT_CLASS =
+  "mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] placeholder:text-slate-400 transition-colors focus:border-[#C69749] focus:ring-2 focus:ring-[#C69749]/20 focus:outline-none sm:text-sm";
 
 export function ApplicantReviewModal({
   applicationId,
   jobId,
+  initialStage,
   onClose,
   onStageUpdated,
 }: ApplicantReviewModalProps) {
   const queryClient = useQueryClient();
+  const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const [newStatus, setNewStatus] =
-    useState<AtsStageTransitionPayload["new_status"]>("SHORTLISTED");
+    useState<AtsStageTransitionPayload["new_status"]>(
+      initialStage ?? "SHORTLISTED"
+    );
   const [scheduledFor, setScheduledFor] = useState("");
-  const [interviewMode, setInterviewMode] = useState<"VIDEO" | "ONSITE" | "PHONE">(
-    "VIDEO"
-  );
+  const [interviewMode, setInterviewMode] = useState<
+    "VIDEO" | "ONSITE" | "PHONE"
+  >("VIDEO");
   const [meetingLinkOrAddress, setMeetingLinkOrAddress] = useState("");
   const [interviewerName, setInterviewerName] = useState("");
   const [candidateNote, setCandidateNote] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [internalNotes, setInternalNotes] = useState("");
 
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const detailQuery = useQuery({
     queryKey: ["employer-applicant-detail", applicationId],
     queryFn: () => employerAtsApi.openApplicantDetail(applicationId!),
     enabled: Boolean(applicationId),
   });
+
+  const handleAnimatedClose = () => {
+    setVisible(false);
+    setTimeout(onClose, 200);
+  };
 
   useEffect(() => {
     if (!applicationId) {
@@ -75,11 +95,15 @@ export function ApplicantReviewModal({
     }
 
     setLocalError(null);
+    if (initialStage) setNewStatus(initialStage);
     setScheduledFor("");
     setMeetingLinkOrAddress("");
     setInterviewerName("");
     setCandidateNote("");
     setRejectionReason("");
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
     const raf = requestAnimationFrame(() => setVisible(true));
     const onKeyDown = (e: KeyboardEvent) => {
@@ -87,32 +111,34 @@ export function ApplicantReviewModal({
     };
     window.addEventListener("keydown", onKeyDown);
 
-    // Refresh ranked list so APPLIED -> VIEWED auto-transition reflects immediately
-    queryClient.invalidateQueries({ queryKey: ["employer-job-applicants", jobId] });
+    queryClient.invalidateQueries({
+      queryKey: ["employer-job-applicants", jobId],
+    });
 
     return () => {
+      document.body.style.overflow = previousOverflow;
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applicationId, jobId]);
+  }, [applicationId, jobId, initialStage]);
 
   useEffect(() => {
     if (detailQuery.data?.recruiter_internal_notes) {
       setInternalNotes(detailQuery.data.recruiter_internal_notes);
+    } else {
+      setInternalNotes("");
     }
   }, [detailQuery.data]);
-
-  const handleAnimatedClose = () => {
-    setVisible(false);
-    setTimeout(onClose, 200);
-  };
 
   const transitionMutation = useMutation({
     mutationFn: async () => {
       if (!applicationId) throw new Error("Missing application ID.");
       if (newStatus === "INTERVIEW_SCHEDULED") {
-        if (scheduledFor.trim().length < 4 || meetingLinkOrAddress.trim().length < 4) {
+        if (
+          scheduledFor.trim().length < 4 ||
+          meetingLinkOrAddress.trim().length < 4
+        ) {
           throw new Error(
             "Provide interview date/time and a meeting link or venue address."
           );
@@ -141,84 +167,93 @@ export function ApplicantReviewModal({
       queryClient.invalidateQueries({
         queryKey: ["employer-applicant-detail", applicationId],
       });
-      queryClient.invalidateQueries({ queryKey: ["employer-job-applicants", jobId] });
+      queryClient.invalidateQueries({
+        queryKey: ["employer-job-applicants", jobId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["employer-all-applicants-hub"],
+      });
       onStageUpdated({
         type: "success",
-        title: "Pipeline Stage Updated",
+        title: "Response & Stage Sent",
         message: `${updated.candidate.full_name} moved to ${updated.status.replaceAll("_", " ")}.`,
       });
     },
     onError: (err) => setLocalError(extractApiErrorMessage(err)),
   });
 
-  if (!applicationId) return null;
+  if (!applicationId || !mounted) return null;
 
   const app = detailQuery.data;
   const cand = app?.candidate;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={cand?.full_name || "Applicant Review"}
+      aria-label={cand?.full_name || "Applicant Review & Response"}
       onClick={handleAnimatedClose}
-      className={`fixed inset-0 z-50 flex items-end justify-end bg-slate-950/60 backdrop-blur-xs transition-opacity duration-200 md:items-stretch ${
+      className={`fixed inset-0 z-[100] flex items-end justify-center bg-[#041E42]/55 p-0 backdrop-blur-[2px] transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] sm:items-center sm:p-4 lg:p-6 ${
         visible ? "opacity-100" : "opacity-0"
       }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`relative z-10 flex max-h-[93dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl transition-transform duration-250 ease-out md:h-full md:max-h-full md:max-w-3xl md:rounded-none md:rounded-l-3xl ${
+        className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/90 bg-white shadow-2xl shadow-[#041E42]/25 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] sm:max-h-[90dvh] sm:max-w-3xl sm:rounded-2xl ${
           visible
-            ? "translate-y-0 md:translate-x-0"
-            : "translate-y-full md:translate-y-0 md:translate-x-full"
+            ? "translate-y-0 scale-100 opacity-100"
+            : "translate-y-6 scale-[0.98] opacity-0 sm:translate-y-3"
         }`}
       >
         {/* Mobile Drag Pill */}
-        <div className="flex justify-center pt-2.5 pb-1 md:hidden">
+        <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
           <div className="h-1.5 w-11 rounded-full bg-slate-300" />
         </div>
 
         {/* Sticky Top Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-7">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4 sm:px-7">
           <div className="min-w-0 flex-1">
             {cand && app ? (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="truncate text-lg font-extrabold text-[#041E42] sm:text-xl">
+                  <h2 className="truncate text-lg font-semibold text-[#041E42] sm:text-xl">
                     {cand.full_name}
                   </h2>
-                  <span className="rounded-full bg-[#041E42] px-3 py-0.5 text-[11px] font-extrabold text-[#C69749]">
+                  <span className="rounded-full bg-[#041E42] px-3 py-0.5 text-[11px] font-medium text-[#C69749]">
                     {app.status.replaceAll("_", " ")}
                   </span>
-                  {app.ai_match_score !== null && app.ai_match_score !== undefined && (
-                    <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-                      {app.ai_match_score}% Fit
-                    </span>
-                  )}
+                  {app.ai_match_score !== null &&
+                    app.ai_match_score !== undefined && (
+                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        {app.ai_match_score}% Match
+                      </span>
+                    )}
                 </div>
-                <p className="mt-1 text-xs font-semibold text-slate-600">
-                  {cand.headline || cand.latest_role || "Candidate Profile"} •{" "}
+                <p className="mt-1 truncate text-xs text-slate-600 sm:text-sm">
+                  {cand.headline || cand.latest_role || "Candidate Profile"} ·{" "}
                   {cand.total_experience_label}
                 </p>
               </>
             ) : (
-              <div className="h-6 w-56 animate-pulse rounded-lg bg-slate-200" />
+              <div className="space-y-2">
+                <div className="h-6 w-56 animate-pulse rounded-lg bg-slate-200" />
+                <div className="h-3.5 w-40 animate-pulse rounded bg-slate-100" />
+              </div>
             )}
           </div>
 
           <button
             type="button"
             onClick={handleAnimatedClose}
-            aria-label="Close applicant drawer"
-            className="cursor-pointer rounded-full bg-slate-100 p-2 text-slate-600 transition hover:bg-slate-200"
+            aria-label="Close applicant review"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-[#F6F7F9] text-slate-600 transition-colors hover:border-[#C69749] hover:bg-[#FBF7F0] hover:text-[#041E42]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-7">
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-7">
           {detailQuery.isLoading || !cand || !app ? (
             <div className="space-y-4">
               {[1, 2, 3].map((n) => (
@@ -231,23 +266,23 @@ export function ApplicantReviewModal({
           ) : (
             <>
               {/* Contact & Signed CV Bar */}
-              <div className="flex flex-col gap-3 rounded-2xl bg-[#F6F7F9] p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-1 text-xs font-semibold text-slate-700">
+              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-[#F6F7F9] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1.5 text-xs text-slate-700">
                   <p className="flex items-center gap-2">
-                    <Mail className="h-3.5 w-3.5 text-[#C69749]" />
-                    <span className="font-mono font-bold text-[#041E42]">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
+                    <span className="font-medium text-[#041E42]">
                       {cand.email}
                     </span>
                   </p>
                   {cand.phone && (
                     <p className="flex items-center gap-2">
-                      <Phone className="h-3.5 w-3.5 text-[#C69749]" />
-                      <span className="font-mono">{cand.phone}</span>
+                      <Phone className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
+                      <span>{cand.phone}</span>
                     </p>
                   )}
                   {cand.current_city && (
                     <p className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-[#C69749]" />
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
                       <span>{cand.current_city}</span>
                     </p>
                   )}
@@ -258,14 +293,16 @@ export function ApplicantReviewModal({
                     href={cand.cv_signed_download_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white shadow-2xs transition hover:bg-[#0A2E5C] sm:w-auto"
+                    className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium text-white shadow-[0_2px_0_0_#021126] transition-colors hover:bg-[#0A2E5C] sm:w-auto"
                   >
-                    <FileText className="h-4 w-4 text-[#C69749]" />
-                    <span>Open Resume ({cand.cv_filename || "CV"})</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
+                    <FileText className="h-4 w-4 shrink-0 text-[#C69749]" />
+                    <span className="truncate">
+                      Open Resume ({cand.cv_filename || "CV"})
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                   </a>
                 ) : (
-                  <span className="rounded-xl bg-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600">
+                  <span className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-500">
                     No CV attached
                   </span>
                 )}
@@ -273,20 +310,22 @@ export function ApplicantReviewModal({
 
               {/* Match Summary & Skill Gap */}
               <div className="rounded-2xl border border-[#E8D5B5] bg-[#FBF7F0] p-4">
-                <p className="text-xs font-extrabold text-[#041E42]">
-                  {app.ai_match_summary || "Candidate profile evaluated against job requirements."}
+                <p className="text-xs font-semibold text-[#041E42] sm:text-sm">
+                  {app.ai_match_summary ||
+                    "Candidate profile evaluated against role requirements."}
                 </p>
 
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <p className="text-[11px] font-bold text-emerald-800">
-                      Matched Skills ({app.skill_gap?.matched_skills?.length ?? 0})
+                    <p className="text-[11px] font-medium text-emerald-800">
+                      Matched Skills (
+                      {app.skill_gap?.matched_skills?.length ?? 0})
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {(app.skill_gap?.matched_skills ?? []).map((s) => (
                         <span
                           key={s}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800"
                         >
                           <CheckCircle2 className="h-3 w-3" />
                           {s}
@@ -296,14 +335,15 @@ export function ApplicantReviewModal({
                   </div>
 
                   <div>
-                    <p className="text-[11px] font-bold text-amber-900">
-                      Missing Skills ({app.skill_gap?.missing_skills?.length ?? 0})
+                    <p className="text-[11px] font-medium text-[#9A6F26]">
+                      Missing Skills (
+                      {app.skill_gap?.missing_skills?.length ?? 0})
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {(app.skill_gap?.missing_skills ?? []).map((s) => (
                         <span
                           key={s}
-                          className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#C69749]/60 bg-white px-2.5 py-1 text-[11px] font-medium text-[#9A6F26]"
                         >
                           <XCircle className="h-3 w-3" />
                           {s}
@@ -314,11 +354,183 @@ export function ApplicantReviewModal({
                 </div>
               </div>
 
+              {/* Candidate Response & ATS Stage Transition Box */}
+              <div className="rounded-2xl border border-[#C69749] bg-[#F6F7F9]/80 p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-[#041E42] sm:text-base">
+                    <MessageSquareText className="h-4 w-4 text-[#9A6F26]" />
+                    <span>Respond &amp; Update Hiring Stage</span>
+                  </h3>
+                  <span className="rounded-full border border-[#E8D5B5] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
+                    Notifies Candidate
+                  </span>
+                </div>
+
+                {localError && (
+                  <div
+                    role="alert"
+                    className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                    <span>{localError}</span>
+                  </div>
+                )}
+
+                <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Hiring Decision / Next Stage *
+                    </label>
+                    <select
+                      value={newStatus}
+                      onChange={(e) =>
+                        setNewStatus(
+                          e.target
+                            .value as AtsStageTransitionPayload["new_status"]
+                        )
+                      }
+                      className={INPUT_CLASS}
+                    >
+                      {TRANSITION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Response Message to Candidate
+                    </label>
+                    <input
+                      type="text"
+                      value={candidateNote}
+                      onChange={(e) => setCandidateNote(e.target.value)}
+                      placeholder="e.g., Great profile! Moving you to round 1."
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+
+                {/* Interview Scheduling Sub-Form */}
+                {newStatus === "INTERVIEW_SCHEDULED" && (
+                  <div className="mt-4 space-y-3 rounded-xl border border-[#E8D5B5] bg-white p-3.5">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-[#041E42]">
+                      <Calendar className="h-3.5 w-3.5 text-[#9A6F26]" />
+                      <span>
+                        Interview Invite Details (Emailed to Candidate)
+                      </span>
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700">
+                          Date &amp; Time (IST) *
+                        </label>
+                        <input
+                          type="text"
+                          value={scheduledFor}
+                          onChange={(e) => setScheduledFor(e.target.value)}
+                          placeholder="e.g., 10 Dec 2026, 11:30 AM IST"
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700">
+                          Interview Mode *
+                        </label>
+                        <select
+                          value={interviewMode}
+                          onChange={(e) =>
+                            setInterviewMode(
+                              e.target.value as "VIDEO" | "ONSITE" | "PHONE"
+                            )
+                          }
+                          className={INPUT_CLASS}
+                        >
+                          <option value="VIDEO">Video Call</option>
+                          <option value="ONSITE">On-site Office</option>
+                          <option value="PHONE">Phone Interview</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700">
+                          Meeting Link or Office Address *
+                        </label>
+                        <input
+                          type="text"
+                          value={meetingLinkOrAddress}
+                          onChange={(e) =>
+                            setMeetingLinkOrAddress(e.target.value)
+                          }
+                          placeholder="https://meet.google.com/..."
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700">
+                          Interviewer Name (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={interviewerName}
+                          onChange={(e) => setInterviewerName(e.target.value)}
+                          placeholder="e.g., Priya Nair"
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {newStatus === "REJECTED" && (
+                  <div className="mt-3">
+                    <label className="block text-xs font-medium text-slate-700">
+                      Rejection Reason (Recorded in Audit &amp; Feedback)
+                    </label>
+                    <input
+                      type="text"
+                      value={rejectionReason}
+                      onChange={(e) => setRejectionReason(e.target.value)}
+                      placeholder="e.g., Looking for deeper production FastAPI experience"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                )}
+
+                <div className="mt-3">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Private Team Notes (Included in Excel Export)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={internalNotes}
+                    onChange={(e) => setInternalNotes(e.target.value)}
+                    placeholder="Add internal screening notes for your hiring team..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={transitionMutation.isPending}
+                  onClick={() => transitionMutation.mutate()}
+                  className="mt-4 inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-6 py-2.5 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] disabled:opacity-50 sm:w-auto sm:text-sm"
+                >
+                  {transitionMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4 text-[#C69749]" />
+                  )}
+                  <span>Send Response &amp; Update Stage</span>
+                </button>
+              </div>
+
               {/* Experience & Education */}
               {cand.experiences && cand.experiences.length > 0 && (
                 <div>
-                  <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    <Briefcase className="h-3.5 w-3.5 text-[#C69749]" />
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    <Briefcase className="h-3.5 w-3.5 text-[#B28336]" />
                     <span>Work Experience</span>
                   </h3>
                   <div className="mt-2.5 space-y-2.5">
@@ -327,10 +539,10 @@ export function ApplicantReviewModal({
                         key={idx}
                         className="rounded-xl border border-slate-200 bg-[#F6F7F9]/60 p-3.5 text-xs"
                       >
-                        <p className="font-extrabold text-[#041E42]">
-                          {exp.job_title} • {exp.company_name}
+                        <p className="font-semibold text-[#041E42]">
+                          {exp.job_title} · {exp.company_name}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                        <p className="mt-0.5 text-[11px] text-slate-500">
                           {exp.start_month}/{exp.start_year} –{" "}
                           {exp.is_current
                             ? "Present"
@@ -349,8 +561,8 @@ export function ApplicantReviewModal({
 
               {cand.educations && cand.educations.length > 0 && (
                 <div>
-                  <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    <GraduationCap className="h-3.5 w-3.5 text-[#C69749]" />
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    <GraduationCap className="h-3.5 w-3.5 text-[#B28336]" />
                     <span>Education</span>
                   </h3>
                   <div className="mt-2 space-y-2">
@@ -359,7 +571,7 @@ export function ApplicantReviewModal({
                         key={idx}
                         className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
                       >
-                        <span className="font-extrabold text-[#041E42]">
+                        <span className="font-semibold text-[#041E42]">
                           {ed.qualification}
                         </span>{" "}
                         <span className="text-slate-600">
@@ -370,167 +582,11 @@ export function ApplicantReviewModal({
                   </div>
                 </div>
               )}
-
-              {/* Stage Transition & Interview Scheduling Box */}
-              <div className="rounded-2xl border-2 border-[#041E42] bg-[#F6F7F9] p-4 sm:p-5">
-                <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#041E42]">
-                  <Calendar className="h-4 w-4 text-[#C69749]" />
-                  <span>Update Hiring Stage</span>
-                </h3>
-
-                {localError && (
-                  <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700">
-                    {localError}
-                  </div>
-                )}
-
-                <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700">
-                      Next Stage *
-                    </label>
-                    <select
-                      value={newStatus}
-                      onChange={(e) =>
-                        setNewStatus(
-                          e.target.value as AtsStageTransitionPayload["new_status"]
-                        )
-                      }
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-[#041E42]"
-                    >
-                      {TRANSITION_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700">
-                      Note to Candidate (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={candidateNote}
-                      onChange={(e) => setCandidateNote(e.target.value)}
-                      placeholder="e.g., Technical round scheduled"
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#041E42]"
-                    />
-                  </div>
-                </div>
-
-                {/* Interview Scheduling Sub-Form */}
-                {newStatus === "INTERVIEW_SCHEDULED" && (
-                  <div className="mt-4 space-y-3 rounded-xl border border-[#E8D5B5] bg-white p-3.5">
-                    <p className="text-xs font-extrabold text-[#041E42]">
-                      Interview Details (Sent to Candidate via Email)
-                    </p>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700">
-                          Date &amp; Time *
-                        </label>
-                        <input
-                          type="text"
-                          value={scheduledFor}
-                          onChange={(e) => setScheduledFor(e.target.value)}
-                          placeholder="2026-12-10 11:30 AM IST"
-                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#041E42] sm:text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700">
-                          Interview Mode *
-                        </label>
-                        <select
-                          value={interviewMode}
-                          onChange={(e) =>
-                            setInterviewMode(
-                              e.target.value as "VIDEO" | "ONSITE" | "PHONE"
-                            )
-                          }
-                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-[#041E42] sm:text-sm"
-                        >
-                          <option value="VIDEO">Video Call</option>
-                          <option value="ONSITE">On-site Office</option>
-                          <option value="PHONE">Phone Interview</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700">
-                          Meeting Link or Office Address *
-                        </label>
-                        <input
-                          type="text"
-                          value={meetingLinkOrAddress}
-                          onChange={(e) => setMeetingLinkOrAddress(e.target.value)}
-                          placeholder="https://meet.google.com/..."
-                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#041E42] sm:text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700">
-                          Interviewer Name (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          value={interviewerName}
-                          onChange={(e) => setInterviewerName(e.target.value)}
-                          placeholder="e.g., Priya Nair"
-                          className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#041E42] sm:text-sm"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {newStatus === "REJECTED" && (
-                  <div className="mt-3">
-                    <label className="block text-xs font-bold text-slate-700">
-                      Rejection Reason (Internal / Feedback)
-                    </label>
-                    <input
-                      type="text"
-                      value={rejectionReason}
-                      onChange={(e) => setRejectionReason(e.target.value)}
-                      placeholder="e.g., Seeking deeper cloud production experience"
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-[#041E42]"
-                    />
-                  </div>
-                )}
-
-                <div className="mt-3">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Internal Recruiter Notes (Private to Your Team)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={internalNotes}
-                    onChange={(e) => setInternalNotes(e.target.value)}
-                    placeholder="Add screening notes for your hiring team..."
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-[#041E42] sm:text-sm"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  disabled={transitionMutation.isPending}
-                  onClick={() => transitionMutation.mutate()}
-                  className="mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-6 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#0A2E5C] disabled:opacity-50 sm:w-auto sm:text-sm"
-                >
-                  {transitionMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4 text-[#C69749]" />
-                  )}
-                  <span>Save Stage Update</span>
-                </button>
-              </div>
             </>
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
