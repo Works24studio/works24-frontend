@@ -70,7 +70,7 @@ function LoginFormContent() {
       (response.user.companies.length > 0 &&
         !response.user.global_roles.includes("CANDIDATE"))
     ) {
-      return "/employer/jobs";
+      return "/employer/home";
     }
     return "/candidate/home";
   };
@@ -119,12 +119,12 @@ function LoginFormContent() {
 
   return (
     <AuthChrome
-      badge={isEmployerIntent ? "Employer & Agency Portal" : "Works24 Account"}
+      badge={isEmployerIntent ? "Employer & Agency Sign In" : "Sign in to Works24"}
       title={isEmployerIntent ? "Employer & Agency Sign In" : "Sign in to Works24"}
       subtitle={
         isEmployerIntent
-          ? "Manage your hiring workspace, client mandates, and applicant pipeline"
-          : "Access your career dashboard, CV sync, and verified applications"
+          ? "Manage your hirings, client hirings, and applications"
+          : "Log in to find matching jobs, update your CV, and track your applications."
       }
     >
       {workspaceChoices ? (
@@ -240,17 +240,17 @@ function LoginFormContent() {
               className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0A2E5C] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>Sign In</span>
+              <span>Log In</span>
             </button>
           </form>
 
           <div className="mt-6 border-t border-slate-200/80 pt-5">
             <div className="flex items-center justify-center gap-1.5 text-xs font-medium tracking-wider text-[#041E42] uppercase">
               <UserPlus className="h-3.5 w-3.5 text-[#B28336]" />
-              <span>New Registrations</span>
+              <span>New to Works24?</span>
             </div>
             <p className="mt-1 text-center text-xs text-slate-500">
-              Create a Works24 account as a job seeker or hiring team
+              Choose an account type to sign up.
             </p>
 
             <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">

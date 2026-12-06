@@ -263,13 +263,13 @@ export default function CandidateCareerHomePage() {
                       <button
                         type="button"
                         onClick={() => setInfoOpen((prev) => !prev)}
-                        aria-label="Profile strength details"
+                        aria-label="Profile Completeness details"
                         className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${strength.badgeBg}`}
                       >
                         <span
                           className={`h-2 w-2 rounded-full ${strength.dotBg}`}
                         />
-                        <span>{completeness}% Strength</span>
+                        <span>{completeness}% Complete</span>
                         <Info className="h-3.5 w-3.5 opacity-80" />
                       </button>
 
@@ -302,7 +302,7 @@ export default function CandidateCareerHomePage() {
                   className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] shadow-[0_3px_0_0_rgba(198,151,73,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0 sm:w-auto sm:text-sm"
                 >
                   <FileCheck2 className="h-4 w-4 text-[#B28336]" />
-                  <span>Works24 Pulse &amp; CV</span>
+                  <span>CV Tools</span>
                 </Link>
               </div>
             </div>
@@ -502,7 +502,7 @@ export default function CandidateCareerHomePage() {
                   <div className="flex items-center gap-2">
                     <FileText className="h-4 w-4 text-[#B28336]" />
                     <h3 className="text-base font-semibold text-[#041E42]">
-                      Resume Score &amp; Sync
+                      CV Score
                     </h3>
                   </div>
                   {profile?.cv.has_cv && (
@@ -533,25 +533,25 @@ export default function CandidateCareerHomePage() {
                     <div className="mt-4 grid grid-cols-2 gap-3">
                       <div className="rounded-xl border border-[#C69749]/70 bg-[#FBF7F0]/60 p-3.5 text-center">
                         <p className="text-[11px] font-medium tracking-wider text-[#9A6F26] uppercase">
-                          Pulse Quality
+                          CV Quality Score
                         </p>
                         <p className="mt-1.5 text-2xl font-semibold text-[#041E42]">
                           {pulseScore !== null ? `${pulseScore}/10` : "—"}
                         </p>
                         <p className="mt-0.5 text-[11px] text-slate-500">
-                          {pulseScore !== null ? "7-Pillar Score" : "Pending check"}
+                          {pulseScore !== null ? "CV Score" : "Pending check"}
                         </p>
                       </div>
 
                       <div className="rounded-xl border border-slate-200 bg-[#F6F7F9] p-3.5 text-center">
                         <p className="text-[11px] font-medium tracking-wider text-slate-600 uppercase">
-                          Profile Sync
+                          CV Match
                         </p>
                         <p className="mt-1.5 text-2xl font-semibold text-[#041E42]">
                           {syncScore !== null ? `${syncScore}%` : "—"}
                         </p>
                         <p className="mt-0.5 text-[11px] text-slate-500">
-                          {syncScore !== null ? "100-Pt Match" : "Ready to sync"}
+                          {syncScore !== null ? "Profile Match" : "Ready"}
                         </p>
                       </div>
                     </div>
@@ -563,7 +563,7 @@ export default function CandidateCareerHomePage() {
                       No resume uploaded yet
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Upload a PDF or DOCX to get your 0–10 Pulse score and sync profile fields.
+                      Upload a PDF or DOCX to get your 0–10 score and sync profile fields.
                     </p>
                   </div>
                 )}
@@ -575,7 +575,7 @@ export default function CandidateCareerHomePage() {
               >
                 <span>
                   {profile?.cv.has_cv
-                    ? "Open Works24 Pulse & Sync"
+                    ? "Open CV Tools"
                     : "Upload Resume Now"}
                 </span>
                 <ArrowRight className="h-4 w-4 text-[#C69749]" />
@@ -588,7 +588,7 @@ export default function CandidateCareerHomePage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-lg font-semibold text-[#041E42]">
-                  Recommended Jobs for You
+                  Jobs That Match Your Profile
                 </h2>
                 <p className="text-xs text-slate-500">
                   Matched against your skills, preferred roles, and location
@@ -598,7 +598,7 @@ export default function CandidateCareerHomePage() {
                 href="/jobs?tab=matched"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:text-sm"
               >
-                <span>View All Matches</span>
+                <span>See All Matched Jobs</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>

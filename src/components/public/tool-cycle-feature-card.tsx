@@ -30,10 +30,10 @@ const DEFAULT_TOOLS: ToolCycleItem[] = [
   {
     id: "cv-sync",
     eyebrow: "RESUME CHECK",
-    metric: "Side-by-Side Sync",
-    title: "Resume & Profile Sync",
+    metric: "Compare CV and Profile",
+    title: "Compare CV and Profile",
     summary:
-      "Compare your uploaded resume with your profile and update missing details in one click.",
+      "See what’s missing or different and choose what to update.",
     ctaLabel: "Open Resume Sync",
     href: "/candidate/cv-tools",
     icon: "sync",
@@ -41,10 +41,10 @@ const DEFAULT_TOOLS: ToolCycleItem[] = [
   {
     id: "ai-match",
     eyebrow: "ROLE FIT",
-    metric: "Matched to You",
-    title: "Jobs Matched to You",
+    metric: "AI Match Jobs",
+    title: "AI Match Jobs",
     summary:
-      "See open roles ranked by your skills, years of experience, preferred city, and salary.",
+      "See which jobs match your profile and why.",
     ctaLabel: "See Matched Jobs",
     href: "/candidate/ai-match",
     icon: "match",
@@ -52,10 +52,10 @@ const DEFAULT_TOOLS: ToolCycleItem[] = [
   {
     id: "skill-gap",
     eyebrow: "SKILL CHECK",
-    metric: "Before You Apply",
-    title: "Skill Readiness Check",
+    metric: "Check Your Skills",
+    title: "Skill Check",
     summary:
-      "Check which skills you already have and what a role expects before sending your application.",
+      "See which skills you have and which skills the job requires.",
     ctaLabel: "Go to Workspace",
     href: "/candidate/home",
     icon: "gap",
@@ -63,10 +63,10 @@ const DEFAULT_TOOLS: ToolCycleItem[] = [
   {
     id: "job-alerts",
     eyebrow: "JOB ALERTS",
-    metric: "Daily & Weekly",
+    metric: "Job Alerts",
     title: "Instant Job Alerts",
     summary:
-      "Get notified as soon as verified openings matching your role and city go live.",
+      "Get updates when new jobs match your preferences.",
     ctaLabel: "Set Job Alerts",
     href: "/candidate/alerts",
     icon: "alerts",

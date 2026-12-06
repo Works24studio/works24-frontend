@@ -113,7 +113,7 @@ export function CvUploadParsingStage({
             onChange={(e) => onSelectJobId(e.target.value)}
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9] px-3.5 py-2.5 text-xs font-medium text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none sm:text-sm"
           >
-            <option value="">All Roles Matching My Profile</option>
+            <option value="">Jobs That Match My Profile</option>
             {jobOptions.map((job) => (
               <option key={job.id} value={job.id}>
                 {job.job_title} — {job.hiring_organisation_display}
@@ -165,7 +165,7 @@ export function CvUploadParsingStage({
                 ) : (
                   <Eye className="h-3.5 w-3.5" />
                 )}
-                <span>Preview</span>
+                <span>Preview CV</span>
               </button>
 
               <button
@@ -179,7 +179,7 @@ export function CvUploadParsingStage({
                 ) : (
                   <UploadCloud className="h-3.5 w-3.5 text-[#B28336]" />
                 )}
-                <span>Replace File</span>
+                <span>Replace CV</span>
               </button>
 
               <button
@@ -193,7 +193,7 @@ export function CvUploadParsingStage({
                     isProcessing ? "animate-spin" : ""
                   }`}
                 />
-                <span>{isProcessing ? "Checking..." : "Check Resume"}</span>
+                <span>{isProcessing ? "Checking..." : "Check CV"}</span>
               </button>
 
               <button

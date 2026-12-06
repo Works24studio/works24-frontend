@@ -166,7 +166,7 @@ export function CvSyncDiffStage({
               3
             </span>
             <span className="text-xs font-medium tracking-wider text-[#9A6F26] uppercase">
-              Step 3 · Profile Sync
+              Step 3 · Compare CV and Profile
             </span>
           </div>
           <h2 className="mt-1.5 flex items-center gap-2 text-lg font-semibold text-[#041E42] sm:text-xl">
@@ -580,7 +580,7 @@ export function CvSyncDiffStage({
           ) : (
             <CheckCircle2 className="h-4 w-4 text-[#C69749]" />
           )}
-          <span>Sync All Resume Updates</span>
+          <span>Update CV</span>
         </button>
       </div>
     </section>

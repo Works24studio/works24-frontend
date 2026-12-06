@@ -96,7 +96,6 @@ export function ProfileEducationSkills({
       >
         <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5 sm:items-center">
-            <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-[#B28336] sm:mt-0" />
             <div>
               <h2 className="text-lg font-semibold text-[#041E42] sm:text-xl">
                 3. Education *
@@ -125,7 +124,7 @@ export function ProfileEducationSkills({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="rounded-lg bg-[#041E42] px-2.5 py-1 text-xs font-medium text-white">
-                  Qualification #{idx + 1}
+                  Education #{idx + 1}
                 </span>
                 {educations.length > 1 && (
                   <button
@@ -308,10 +307,10 @@ export function ProfileEducationSkills({
             <Award className="mt-0.5 h-5 w-5 shrink-0 text-[#B28336] sm:mt-0" />
             <div>
               <h2 className="text-lg font-semibold text-[#041E42] sm:text-xl">
-                Certifications (Optional)
+                Certificates (Optional)
               </h2>
               <p className="text-xs text-slate-500 sm:text-sm">
-                Industry credentials that validate your expertise
+                Add certificates you’ve earned.
               </p>
             </div>
           </div>

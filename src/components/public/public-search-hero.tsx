@@ -16,7 +16,7 @@ import { publicJobsApi } from "@/lib/api/public-jobs";
 import type { PublicJobCard } from "@/types/public-jobs";
 
 const EXPERIENCE_PRESETS = [
-  { label: "Fresher (0 yrs)", value: "FRESHER" },
+  { label: "Fresher", value: "FRESHER" },
   { label: "0 – 1 Years", value: "0_1" },
   { label: "1 – 3 Years", value: "1_3" },
   { label: "3 – 5 Years", value: "3_5" },
@@ -216,8 +216,7 @@ export function PublicSearchHero() {
         </h1>
 
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base lg:text-lg">
-          Find verified openings across India, check if your skills match before
-          you apply, and follow every application step by step.
+          Find verified jobs across India, see which ones match your skills, and track your applications.
         </p>
 
         {/* Search Bar + Wired Live Jobs Dropdown */}
@@ -338,7 +337,7 @@ export function PublicSearchHero() {
                       <span>
                         {keyword.trim() || location.trim() || experience
                           ? `Matching Openings (${liveTotalCount})`
-                          : "Latest Verified Openings"}
+                          : "Latest Job Openings"}
                       </span>
                       {isSearchingLive && (
                         <span className="text-[10px] font-semibold text-[#9A6F26]">
@@ -479,7 +478,7 @@ export function PublicSearchHero() {
             onClick={() => router.push(buildSearchUrl())}
             className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-5 text-xs font-semibold text-white transition-[color,background-color,transform] duration-200 hover:bg-[#0A2E5C] active:scale-[0.98] sm:text-sm"
           >
-            <span>Explore Verified Jobs</span>
+            <span>Browse All Jobs</span>
             <ArrowRight className="h-4 w-4 text-[#C69749]" />
           </button>
 
@@ -488,7 +487,7 @@ export function PublicSearchHero() {
             onClick={() => router.push("/jobs?tab=matched")}
             className="inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-5 text-xs font-semibold text-[#041E42] transition-[color,background-color,border-color,transform] duration-200 hover:border-[#C69749] hover:bg-[#FBF7F0] active:scale-[0.98] sm:text-sm"
           >
-            <span>Jobs Matched to Me</span>
+            <span>AI Match Jobs</span>
           </button>
         </div>
 

@@ -36,7 +36,7 @@ interface CandidateNavItem {
 const NAV_ITEMS: CandidateNavItem[] = [
   {
     href: "/candidate/home",
-    label: "Career Home",
+    label: "Dashbord",
     shortLabel: "Home",
     section: "workspace",
     icon: LayoutDashboard,
@@ -50,14 +50,14 @@ const NAV_ITEMS: CandidateNavItem[] = [
   },
   {
     href: "/candidate/cv-tools",
-    label: "Works24 Pulse & CV",
+    label: "CV Tools",
     shortLabel: "CV Pulse",
     section: "workspace",
     icon: FileCheck2,
   },
   {
     href: "/candidate/applications",
-    label: "Applications",
+    label: "My Applications",
     shortLabel: "Applied",
     section: "workspace",
     icon: Briefcase,
@@ -79,13 +79,13 @@ const NAV_ITEMS: CandidateNavItem[] = [
   {
     href: "/candidate/alerts",
     label: "Job Alerts",
-    shortLabel: "Alerts",
+    shortLabel: "Job Alerts",
     section: "discovery",
     icon: Bell,
   },
   {
     href: "/candidate/visibility",
-    label: "Visibility & Privacy",
+    label: "Privacy Settings",
     shortLabel: "Privacy",
     section: "discovery",
     icon: Eye,
@@ -93,7 +93,7 @@ const NAV_ITEMS: CandidateNavItem[] = [
   {
     href: "/platform/support",
     label: "Help & Support",
-    shortLabel: "Support",
+    shortLabel: "Help",
     section: "discovery",
     icon: Headphones,
   },
@@ -175,7 +175,7 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex flex-1 flex-col justify-between gap-6 overflow-y-auto px-3 py-4">
         <div className="space-y-6">
-          {renderGroup("Career Studio", workspaceLinks)}
+          {renderGroup("My Account", workspaceLinks)}
           <div className="h-px bg-white/10" />
           {renderGroup("Discovery & Settings", discoveryLinks)}
         </div>
@@ -308,7 +308,7 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
 
               <div className="min-w-0">
                 <p className="text-[11px] font-medium tracking-wider text-slate-400 uppercase">
-                  Candidate Portal
+                  Job Seeker Account
                 </p>
                 <h1 className="truncate text-base font-semibold text-[#041E42] sm:text-lg">
                   {activeItem.label}

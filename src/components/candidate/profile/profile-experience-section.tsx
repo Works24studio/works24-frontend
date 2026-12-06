@@ -106,7 +106,7 @@ export function ProfileExperienceSection({
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
               {experienceMode === "FRESHER"
-                ? "Add any internships or part-time roles you have completed"
+                ? "Add your past jobs and internships, including part-time work."
                 : "Overlapping dates are automatically merged so tenure is counted accurately"}
             </p>
           </div>
@@ -345,7 +345,7 @@ export function ProfileExperienceSection({
 
                 <div className="mt-3.5">
                   <label className="block text-xs font-medium text-slate-700">
-                    Key Responsibilities &amp; Measurable Impact
+                    Key Responsibilities
                   </label>
                   <textarea
                     rows={2}

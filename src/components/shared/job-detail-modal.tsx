@@ -170,7 +170,7 @@ export function JobDetailModal({
                   {job.is_client_confidential && (
                     <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
                       <ShieldCheck className="h-3 w-3 text-[#B28336]" />
-                      Verified Agency Mandate
+                      Verified Agency 
                     </span>
                   )}
                 </div>
@@ -306,7 +306,7 @@ export function JobDetailModal({
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                 <h3 className="text-sm font-semibold text-[#041E42]">
-                  Skill Match &amp; Gap Check
+                  Check Your Skills
                 </h3>
 
                 {job.skill_gap?.auth_required ? (
@@ -315,7 +315,7 @@ export function JobDetailModal({
                       <Lock className="h-4 w-4 shrink-0 text-[#B28336]" />
                       <span>
                         {job.skill_gap.summary_copy ||
-                          "Log in as a Job Seeker to see which skills you already match."}
+                          "Log In to see which skills you already match."}
                       </span>
                     </div>
                     <button
@@ -323,7 +323,7 @@ export function JobDetailModal({
                       onClick={() => gateGuest(() => {})}
                       className="shrink-0 cursor-pointer rounded-xl bg-[#041E42] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0A2E5C]"
                     >
-                      Login to Check
+                      Log In
                     </button>
                   </div>
                 ) : (
@@ -397,7 +397,6 @@ export function JobDetailModal({
                 </div>
                 {job.educational_qualification && (
                   <div className="flex items-center gap-1.5">
-                    <GraduationCap className="h-3.5 w-3.5 text-slate-400" />
                     <span className="font-medium text-slate-500">Qualification:</span>{" "}
                     <span className="font-medium text-[#041E42]">
                       {job.educational_qualification}
@@ -406,7 +405,7 @@ export function JobDetailModal({
                 )}
                 {job.max_notice_period && (
                   <div className="flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5 text-slate-400" />
+                    
                     <span className="font-medium text-slate-500">Notice Period:</span>{" "}
                     <span className="font-medium text-[#041E42]">
                       {job.max_notice_period.replaceAll("_", " ")}
@@ -418,7 +417,7 @@ export function JobDetailModal({
               {job.benefits_and_perks.length > 0 && (
                 <div className="border-t border-slate-100 pt-4">
                   <h3 className="text-xs font-medium tracking-wider text-slate-500 uppercase">
-                    Benefits &amp; Perks
+                    Benefits
                   </h3>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {job.benefits_and_perks.map((perk) => (

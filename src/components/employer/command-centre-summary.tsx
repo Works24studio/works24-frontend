@@ -59,7 +59,7 @@ export function CommandCentreSummary({
         <div className="flex items-center gap-2">
           <ClipboardCheck className="h-4 w-4 text-[#B28336]" />
           <h3 className="text-base font-semibold text-[#041E42]">
-            Command Centre Summary
+            Profile Summary
           </h3>
         </div>
         <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">

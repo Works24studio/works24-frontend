@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Mail, MapPin, Phone, Printer, ShieldCheck } from "lucide-react";
+import { ChevronDown, FileText, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import { Navbar } from "@/components/shared/navbar";
 import { MasterFooter } from "@/components/shared/master-footer";
 
@@ -26,7 +27,7 @@ const LEGAL_NAV_TABS = [
   { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Terms & Conditions", href: "/terms" },
   { label: "Children's Policy", href: "/children-policy" },
-];
+] as const;
 
 export function LegalPageLayout({
   badge,
@@ -36,6 +37,32 @@ export function LegalPageLayout({
   sections,
 }: LegalPageLayoutProps) {
   const pathname = usePathname();
+  const [activeSectionId, setActiveSectionId] = useState<string>(
+    sections[0]?.id ?? ""
+  );
+  const [mobileTocOpen, setMobileTocOpen] = useState(false);
+
+  useEffect(() => {
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActiveSectionId(entry.target.id);
+          }
+        }
+      },
+      { rootMargin: "-18% 0px -70% 0px", threshold: 0 }
+    );
+
+    for (const sec of sections) {
+      const el = document.getElementById(sec.id);
+      if (el) observer.observe(el);
+    }
+
+    return () => observer.disconnect();
+  }, [sections]);
 
   return (
     <div className="bg-w24-grid relative flex min-h-dvh w-full flex-col overflow-x-clip text-[#041E42]">
@@ -46,11 +73,11 @@ export function LegalPageLayout({
 
       <Navbar />
 
-      <main className="relative z-10 mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 pt-5 pb-12 sm:px-6 lg:px-8 lg:pt-10 lg:pb-16">
-        {/* Legal Page Switcher Bar */}
+      <main className="relative z-10 mx-auto w-full max-w-[1280px] min-w-0 flex-1 px-4 pt-4 pb-14 sm:px-6 lg:px-8 lg:pt-8 lg:pb-20">
+        {/* Policy Switcher */}
         <nav
           aria-label="Legal policies"
-          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200/90 bg-white/95 p-2 shadow-2xs backdrop-blur-md sm:flex sm:flex-wrap sm:items-center sm:gap-2"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-[0_2px_0_0_rgba(4,30,66,0.04)] sm:inline-flex sm:flex-wrap sm:items-center sm:gap-1.5"
         >
           {LEGAL_NAV_TABS.map((tab) => {
             const active = pathname === tab.href;
@@ -58,10 +85,10 @@ export function LegalPageLayout({
               <Link
                 key={tab.href}
                 href={tab.href}
-                className={`flex items-center justify-center rounded-xl px-3 py-2.5 text-center text-xs font-extrabold transition-all duration-200 sm:justify-start sm:px-3.5 sm:py-2 sm:text-sm ${
+                className={`flex items-center justify-center rounded-xl px-3.5 py-2.5 text-center text-xs font-semibold transition-[color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] sm:py-2 sm:text-sm ${
                   active
-                    ? "bg-[#041E42] text-white shadow-2xs"
-                    : "text-slate-700 hover:bg-[#FBF7F0] hover:text-[#041E42]"
+                    ? "bg-[#041E42] text-white shadow-[0_2px_0_0_#021126]"
+                    : "text-slate-600 hover:bg-[#FBF7F0] hover:text-[#041E42]"
                 }`}
               >
                 <span className="truncate">{tab.label}</span>
@@ -70,72 +97,150 @@ export function LegalPageLayout({
           })}
         </nav>
 
-        {/* Document Header Card */}
-        <header className="mt-4 min-w-0 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:mt-5 sm:p-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-            <div className="min-w-0 flex-1">
-              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#FBF7F0] px-3 py-1 text-[10px] font-extrabold tracking-wider text-[#9A6F26] uppercase sm:text-[11px]">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#C69749]" />
-                <span className="truncate">{badge}</span>
-              </span>
+        {/* Document Header */}
+        <header className="mt-4 min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] sm:mt-5 sm:rounded-3xl sm:p-8">
+          <div className="min-w-0">
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#C69749]/60 bg-[#FBF7F0] px-3 py-1 text-[11px] font-semibold tracking-wider text-[#9A6F26] uppercase">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
+              <span className="truncate">{badge}</span>
+            </span>
 
-              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#041E42] break-words sm:text-4xl">
-                {title}
-              </h1>
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[#041E42] break-words sm:text-4xl">
+              {title}
+            </h1>
 
-              <p className="mt-2.5 max-w-3xl text-xs leading-relaxed text-slate-600 break-words sm:text-base">
-                {subtitle}
-              </p>
+            <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-slate-600 break-words sm:text-base">
+              {subtitle}
+            </p>
+          </div>
+
+          <dl className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-3 sm:gap-4">
+            <div className="rounded-xl bg-[#F6F7F9] px-3.5 py-2.5">
+              <dt className="text-[11px] font-medium text-slate-500">
+                Last Updated
+              </dt>
+              <dd className="mt-0.5 font-semibold text-[#041E42]">
+                {effectiveDate}
+              </dd>
             </div>
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-extrabold text-[#041E42] transition hover:border-[#041E42] hover:bg-[#041E42] hover:text-white sm:w-auto sm:py-2 print:hidden"
-            >
-              <Printer className="h-3.5 w-3.5 text-[#C69749]" />
-              <span>Print / Save PDF</span>
-            </button>
-          </div>
+            <div className="rounded-xl bg-[#F6F7F9] px-3.5 py-2.5">
+              <dt className="text-[11px] font-medium text-slate-500">
+                Platform Entity
+              </dt>
+              <dd className="mt-0.5 font-semibold text-[#041E42] break-words">
+                VAM Capital Advisors Pvt. Ltd. (Works24)
+              </dd>
+            </div>
 
-          <div className="mt-5 flex flex-col gap-1.5 border-t border-slate-100 pt-4 text-xs text-slate-500 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
-            <span className="break-words">
-              <strong className="text-[#041E42]">Last Updated:</strong>{" "}
-              {effectiveDate}
-            </span>
-            <span className="break-words">
-              <strong className="text-[#041E42]">Platform Entity:</strong> VAM
-              Capital Advisors Private Limited (Works24)
-            </span>
-            <span className="break-words">
-              <strong className="text-[#041E42]">Jurisdiction:</strong> Noida,
-              Uttar Pradesh, India
-            </span>
-          </div>
+            <div className="rounded-xl bg-[#F6F7F9] px-3.5 py-2.5">
+              <dt className="text-[11px] font-medium text-slate-500">
+                Jurisdiction
+              </dt>
+              <dd className="mt-0.5 font-semibold text-[#041E42]">
+                Noida, Uttar Pradesh, India
+              </dd>
+            </div>
+          </dl>
         </header>
 
-        {/* Two-Column Content: Contents + Legal Clauses */}
-        <div className="mt-5 grid min-w-0 grid-cols-1 gap-5 sm:mt-6 sm:gap-6 lg:grid-cols-12">
-          <aside className="min-w-0 lg:col-span-4 print:hidden">
-            <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-2xs lg:sticky lg:top-24 lg:p-5">
-              <div className="flex items-center gap-2 text-xs font-extrabold tracking-wider text-[#041E42] uppercase">
-                <FileText className="h-4 w-4 shrink-0 text-[#C69749]" />
-                <span>Contents</span>
+        {/* Mobile Collapsible Table of Contents */}
+        {sections.length > 0 && (
+          <div className="mt-4 lg:hidden">
+            <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setMobileTocOpen((prev) => !prev)}
+                aria-expanded={mobileTocOpen}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left text-xs font-semibold tracking-wider text-[#041E42] uppercase"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <FileText className="h-4 w-4 shrink-0 text-[#B28336]" />
+                  <span>Jump to Section ({sections.length})</span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-slate-500 transition-transform duration-200 ${
+                    mobileTocOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {mobileTocOpen && (
+                <ol className="space-y-1 border-t border-slate-100 px-3 py-2.5 text-xs">
+                  {sections.map((sec, idx) => {
+                    const isActive = activeSectionId === sec.id;
+                    return (
+                      <li key={sec.id}>
+                        <a
+                          href={`#${sec.id}`}
+                          onClick={() => {
+                            setActiveSectionId(sec.id);
+                            setMobileTocOpen(false);
+                          }}
+                          className={`flex items-start gap-2 rounded-xl px-2.5 py-2 font-medium transition-colors ${
+                            isActive
+                              ? "bg-[#FBF7F0] font-semibold text-[#9A6F26]"
+                              : "text-slate-600 hover:bg-[#F6F7F9] hover:text-[#041E42]"
+                          }`}
+                        >
+                          <span className="shrink-0 font-semibold text-[#B28336]">
+                            {idx + 1}.
+                          </span>
+                          <span className="min-w-0 break-words">
+                            {sec.heading}
+                          </span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Adaptive Two-Column Body: Sticky Contents + Clauses */}
+        <div className="mt-5 grid min-w-0 grid-cols-1 gap-6 lg:mt-6 lg:grid-cols-12 lg:items-start">
+          <aside className="hidden min-w-0 lg:sticky lg:top-24 lg:col-span-4 lg:block">
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_3px_0_0_rgba(4,30,66,0.04)]">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#041E42] uppercase">
+                  <FileText className="h-4 w-4 shrink-0 text-[#B28336]" />
+                  <span>Contents</span>
+                </div>
+                <span className="text-[11px] font-medium text-slate-400">
+                  {sections.length} sections
+                </span>
               </div>
-              <ol className="mt-3 space-y-1 text-xs">
-                {sections.map((sec, idx) => (
-                  <li key={sec.id}>
-                    <a
-                      href={`#${sec.id}`}
-                      className="flex items-start gap-2 rounded-xl px-2.5 py-2 font-semibold text-slate-600 transition hover:bg-[#FBF7F0] hover:text-[#041E42] sm:py-1.5"
-                    >
-                      <span className="shrink-0 font-extrabold text-[#C69749]">
-                        {idx + 1}.
-                      </span>
-                      <span className="min-w-0 break-words">{sec.heading}</span>
-                    </a>
-                  </li>
-                ))}
+
+              <ol className="mt-3 max-h-[calc(100dvh-14rem)] space-y-1 overflow-y-auto pr-1 text-xs">
+                {sections.map((sec, idx) => {
+                  const isActive = activeSectionId === sec.id;
+                  return (
+                    <li key={sec.id}>
+                      <a
+                        href={`#${sec.id}`}
+                        onClick={() => setActiveSectionId(sec.id)}
+                        className={`flex items-start gap-2.5 rounded-xl px-3 py-2 transition-[color,background-color] duration-150 ${
+                          isActive
+                            ? "bg-[#041E42] font-semibold text-white"
+                            : "font-medium text-slate-600 hover:bg-[#FBF7F0] hover:text-[#041E42]"
+                        }`}
+                      >
+                        <span
+                          className={`shrink-0 font-semibold tabular-nums ${
+                            isActive ? "text-[#C69749]" : "text-[#B28336]"
+                          }`}
+                        >
+                          {idx + 1}.
+                        </span>
+                        <span className="min-w-0 leading-snug break-words">
+                          {sec.heading}
+                        </span>
+                      </a>
+                    </li>
+                  );
+                })}
               </ol>
             </div>
           </aside>
@@ -145,21 +250,25 @@ export function LegalPageLayout({
               <section
                 key={sec.id}
                 id={sec.id}
-                className="min-w-0 scroll-mt-24 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-7"
+                className="min-w-0 scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_2px_0_0_rgba(4,30,66,0.03)] sm:rounded-3xl sm:p-7"
               >
-                <h2 className="text-base font-extrabold text-[#041E42] break-words sm:text-lg">
-                  <span className="mr-2 text-[#C69749]">{idx + 1}.</span>
-                  {sec.heading}
-                </h2>
+                <div className="flex items-baseline gap-2.5">
+                  <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-lg bg-[#FBF7F0] px-1.5 text-xs font-semibold text-[#9A6F26] tabular-nums">
+                    {idx + 1}
+                  </span>
+                  <h2 className="text-base font-semibold tracking-tight text-[#041E42] break-words sm:text-lg">
+                    {sec.heading}
+                  </h2>
+                </div>
 
-                <div className="mt-3 space-y-3 text-xs leading-relaxed text-slate-700 break-words sm:text-sm">
+                <div className="mt-3.5 space-y-3 text-sm leading-relaxed text-slate-700 break-words sm:text-[15px]">
                   {sec.paragraphs.map((p, pIdx) => (
                     <p key={pIdx}>{p}</p>
                   ))}
                 </div>
 
                 {sec.bullets && sec.bullets.length > 0 && (
-                  <ul className="mt-3.5 space-y-2 border-l-2 border-[#C69749]/60 pl-3.5 text-xs leading-relaxed text-slate-700 break-words sm:pl-4 sm:text-sm">
+                  <ul className="mt-4 space-y-2 border-l-2 border-[#C69749]/70 pl-4 text-sm leading-relaxed text-slate-700 break-words sm:text-[15px]">
                     {sec.bullets.map((b, bIdx) => (
                       <li key={bIdx}>{b}</li>
                     ))}
@@ -168,42 +277,39 @@ export function LegalPageLayout({
               </section>
             ))}
 
-            {/* Grievance & Legal Contact Card */}
-            <section className="min-w-0 rounded-3xl border border-[#E8D5B5] bg-[#FBF7F0] p-4 sm:p-7">
-              <h2 className="text-base font-extrabold text-[#041E42] sm:text-lg">
+            {/* Grievance & Legal Contact */}
+            <section className="min-w-0 rounded-2xl border border-[#C69749]/60 bg-[#FBF7F0] p-5 sm:rounded-3xl sm:p-7">
+              <h2 className="text-base font-semibold text-[#041E42] sm:text-lg">
                 Grievance &amp; Legal Contact
               </h2>
-              <p className="mt-2 text-xs leading-relaxed text-slate-700 break-words sm:text-sm">
-                For questions, regulatory notices, data requests, or policy
-                clarifications regarding Works24, please contact VAM Capital
-                Advisors Private Limited:
+              <p className="mt-2 text-sm leading-relaxed text-slate-700 break-words">
+                For policy questions, regulatory notices, or data requests
+                regarding Works24, contact VAM Capital Advisors Private Limited:
               </p>
-              <div className="mt-4 space-y-2.5 text-xs font-semibold text-[#041E42] sm:text-sm">
-                <p className="flex items-center gap-2.5">
-                  <Mail className="h-4 w-4 shrink-0 text-[#C69749]" />
-                  <a
-                    href="mailto:support@works24.in"
-                    className="break-all underline-offset-4 hover:underline"
-                  >
-                    support@works24.in
-                  </a>
-                </p>
-                <p className="flex items-center gap-2.5">
-                  <Phone className="h-4 w-4 shrink-0 text-[#C69749]" />
-                  <a
-                    href="tel:+919599041555"
-                    className="underline-offset-4 hover:underline"
-                  >
-                    +91 9599041555
-                  </a>
-                </p>
-                <p className="flex items-start gap-2.5">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#C69749]" />
+              <div className="mt-4 grid grid-cols-1 gap-3 text-sm font-medium text-[#041E42] sm:grid-cols-2">
+                <a
+                  href="mailto:support@works24.in"
+                  className="flex items-center gap-2.5 rounded-xl border border-[#C69749]/40 bg-white px-3.5 py-2.5 transition-colors hover:border-[#C69749]"
+                >
+                  <Mail className="h-4 w-4 shrink-0 text-[#B28336]" />
+                  <span className="truncate">support@works24.in</span>
+                </a>
+
+                <a
+                  href="tel:+919599041555"
+                  className="flex items-center gap-2.5 rounded-xl border border-[#C69749]/40 bg-white px-3.5 py-2.5 transition-colors hover:border-[#C69749]"
+                >
+                  <Phone className="h-4 w-4 shrink-0 text-[#B28336]" />
+                  <span>+91 9599041555</span>
+                </a>
+
+                <div className="flex items-start gap-2.5 rounded-xl border border-[#C69749]/40 bg-white px-3.5 py-2.5 sm:col-span-2">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#B28336]" />
                   <span className="min-w-0 break-words">
                     Manaar Tower, B 28, Block B, Sector 132, Noida, Uttar
                     Pradesh - 201304, India
                   </span>
-                </p>
+                </div>
               </div>
             </section>
           </article>

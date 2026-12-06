@@ -71,10 +71,10 @@ export function ProfileBasicSection({
       <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold text-[#041E42] sm:text-xl">
-            1. Career Stage &amp; Basic Details
+            1. Basic Details
           </h2>
           <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-            Fields marked * are required to publish your active profile
+            Fill in the fields marked * to publish your profile.
           </p>
         </div>
         <span className="inline-flex w-fit items-center rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3.5 py-1.5 text-xs font-medium text-[#9A6F26] sm:text-sm">
@@ -138,7 +138,7 @@ export function ProfileBasicSection({
 
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Current Employment Status
+            Work Status
           </label>
           <select
             value={currentEmploymentStatus}
@@ -186,7 +186,7 @@ export function ProfileBasicSection({
       <div className="mt-4 flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-[#F6F7F9] px-4 py-3 text-xs text-slate-700 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:text-sm">
         <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
           <ShieldCheck className="h-4 w-4 shrink-0" />
-          <span>Verified Contact:</span>
+          <span>Verified Email & Phone: </span>
         </span>
         <span className="break-all font-mono text-[#041E42]">{email}</span>
         {phone && <span className="font-mono text-slate-600">· {phone}</span>}
@@ -240,7 +240,7 @@ export function ProfileBasicSection({
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            GitHub / Portfolio URL
+            Portfolio URL
           </label>
           <input
             type="url"

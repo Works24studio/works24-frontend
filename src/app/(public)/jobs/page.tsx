@@ -266,7 +266,7 @@ function JobsDirectoryContent() {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-semibold text-[#041E42]">
           <Filter className="h-4 w-4 text-[#B28336]" />
-          <span>Filter Results</span>
+          <span>Filters</span>
         </div>
         {activeFilterCount > 0 && (
           <button
@@ -451,7 +451,7 @@ function JobsDirectoryContent() {
               type="submit"
               className="h-10 shrink-0 cursor-pointer whitespace-nowrap rounded-xl bg-[#041E42] px-7 text-xs font-semibold text-white transition-[color,background-color,transform] duration-200 hover:bg-[#0A2E5C] active:scale-[0.98] md:rounded-full sm:text-sm"
             >
-              Search Jobs
+              Find Jobs
             </button>
           </form>
 
@@ -466,7 +466,7 @@ function JobsDirectoryContent() {
                     : "bg-[#F6F7F9] text-slate-700 hover:bg-slate-200/80"
                 }`}
               >
-                All Verified Jobs{" "}
+                All Jobs{" "}
                 {publicSearchQuery.data
                   ? `(${publicSearchQuery.data.total})`
                   : ""}
@@ -483,7 +483,7 @@ function JobsDirectoryContent() {
                     : "border border-[#C69749] bg-[#FBF7F0] text-[#9A6F26] hover:bg-[#C69749] hover:text-[#041E42]"
                 }`}
               >
-                Matched to My Profile
+                AI Match Jobs
               </button>
             </div>
 
@@ -631,11 +631,10 @@ function JobsDirectoryContent() {
               <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
                 <Briefcase className="mx-auto h-10 w-10 text-[#B28336]" />
                 <h2 className="mt-3 text-base font-semibold text-[#041E42]">
-                  Complete your profile to see personalized role matches
+                  Complete your profile to see matching jobs
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Add your skills, experience, and preferred locations on your
-                  profile.
+                  Add your skills, experience, and preferred cities.
                 </p>
                 <button
                   type="button"

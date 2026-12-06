@@ -19,7 +19,7 @@ export function AuthChrome({
   subtitle,
   maxWidthClass = "max-w-[460px]",
   children,
-  footerText = "Verified Indian recruitment & career network · works24.in",
+  footerText = "Jobs and hiring across India",
 }: AuthChromeProps) {
   return (
     <div className="bg-w24-grid relative flex min-h-dvh flex-col justify-between px-4 py-5 sm:px-6 sm:py-7">

@@ -7,21 +7,21 @@ import { Mail, MapPin, Phone } from "lucide-react";
 const JOB_LINKS = [
   { label: "All Jobs", href: "/jobs" },
   { label: "Remote Jobs", href: "/jobs?workplace_type=REMOTE" },
-  { label: "Full-Time Roles", href: "/jobs?employment_type=FULL_TIME" },
-  { label: "Contract & Gigs", href: "/jobs?employment_type=CONTRACT" },
+  { label: "Full-Time Jobs", href: "/jobs?employment_type=FULL_TIME" },
+  { label: "Contract Jobs ", href: "/jobs?employment_type=CONTRACT" },
 ];
 
 const LEGAL_LINKS = [
   { label: "Disclaimer", href: "/disclaimer" },
   { label: "Privacy Policy", href: "/privacy-policy" },
-  { label: "Terms", href: "/terms" },
-  { label: "Children", href: "/children-policy" },
+  { label: "Terms of Use", href: "/terms" },
+  { label: "Children Policy", href: "/children-policy" },
 ];
 
 const SOCIAL_LINKS = [
   {
     name: "LinkedIn",
-    href: "https://www.linkedin.com",
+    href: "https://www.linkedin.com/showcase/works24.in",
     hoverClass: "hover:bg-[#0A66C2] hover:text-white hover:border-[#0A66C2]",
     icon: (
       <svg
@@ -51,7 +51,7 @@ const SOCIAL_LINKS = [
   },
   {
     name: "Instagram",
-    href: "https://www.instagram.com",
+    href: "https://www.instagram.com/works24.in/",
     hoverClass: "hover:bg-[#E4405F] hover:text-white hover:border-[#E4405F]",
     icon: (
       <svg
@@ -117,9 +117,7 @@ export function MasterFooter() {
             </Link>
 
             <p className="mt-3.5 max-w-sm text-center text-xs leading-relaxed text-slate-300 sm:text-sm lg:text-left">
-              Connecting job seekers with verified employers and recruitment
-              mandates across India through structured profiles, smart matching,
-              and transparent hiring workflows.
+              Find jobs from verified employers and recruitment agencies across India.
             </p>
 
             <div
@@ -183,7 +181,7 @@ export function MasterFooter() {
           {/* 4. Contact Column */}
           <div className="flex flex-col items-center lg:col-span-4 lg:items-start">
             <h3 className="text-xs font-extrabold tracking-wider text-[#C69749] uppercase">
-              Contact
+              Contact Us
             </h3>
             <div className="mt-3 flex max-w-xs flex-col items-center space-y-2.5 text-xs text-slate-200 sm:max-w-sm sm:text-sm lg:items-start">
               <a

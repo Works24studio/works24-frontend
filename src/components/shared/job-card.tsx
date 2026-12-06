@@ -151,7 +151,7 @@ export function JobCard({
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {job.ai_match && (
             <span className="inline-flex items-center rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
-              {job.ai_match.match_score}% Profile Match
+              {job.ai_match.match_score}% Job Match
             </span>
           )}
 
@@ -255,7 +255,7 @@ export function JobCard({
           }}
           className="shrink-0 cursor-pointer rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C]"
         >
-          View &amp; Apply
+          View Job &amp; Apply
         </button>
       </div>
     </article>

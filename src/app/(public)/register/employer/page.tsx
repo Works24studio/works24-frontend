@@ -127,9 +127,9 @@ export default function EmployerRegisterPage() {
 
   return (
     <AuthChrome
-      badge="Employer & Agency Onboarding"
-      title="Create Hiring Workspace"
-      subtitle="Post roles, manage client mandates, and review applicants across India"
+      badge="Employer & Agency Sign-Up"
+      title="Create Hiring Account"
+      subtitle="Post jobs, manage hiring for clients, and review applications."
       maxWidthClass="max-w-[560px]"
     >
       {serverError && (
@@ -169,7 +169,7 @@ export default function EmployerRegisterPage() {
                       : "text-slate-500"
                   }`}
                 >
-                  Hiring directly for your own company
+                  	I’m hiring for my company.
                 </div>
               </div>
             </button>
@@ -199,7 +199,7 @@ export default function EmployerRegisterPage() {
                       : "text-slate-500"
                   }`}
                 >
-                  Recruiting on behalf of client companies
+                  I’m hiring for clients.
                 </div>
               </div>
             </button>
@@ -217,8 +217,8 @@ export default function EmployerRegisterPage() {
               type="text"
               placeholder={
                 selectedAccountType === "RECRUITMENT_AGENCY"
-                  ? "Apex Talent Partners"
-                  : "Acme Technologies Pvt Ltd"
+                  ? "Talent Partners"
+                  : "Company Pvt Ltd"
               }
               {...register("organisation_name")}
               className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
@@ -236,7 +236,7 @@ export default function EmployerRegisterPage() {
             </label>
             <input
               type="text"
-              placeholder="Ananya Verma"
+              placeholder="Full Name"
               {...register("full_name")}
               className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
             />
@@ -255,7 +255,7 @@ export default function EmployerRegisterPage() {
           <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
             <input
               type="email"
-              placeholder="ananya@company.com"
+              placeholder="name@company.com"
               {...register("work_email")}
               className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
             />
@@ -339,7 +339,7 @@ export default function EmployerRegisterPage() {
             />
             <span>
               {selectedAccountType === "RECRUITMENT_AGENCY"
-                ? "I represent this agency and will only post jobs I’m authorised to recruit for."
+                ? "I represent this agency and will only post jobs I have permission to recruit for."
                 : "I confirm that I’m authorised to hire for this company."}
             </span>
           </label>
@@ -368,12 +368,12 @@ export default function EmployerRegisterPage() {
       </form>
 
       <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-slate-100 pt-5 text-xs sm:flex-row">
-        <span className="text-slate-500">Already registered?</span>
+        <span className="text-slate-500">Already have an account?</span>
         <Link
           href="/login?role=employer"
           className="inline-flex items-center gap-1 rounded-xl border border-[#C69749] bg-white px-3.5 py-1.5 font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42]"
         >
-          Sign in to workspace
+         Log In
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>

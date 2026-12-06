@@ -37,7 +37,7 @@ export function EmployerTabularViews({
 
   const tabs: Array<{ key: TabKey; label: string; count: number; show: boolean }> =
     [
-      { key: "jobs", label: "Recent Vacancies", count: jobs.length, show: true },
+      { key: "jobs", label: "Recent Jobs", count: jobs.length, show: true },
       {
         key: "clients",
         label: "Client Companies",
@@ -52,10 +52,10 @@ export function EmployerTabularViews({
       <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-base font-semibold text-[#041E42] sm:text-lg">
-            Workspace Directory Table
+            All Jobs
           </h3>
           <p className="text-xs text-slate-500">
-            Quick tabular overview of your vacancies, team, and client mandates
+            Quick tabular overview of your jobs, team, and client mandates
           </p>
         </div>
 
@@ -93,7 +93,7 @@ export function EmployerTabularViews({
         <div className="mt-4 overflow-x-auto">
           {jobs.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-[#F6F7F9]/60 p-6 text-center text-xs text-slate-600 sm:text-sm">
-              No job postings yet. Create your first vacancy to start receiving applications.
+              No job postings yet. Create your first job to start receiving applications.
             </div>
           ) : (
             <table className="w-full min-w-[640px] border-collapse text-left text-xs sm:text-sm">

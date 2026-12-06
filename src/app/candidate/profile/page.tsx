@@ -251,7 +251,7 @@ export default function CandidateProfilePage() {
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-xl font-semibold text-[#041E42] sm:text-2xl">
-                Job Seeker Profile
+                My Profile
               </h2>
               {profile && (
                 <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-3 py-0.5 text-xs font-medium text-[#9A6F26]">
@@ -262,7 +262,7 @@ export default function CandidateProfilePage() {
             <p className="mt-1 text-xs text-slate-500 sm:text-sm">
               {profile?.profile_status === "ACTIVE"
                 ? "Active Profile · Visible to verified hiring teams"
-                : "Draft Mode · Hidden from employers until you publish"}
+                : "Draft · Employers can see your profile after you publish it."}
             </p>
           </div>
 
@@ -271,7 +271,7 @@ export default function CandidateProfilePage() {
             className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:w-auto sm:text-sm"
           >
             <FileCheck2 className="h-4 w-4 text-[#B28336]" />
-            <span>Upload &amp; Sync Resume</span>
+            <span>Upload CV</span>
           </Link>
         </div>
 

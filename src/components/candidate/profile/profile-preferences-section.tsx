@@ -87,17 +87,17 @@ export function ProfilePreferencesSection({
     >
       <div className="border-b border-slate-100 pb-4">
         <h2 className="text-lg font-semibold text-[#041E42] sm:text-xl">
-          5. Job Preferences &amp; Availability *
+          5. Job Preferences *
         </h2>
         <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-          Powers personalized job matching and recruiter search filters
+          Tell us what kind of job you want and when you can start.
         </p>
       </div>
 
       {/* Preferred Roles */}
       <div className="mt-4">
         <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-          Preferred Job Roles *
+          Add Job Title *
         </label>
         <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row">
           <input
@@ -148,7 +148,7 @@ export function ProfilePreferencesSection({
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Preferred Work Mode
+             Work Mode
           </label>
           <select
             value={workMode}
@@ -164,7 +164,7 @@ export function ProfilePreferencesSection({
 
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Preferred Work Locations{" "}
+            Preferred Cities{" "}
             {workMode !== "REMOTE" ? "*" : "(Optional for Remote)"}
           </label>
           <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row">
@@ -217,7 +217,7 @@ export function ProfilePreferencesSection({
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Expected Annual Pay Min (INR)
+            Minimum Annual Salary  (₹)
           </label>
           <input
             type="number"
@@ -230,7 +230,7 @@ export function ProfilePreferencesSection({
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Expected Annual Pay Max (INR)
+            Maximum Annual Salary  (₹)
           </label>
           <input
             type="number"
@@ -243,7 +243,7 @@ export function ProfilePreferencesSection({
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Availability / Notice Period
+            When Can You Start?
           </label>
           <select
             value={availabilityType}
