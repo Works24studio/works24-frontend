@@ -1,6 +1,10 @@
 export type ProfileStatus = "DRAFT" | "ACTIVE";
 export type ExperienceMode = "FRESHER" | "EXPERIENCED";
-export type EmploymentStatus = "WORKING" | "NOT_CURRENTLY_WORKING" | "STUDYING" | "SELF_EMPLOYED";
+export type EmploymentStatus =
+  | "WORKING"
+  | "NOT_CURRENTLY_WORKING"
+  | "STUDYING"
+  | "SELF_EMPLOYED";
 export type WorkMode = "ON_SITE" | "HYBRID" | "REMOTE";
 export type AvailabilityType = "IMMEDIATE" | "NOTICE_PERIOD" | "SPECIFIC_DATE";
 
@@ -83,6 +87,7 @@ export interface CandidateProfileSelf {
   email: string;
   phone?: string | null;
   is_contact_verified: boolean;
+  photo_url?: string | null;
   current_city?: string | null;
   headline?: string | null;
   about_me?: string | null;
@@ -129,6 +134,7 @@ export interface CandidateFormOptions {
   work_modes: WorkMode[];
   availability_types: AvailabilityType[];
   accepted_cv_formats: string[];
+  accepted_photo_formats?: string[];
 }
 
 export interface CandidateEngagementSummary {
@@ -156,104 +162,7 @@ export interface CandidateEngagementSummary {
   };
 }
 
-// CV Quality (0-10) & 100-Pt Sync Contracts
-export interface CvQualityScoreResponse {
-  has_cv: boolean;
-  cv_filename?: string | null;
-  cv_sha256?: string | null;
-  cached_hit: boolean;
-  quality_score?: number | null;
-  display_score?: string | null;
-  max_score: number;
-  is_readable: boolean;
-  headline_feedback: string;
-  breakdown?: {
-    completeness: { score: number; max: number; status?: string };
-    clarity_and_structure: { score: number; max: number; status?: string };
-    examples_and_achievements: { score: number; max: number; status?: string };
-    consistent_dates_and_details: { score: number; max: number; status?: string };
-  } | null;
-  improvement_tips: string[];
-  strengths: string[];
-  analyzed_at?: string | null;
-}
-
-export type SyncDiffStatus =
-  | "MATCHED"
-  | "CONFLICT"
-  | "NEW_IN_CV"
-  | "MISSING_IN_CV"
-  | "NEEDS_REVIEW";
-
-export interface CvSyncComparisonResponse {
-  cv_filename?: string | null;
-  quality_summary: {
-    quality_score?: number | null;
-    display_score?: string | null;
-    headline_feedback: string;
-  };
-  sync_report: {
-    is_readable: boolean;
-    header_badge: string;
-    match_percentage: number | null;
-    earned_points: number;
-    assessed_weight: number;
-    total_applicable_weight: number;
-    is_partial_comparison?: boolean;
-    popup_summary: {
-      heading: string;
-      match_line: string;
-      difference_line: string;
-    };
-    fields: {
-      full_name?: {
-        status: SyncDiffStatus;
-        profile_value?: string | null;
-        cv_value?: string | null;
-        note?: string;
-        earned: number;
-        weight: number;
-      };
-      email?: {
-        status: SyncDiffStatus;
-        profile_value_masked?: string | null;
-        cv_value_masked?: string | null;
-        earned: number;
-        weight: number;
-      };
-      phone?: {
-        status: SyncDiffStatus;
-        profile_value_masked?: string | null;
-        cv_value_masked?: string | null;
-        earned: number;
-        weight: number;
-      };
-    };
-    experiences: Array<{
-      status: SyncDiffStatus;
-      profile_experience_id?: string | null;
-      profile_value?: CandidateExperienceItem | null;
-      cv_value?: CandidateExperienceItem | null;
-      date_notes?: string[];
-      note?: string;
-      earned?: number;
-      assessed?: number;
-    }>;
-    educations: Array<{
-      status: SyncDiffStatus;
-      profile_education_id?: string | null;
-      profile_value?: CandidateEducationItem | null;
-      cv_value?: CandidateEducationItem | null;
-      earned?: number;
-      assessed?: number;
-    }>;
-    skills: {
-      status: SyncDiffStatus;
-      shared_skills: string[];
-      new_in_cv: string[];
-      missing_in_cv: string[];
-      earned: number;
-      assessed: number;
-    };
-  };
-}
+export type {
+  CvQualityScoreResponse,
+  CvSyncComparisonResponse,
+} from "@/types/cv-tools";

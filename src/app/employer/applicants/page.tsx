@@ -95,7 +95,6 @@ export default function EmployerApplicantsHubPage() {
   } | null>(null);
   const [toast, setToast] = useState<SideToastState | null>(null);
 
-  // 1. Load company roles so employer can switch across All Roles or a specific job
   const jobsQuery = useQuery({
     queryKey: ["employer-jobs", activeCompanyId, "ALL"],
     queryFn: () => employerJobsApi.listJobs("ALL", 50, 0),
@@ -106,10 +105,11 @@ export default function EmployerApplicantsHubPage() {
     if (selectedJobId !== "ALL") {
       return jobs.filter((j) => j.id === selectedJobId);
     }
-    return jobs.filter((j) => (j.applications_count ?? 0) > 0 || j.status === "PUBLISHED");
+    return jobs.filter(
+      (j) => (j.applications_count ?? 0) > 0 || j.status === "PUBLISHED"
+    );
   }, [jobs, selectedJobId]);
 
-  // 2. Fetch ranked applicants across selected role(s)
   const applicantQueries = useQueries({
     queries: activeJobsToFetch.map((job) => ({
       queryKey: ["employer-all-applicants-hub", job.id, stageFilter, sortBy],
@@ -128,7 +128,6 @@ export default function EmployerApplicantsHubPage() {
   const isLoadingApplicants =
     jobsQuery.isLoading || applicantQueries.some((q) => q.isLoading);
 
-  // 3. Merge, filter by search, and sort rows
   const rows: EnrichedApplicantRow[] = useMemo(() => {
     const merged: EnrichedApplicantRow[] = [];
     applicantQueries.forEach((q, idx) => {
@@ -247,7 +246,6 @@ export default function EmployerApplicantsHubPage() {
     });
   };
 
-  // KPI Counters
   const shortlistedCount = rows.filter((r) =>
     ["SHORTLISTED", "INTERVIEW_SCHEDULED", "OFFERED", "HIRED"].includes(
       r.applicant.status
@@ -265,7 +263,6 @@ export default function EmployerApplicantsHubPage() {
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
       <div className="space-y-5">
-        {/* Top ATS Command Header */}
         <div className="animate-auth-enter flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] sm:p-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <span className="inline-flex items-center rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
@@ -299,7 +296,6 @@ export default function EmployerApplicantsHubPage() {
           </div>
         </div>
 
-        {/* ATS KPI Strip */}
         <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
           <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] sm:p-5">
             <p className="text-xs font-medium text-slate-500">
@@ -342,10 +338,8 @@ export default function EmployerApplicantsHubPage() {
           </div>
         </section>
 
-        {/* Role Selector, Stage Pills, Search & View Toggle */}
         <div className="space-y-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:p-5">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-center">
-            {/* Role Filter */}
             <div className="md:col-span-4">
               <label
                 htmlFor="ats-role-select"
@@ -368,7 +362,6 @@ export default function EmployerApplicantsHubPage() {
               </select>
             </div>
 
-            {/* Search Input */}
             <div className="md:col-span-5">
               <label
                 htmlFor="ats-candidate-search"
@@ -389,7 +382,6 @@ export default function EmployerApplicantsHubPage() {
               </div>
             </div>
 
-            {/* Sort + View Toggle */}
             <div className="flex items-end justify-between gap-2 md:col-span-3 md:justify-end">
               <div className="min-w-0 flex-1 md:flex-initial">
                 <label
@@ -440,7 +432,6 @@ export default function EmployerApplicantsHubPage() {
             </div>
           </div>
 
-          {/* Stage Filter Pills */}
           <div className="flex gap-2 overflow-x-auto border-t border-slate-100 pt-3 pb-1">
             {STAGE_FILTERS.map((f) => {
               const active = stageFilter === f.key;
@@ -462,7 +453,6 @@ export default function EmployerApplicantsHubPage() {
           </div>
         </div>
 
-        {/* Applicants Workspace */}
         {isLoadingApplicants ? (
           <div className="space-y-3">
             {[1, 2, 3, 4].map((n) => (
@@ -484,23 +474,32 @@ export default function EmployerApplicantsHubPage() {
           </div>
         ) : (
           <>
-            {/* Desktop Tabular ATS View */}
             {viewMode === "table" && (
               <div className="animate-auth-enter hidden overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-[0_4px_0_0_rgba(4,30,66,0.06)] md:block">
-                <table className="w-full min-w-[1040px] table-fixed border-collapse text-left text-xs sm:text-sm">
+                <table className="w-full min-w-[1040px] border-collapse text-left text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-[#F6F7F9]/90 text-[11px] font-medium tracking-wider text-slate-500 uppercase">
-                      <th className="w-[22%] py-3 pr-3 pl-5">Candidate</th>
-                      <th className="w-[18%] px-3 py-3">Role Applied</th>
-                      <th className="w-[18%] px-3 py-3">AI Fit &amp; Skills</th>
-                      <th className="w-[15%] px-3 py-3">Exp, CTC &amp; Notice</th>
-                      <th className="w-[11%] px-2 py-3">ATS Stage</th>
-                      <th className="w-[16%] py-3 pr-5 pl-2 text-right">
+                    <tr className="border-b border-slate-200 bg-[#F6F7F9]/90 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                      <th className="py-3.5 pr-3 pl-5 align-middle">
+                        Candidate
+                      </th>
+                      <th className="px-3 py-3.5 align-middle">
+                        Role Applied
+                      </th>
+                      <th className="px-3 py-3.5 align-middle">
+                        AI Fit &amp; Skills
+                      </th>
+                      <th className="px-3 py-3.5 align-middle">
+                        Exp, CTC &amp; Notice
+                      </th>
+                      <th className="w-36 px-3 py-3.5 text-center align-middle">
+                        ATS Stage
+                      </th>
+                      <th className="w-44 py-3.5 pr-5 pl-3 text-right align-middle">
                         Response &amp; Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 bg-white">
                     {rows.map(({ applicant: item, jobId, jobTitle }) => {
                       const cand = item.candidate;
                       const canShortlist = ![
@@ -527,8 +526,7 @@ export default function EmployerApplicantsHubPage() {
                           }
                           className="cursor-pointer transition-colors hover:bg-[#FBF7F0]/55"
                         >
-                          {/* Candidate */}
-                          <td className="py-3.5 pr-3 pl-5 align-top">
+                          <td className="max-w-[220px] py-3.5 pr-3 pl-5 align-middle">
                             <p className="truncate font-semibold text-[#041E42]">
                               {cand.full_name}
                             </p>
@@ -547,8 +545,7 @@ export default function EmployerApplicantsHubPage() {
                             )}
                           </td>
 
-                          {/* Role Applied */}
-                          <td className="px-3 py-3.5 align-top">
+                          <td className="max-w-[200px] px-3 py-3.5 align-middle">
                             <p className="line-clamp-2 text-xs font-semibold text-[#041E42]">
                               {jobTitle}
                             </p>
@@ -562,42 +559,40 @@ export default function EmployerApplicantsHubPage() {
                             )}
                           </td>
 
-                          {/* AI Fit & Skills */}
-                          <td className="px-3 py-3.5 align-top">
-                            {item.ai_match_score != null ? (
-                              <span className="inline-flex rounded-full bg-[#041E42] px-2.5 py-0.5 text-xs font-semibold text-[#C69749] tabular-nums">
-                                {item.ai_match_score}% Fit
-                              </span>
-                            ) : (
-                              <span className="text-xs text-slate-400">—</span>
-                            )}
-                            {cand.skills.length > 0 && (
-                              <div className="mt-1.5 flex flex-wrap gap-1">
-                                {cand.skills.slice(0, 2).map((sk) => (
-                                  <span
-                                    key={sk}
-                                    className="rounded-md border border-slate-200 bg-[#F6F7F9] px-1.5 py-0.5 text-[11px] font-medium text-slate-700"
-                                  >
-                                    {sk}
-                                  </span>
-                                ))}
-                                {cand.skills.length > 2 && (
-                                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">
-                                    +{cand.skills.length - 2}
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                          <td className="max-w-[210px] px-3 py-3.5 align-middle">
+                            <div className="flex flex-col items-start gap-1">
+                              {item.ai_match_score != null ? (
+                                <span className="inline-flex whitespace-nowrap rounded-full bg-[#041E42] px-2.5 py-0.5 text-xs font-semibold text-[#C69749] tabular-nums">
+                                  {item.ai_match_score}% Fit
+                                </span>
+                              ) : (
+                                <span className="text-xs text-slate-400">—</span>
+                              )}
+                              {cand.skills.length > 0 && (
+                                <div className="mt-1 flex flex-wrap items-center gap-1">
+                                  {cand.skills.slice(0, 2).map((sk) => (
+                                    <span
+                                      key={sk}
+                                      className="max-w-[92px] truncate rounded-md border border-slate-200 bg-[#F6F7F9] px-1.5 py-0.5 text-[11px] font-medium text-slate-700"
+                                    >
+                                      {sk}
+                                    </span>
+                                  ))}
+                                  {cand.skills.length > 2 && (
+                                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500 tabular-nums">
+                                      +{cand.skills.length - 2}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </td>
 
-                          {/* Experience, CTC & Notice */}
-                          <td className="px-3 py-3.5 align-top text-xs text-slate-700">
+                          <td className="px-3 py-3.5 align-middle text-xs whitespace-nowrap text-slate-700">
                             <div className="space-y-1">
                               <p className="flex items-center gap-1.5 font-medium text-[#041E42]">
                                 <Briefcase className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
-                                <span className="truncate">
-                                  {cand.total_experience_label}
-                                </span>
+                                <span>{cand.total_experience_label}</span>
                               </p>
                               {cand.expected_ctc_lpa != null && (
                                 <p className="flex items-center gap-1.5 text-slate-600 tabular-nums">
@@ -606,7 +601,7 @@ export default function EmployerApplicantsHubPage() {
                                 </p>
                               )}
                               {cand.notice_period_days != null && (
-                                <p className="flex items-center gap-1.5 text-slate-500">
+                                <p className="flex items-center gap-1.5 text-slate-500 tabular-nums">
                                   <Clock className="h-3.5 w-3.5 shrink-0" />
                                   <span>
                                     {cand.notice_period_days === 0
@@ -618,10 +613,9 @@ export default function EmployerApplicantsHubPage() {
                             </div>
                           </td>
 
-                          {/* Stage */}
-                          <td className="px-2 py-3.5 align-top">
+                          <td className="px-3 py-3.5 text-center align-middle">
                             <span
-                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                              className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-wide ${
                                 BADGE_STYLE[item.status]
                               }`}
                             >
@@ -629,12 +623,11 @@ export default function EmployerApplicantsHubPage() {
                             </span>
                           </td>
 
-                          {/* Response & Actions */}
                           <td
                             onClick={(e) => e.stopPropagation()}
-                            className="py-3.5 pr-5 pl-2 text-right align-top"
+                            className="py-3.5 pr-5 pl-3 text-right align-middle"
                           >
-                            <div className="flex flex-col items-end gap-1.5">
+                            <div className="ml-auto flex w-40 flex-col items-stretch gap-1.5">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -643,12 +636,10 @@ export default function EmployerApplicantsHubPage() {
                                     jobId,
                                   })
                                 }
-                                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#041E42] px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C]"
+                                className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#041E42] px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C]"
                               >
                                 <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-[#C69749]" />
-                                <span className="truncate">
-                                  Respond &amp; CV
-                                </span>
+                                <span>Respond &amp; CV</span>
                               </button>
 
                               <div className="flex w-full items-center justify-end gap-1">
@@ -664,10 +655,10 @@ export default function EmployerApplicantsHubPage() {
                                       })
                                     }
                                     title="Quick shortlist"
-                                    className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#C69749] bg-white px-2 py-1 text-[11px] font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0]"
+                                    className="inline-flex h-7 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[#C69749] bg-white px-2 text-[11px] font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0]"
                                   >
                                     <UserCheck className="h-3 w-3 shrink-0" />
-                                    <span className="truncate">Shortlist</span>
+                                    <span>Shortlist</span>
                                   </button>
                                 )}
 
@@ -682,7 +673,7 @@ export default function EmployerApplicantsHubPage() {
                                       })
                                     }
                                     title="Schedule interview"
-                                    className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-[#041E42] transition-colors hover:bg-slate-50"
+                                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white text-[#041E42] transition-colors hover:bg-slate-50"
                                   >
                                     <Calendar className="h-3.5 w-3.5 text-[#B28336]" />
                                   </button>
@@ -700,7 +691,7 @@ export default function EmployerApplicantsHubPage() {
                                       })
                                     }
                                     title="Decline application"
-                                    className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white p-1.5 text-red-600 transition-colors hover:bg-red-50"
+                                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 transition-colors hover:bg-red-50"
                                   >
                                     <XCircle className="h-3.5 w-3.5" />
                                   </button>
@@ -716,7 +707,6 @@ export default function EmployerApplicantsHubPage() {
               </div>
             )}
 
-            {/* Mobile & Card View */}
             <div
               className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 ${
                 viewMode === "table" ? "md:hidden" : ""

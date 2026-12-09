@@ -2,21 +2,29 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { ArrowUpRight, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 
-const JOB_LINKS = [
-  { label: "All Jobs", href: "/jobs" },
-  { label: "Remote Jobs", href: "/jobs?workplace_type=REMOTE" },
-  { label: "Full-Time Jobs", href: "/jobs?employment_type=FULL_TIME" },
-  { label: "Contract Jobs ", href: "/jobs?employment_type=CONTRACT" },
+const JOB_SEEKER_LINKS = [
+  { label: "Browse All Jobs", href: "/jobs" },
+  { label: "Remote Opportunities", href: "/jobs?workplace_type=REMOTE" },
+  { label: "Full-Time Roles", href: "/jobs?employment_type=FULL_TIME" },
+  { label: "Contract & Freelance", href: "/jobs?employment_type=CONTRACT" },
+  { label: "Create Candidate Profile", href: "/register/candidate" },
+];
+
+const EMPLOYER_LINKS = [
+  { label: "Post a Job Opening", href: "/register/employer" },
+  { label: "Employer Sign In", href: "/login?role=employer" },
+  { label: "Pricing Plans", href: "/pricing" },
+  { label: "Recruitment Agencies", href: "/register/employer" },
 ];
 
 const LEGAL_LINKS = [
-  { label: "About Us", href: "/about" },
-   { label: "Pricing", href: "/pricing" },
-  { label: "Disclaimer", href: "/disclaimer" },
+  { label: "About Works24", href: "/about" },
+  { label: "Pricing & Plans", href: "/pricing" },
   { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Terms of Use", href: "/terms" },
+  { label: "Disclaimer", href: "/disclaimer" },
   { label: "Children Policy", href: "/children-policy" },
 ];
 
@@ -26,12 +34,7 @@ const SOCIAL_LINKS = [
     href: "https://www.linkedin.com/showcase/works24.in",
     hoverClass: "hover:bg-[#0A66C2] hover:text-white hover:border-[#0A66C2]",
     icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        className="h-4 w-4"
-        aria-hidden="true"
-      >
+      <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">
         <path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19ZM8.34 17.34V10.67H6.12V17.34H8.34ZM7.23 9.75C8.01 9.75 8.5 9.23 8.5 8.58C8.49 7.91 8.01 7.41 7.25 7.41C6.49 7.41 6 7.91 6 8.58C6 9.23 6.47 9.75 7.22 9.75H7.23ZM17.88 17.34V13.64C17.88 11.66 16.82 10.74 15.41 10.74C14.27 10.74 13.76 11.37 13.48 11.81V10.67H11.26C11.29 11.27 11.26 17.34 11.26 17.34H13.48V13.62C13.48 13.42 13.5 13.22 13.56 13.08C13.72 12.68 14.08 12.27 14.69 12.27C15.48 12.27 15.8 12.87 15.8 13.75V17.34H17.88Z" />
       </svg>
     ),
@@ -41,12 +44,7 @@ const SOCIAL_LINKS = [
     href: "https://x.com",
     hoverClass: "hover:bg-black hover:text-white hover:border-white/40",
     icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        className="h-4 w-4"
-        aria-hidden="true"
-      >
+      <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">
         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
       </svg>
     ),
@@ -77,12 +75,7 @@ const SOCIAL_LINKS = [
     href: "https://www.youtube.com",
     hoverClass: "hover:bg-[#FF0000] hover:text-white hover:border-[#FF0000]",
     icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        className="h-4 w-4"
-        aria-hidden="true"
-      >
+      <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">
         <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
       </svg>
     ),
@@ -97,33 +90,68 @@ export function MasterFooter() {
   }, []);
 
   return (
-    <footer className="relative z-10 w-full border-t border-white/10 bg-[#041E42] pb-[env(safe-area-inset-bottom)] text-white">
-      <div className="mx-auto max-w-7xl px-4 pt-11 pb-8 sm:px-6 lg:px-8 lg:pt-14">
+    <footer className="relative z-10 w-full border-t-2 border-[#C69749]/40 bg-[#041E42] pb-[env(safe-area-inset-bottom)] text-white">
+      <div className="mx-auto max-w-7xl px-4 pt-12 pb-8 sm:px-6 lg:px-8 lg:pt-16">
+        {/* Top Highlight Callout Strip */}
+        <div className="mb-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] px-6 py-5 text-center sm:flex-row sm:text-left">
+          <div>
+            <p className="text-sm font-bold text-white sm:text-base">
+              Hiring across industries or exploring your next career move?
+            </p>
+            <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
+              Transparent plans, verified organizations, and instant CV intelligence on Works24.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center justify-center gap-2.5">
+            <Link
+              href="/pricing"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#C69749] px-4 py-2 text-xs font-extrabold text-[#041E42] transition-transform hover:-translate-y-0.5 sm:text-sm"
+            >
+              <span>Explore Pricing Plans</span>
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/jobs"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/15 sm:text-sm"
+            >
+              <span>Browse Jobs</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Main 5-Column Responsive Grid */}
         <div className="grid grid-cols-1 gap-9 text-center sm:grid-cols-2 lg:grid-cols-12 lg:gap-8 lg:text-left">
-          {/* 1. Brand Logo + Description + Social Icons */}
+          {/* Brand & Socials */}
           <div className="flex flex-col items-center sm:col-span-2 lg:col-span-4 lg:items-start">
             <Link
               href="/"
-              className="inline-flex items-center justify-center gap-2.5 focus:outline-none lg:justify-start"
+              className="inline-flex items-center justify-center gap-3 focus:outline-none lg:justify-start"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-white/20">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-md ring-1 ring-white/20">
                 <img
                   src="/images/logo.png"
                   alt="Works24 logo"
                   className="h-full w-full object-contain"
                 />
               </span>
-              <span className="text-xl font-extrabold tracking-tight text-white">
+              <span className="text-2xl font-extrabold tracking-tight text-white">
                 Works<span className="text-[#C69749]">24</span>
               </span>
             </Link>
 
-            <p className="mt-3.5 max-w-sm text-center text-xs leading-relaxed text-slate-300 sm:text-sm lg:text-left">
-              Find jobs from verified employers and recruitment agencies across India.
+            <p className="mt-4 max-w-sm text-center text-xs leading-relaxed text-slate-300 sm:text-sm lg:text-left">
+              India&apos;s universal hiring and career readiness platform connecting
+              verified employers, recruitment agencies, and professionals across every
+              industry.
             </p>
 
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#C69749]/40 bg-[#C69749]/10 px-3 py-1 text-[11px] font-semibold text-[#E5B869]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Verified Hiring Network</span>
+            </div>
+
             <div
-              className="mt-4 flex items-center justify-center gap-2.5 lg:justify-start"
+              className="mt-5 flex items-center justify-center gap-2.5 lg:justify-start"
               aria-label="Social media links"
             >
               {SOCIAL_LINKS.map((item) => (
@@ -142,17 +170,17 @@ export function MasterFooter() {
             </div>
           </div>
 
-          {/* 2. Jobs Column */}
+          {/* For Job Seekers */}
           <div className="flex flex-col items-center lg:col-span-2 lg:items-start">
             <h3 className="text-xs font-extrabold tracking-wider text-[#C69749] uppercase">
-              Jobs
+              Job Seekers
             </h3>
-            <ul className="mt-3 flex flex-col items-center space-y-2 text-xs sm:text-sm lg:items-start">
-              {JOB_LINKS.map((link) => (
+            <ul className="mt-3.5 flex flex-col items-center space-y-2.5 text-xs sm:text-sm lg:items-start">
+              {JOB_SEEKER_LINKS.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
-                    className="inline-block py-0.5 text-slate-200 transition-colors hover:text-[#C69749]"
+                    className="inline-block text-slate-200 transition-colors hover:text-[#C69749]"
                   >
                     {link.label}
                   </Link>
@@ -161,17 +189,36 @@ export function MasterFooter() {
             </ul>
           </div>
 
-          {/* 3. Legal Column */}
+          {/* For Employers */}
           <div className="flex flex-col items-center lg:col-span-2 lg:items-start">
             <h3 className="text-xs font-extrabold tracking-wider text-[#C69749] uppercase">
-              Legal
+              Employers
             </h3>
-            <ul className="mt-3 flex flex-col items-center space-y-2 text-xs sm:text-sm lg:items-start">
+            <ul className="mt-3.5 flex flex-col items-center space-y-2.5 text-xs sm:text-sm lg:items-start">
+              {EMPLOYER_LINKS.map((link) => (
+                <li key={link.label}>
+                  <Link
+                    href={link.href}
+                    className="inline-block text-slate-200 transition-colors hover:text-[#C69749]"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Company & Legal */}
+          <div className="flex flex-col items-center lg:col-span-2 lg:items-start">
+            <h3 className="text-xs font-extrabold tracking-wider text-[#C69749] uppercase">
+              Company &amp; Legal
+            </h3>
+            <ul className="mt-3.5 flex flex-col items-center space-y-2.5 text-xs sm:text-sm lg:items-start">
               {LEGAL_LINKS.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
-                    className="inline-block py-0.5 text-slate-200 transition-colors hover:text-[#C69749]"
+                    className="inline-block text-slate-200 transition-colors hover:text-[#C69749]"
                   >
                     {link.label}
                   </Link>
@@ -180,12 +227,12 @@ export function MasterFooter() {
             </ul>
           </div>
 
-          {/* 4. Contact Column */}
-          <div className="flex flex-col items-center lg:col-span-4 lg:items-start">
+          {/* Contact & Registered Office */}
+          <div className="flex flex-col items-center sm:col-span-2 lg:col-span-2 lg:items-start">
             <h3 className="text-xs font-extrabold tracking-wider text-[#C69749] uppercase">
               Contact Us
             </h3>
-            <div className="mt-3 flex max-w-xs flex-col items-center space-y-2.5 text-xs text-slate-200 sm:max-w-sm sm:text-sm lg:items-start">
+            <div className="mt-3.5 flex max-w-xs flex-col items-center space-y-3 text-xs text-slate-200 sm:text-sm lg:items-start">
               <a
                 href="mailto:support@works24.in"
                 className="inline-flex items-center justify-center gap-2 break-all font-semibold transition-colors hover:text-[#C69749] lg:justify-start"
@@ -199,7 +246,7 @@ export function MasterFooter() {
                 className="inline-flex items-center justify-center gap-2 font-semibold transition-colors hover:text-[#C69749] lg:justify-start"
               >
                 <Phone className="h-4 w-4 shrink-0 text-[#C69749]" />
-                <span>9599041555</span>
+                <span>+91 95990 41555</span>
               </a>
 
               <div className="flex flex-col items-center gap-1.5 lg:flex-row lg:items-start lg:gap-2">
@@ -215,9 +262,9 @@ export function MasterFooter() {
 
         {/* Bottom Copyright & Parent Entity Bar */}
         <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 text-center text-xs text-slate-300 sm:flex-row sm:text-left">
-          <p>&copy; {year} Works24. All rights reserved.</p>
+          <p>&copy; {year} Works24.in. All rights reserved.</p>
           <p>
-            Owned by{" "}
+            Owned &amp; Operated by{" "}
             <a
               href="https://vamcapital.in"
               target="_blank"

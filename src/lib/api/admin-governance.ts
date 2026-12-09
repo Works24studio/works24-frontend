@@ -10,6 +10,8 @@ import type {
   AdminJobTelemetryResponse,
   AdminResdexUserItem,
   AdminUserDossier,
+  AdminUserPermanentDeleteResponse,
+  AdminUserStatusMutationResponse,
   JobAtsPipelineSnapshot,
 } from "@/types/admin-governance";
 
@@ -138,7 +140,7 @@ export const adminGovernanceApi = {
       realm: "admin",
     }),
 
-  // ── User Governance & Audit Logs (/admin/users*, /admin/audit-logs) ────────
+  // ── User Governance, Suspension Revoke & Permanent Deletion (/admin/users*) ─
   listUsersForResdex: (params?: {
     role?: string;
     account_status?: "ACTIVE" | "SUSPENDED" | "PENDING_VERIFICATION";
@@ -172,14 +174,33 @@ export const adminGovernanceApi = {
 
   updateUserAccountStatus: (
     userId: string,
-    payload: { account_status: "ACTIVE" | "SUSPENDED"; reason?: string }
+    payload: { account_status: "ACTIVE" | "SUSPENDED"; reason: string }
   ) =>
-    apiRequest<{
-      user_id: string;
-      email: string;
-      account_status: string;
-    }>(`/admin/users/${userId}/status`, {
-      method: "PATCH",
+    apiRequest<AdminUserStatusMutationResponse>(
+      `/admin/users/${userId}/status`,
+      {
+        method: "PATCH",
+        body: payload,
+        realm: "admin",
+      }
+    ),
+
+  revokeUserSuspension: (userId: string, reason: string) =>
+    apiRequest<AdminUserStatusMutationResponse>(
+      `/admin/users/${userId}/revoke-suspension`,
+      {
+        method: "POST",
+        body: { reason },
+        realm: "admin",
+      }
+    ),
+
+  permanentlyDeleteUser: (
+    userId: string,
+    payload: { confirm_email: string; reason: string }
+  ) =>
+    apiRequest<AdminUserPermanentDeleteResponse>(`/admin/users/${userId}`, {
+      method: "DELETE",
       body: payload,
       realm: "admin",
     }),

@@ -212,3 +212,17 @@ export interface AdminUserDossier {
     created_at: string;
   }[];
 }
+
+export interface AdminUserStatusMutationResponse {
+  user_id: string;
+  email: string;
+  account_status: string;
+  reason?: string;
+  message?: string;
+}
+
+export interface AdminUserPermanentDeleteResponse {
+  deleted_user_id: string;
+  deleted_email: string;
+  message: string;
+}

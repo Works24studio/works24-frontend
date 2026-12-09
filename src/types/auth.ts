@@ -4,7 +4,7 @@ export type PlatformPortal = "CANDIDATE" | "EMPLOYER";
 export type PlatformGlobalRole = "CANDIDATE";
 export type CompanyRole = "EMPLOYER_ADMIN" | "RECRUITER" | string;
 export type AdminRole = "SUPER_ADMIN" | "SUPPORT_LEAD" | "SUPPORT_AGENT" | string;
-export type HiringAccountType = "DIRECT_EMPLOYER" | "RECRUITMENT_AGENCY";
+export type HiringAccountType = "DIRECT_EMPLOYER" | "RECRUITER" | "RECRUITMENT_AGENCY";
 export type VerificationStatus =
   | "DRAFT"
   | "PENDING"
@@ -15,7 +15,7 @@ export type VerificationStatus =
 export interface CompanyWorkspaceItem {
   company_id: string;
   company_name: string;
-  account_type: HiringAccountType;
+  account_type: "DIRECT_EMPLOYER" | "RECRUITMENT_AGENCY";
   verification_status: VerificationStatus;
   roles: CompanyRole[];
   permissions: string[];
@@ -32,6 +32,10 @@ export interface PlatformUserSummary {
   primary_portal: PlatformPortal;
   active_company_id?: string | null;
   next_route: string;
+  can_switch_to_candidate: boolean;
+  can_switch_to_employer: boolean;
+  has_employer_registration: boolean;
+  is_company_recruiter: boolean;
   global_roles: PlatformGlobalRole[] | string[];
   global_permissions: string[];
   companies: CompanyWorkspaceItem[];
@@ -70,7 +74,7 @@ export interface AdminTokenResponse {
   admin: AdminProfileSummary;
 }
 
-export type OtpPurpose = "verify_email" | "reset_password";
+export type OtpPurpose = "verify_email" | "employer_work_email" | "reset_password";
 
 export interface ValidationErrorItem {
   loc: (string | number)[];
@@ -84,4 +88,6 @@ export interface ApiErrorPayload {
   message?: string;
   errors?: ValidationErrorItem[];
   redirect_to?: string;
+  action?: string;
+  onboarding_url?: string;
 }

@@ -33,7 +33,9 @@ export interface PulsePillarItem {
 }
 
 export interface BulletRewriteItem {
+  item_number?: number;
   original_bullet: string;
+  mistake_identified?: string;
   improved_bullet: string;
   reason: string;
 }

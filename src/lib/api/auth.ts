@@ -2,8 +2,8 @@ import { apiRequest } from "@/lib/api/client";
 import type {
   AdminProfileSummary,
   AdminTokenResponse,
-  HiringAccountType,
   OtpPurpose,
+  PlatformPortal,
   PlatformTokenResponse,
   PlatformUserSummary,
 } from "@/types/auth";
@@ -32,7 +32,7 @@ export interface EmployerRegisterPayload {
   work_email: string;
   phone?: string | null;
   password: string;
-  account_type: HiringAccountType;
+  account_type: "DIRECT_EMPLOYER" | "RECRUITMENT_AGENCY";
   organisation_name: string;
   is_authorized: boolean;
 }
@@ -40,6 +40,11 @@ export interface EmployerRegisterPayload {
 export interface CredentialsLoginPayload {
   email: string;
   password: string;
+}
+
+export interface RoleSwitchPayload {
+  target_role: PlatformPortal;
+  company_id?: string | null;
 }
 
 export interface ForgotPasswordVerifyOtpPayload {
@@ -96,6 +101,13 @@ export const platformAuthApi = {
       body: payload,
       realm: "platform",
       skipAuth: true,
+    }),
+
+  switchRole: (payload: RoleSwitchPayload) =>
+    apiRequest<PlatformTokenResponse>("/platform/auth/switch-role", {
+      method: "POST",
+      body: payload,
+      realm: "platform",
     }),
 
   refresh: (refreshToken: string) =>

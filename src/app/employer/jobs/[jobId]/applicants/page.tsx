@@ -105,6 +105,18 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
     },
   });
 
+  const invalidateApplicantQueries = (applicationId?: string) => {
+    queryClient.invalidateQueries({
+      queryKey: ["employer-job-applicants", jobId],
+    });
+    queryClient.invalidateQueries({ queryKey: ["employer-talent-pool"] });
+    if (applicationId) {
+      queryClient.invalidateQueries({
+        queryKey: ["employer-applicant-detail", applicationId],
+      });
+    }
+  };
+
   const quickTransitionMutation = useMutation({
     mutationFn: ({
       applicationId,
@@ -128,12 +140,7 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
         })
         .then((res) => ({ res, candidateName })),
     onSuccess: ({ res, candidateName }) => {
-      queryClient.invalidateQueries({
-        queryKey: ["employer-job-applicants", jobId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["employer-applicant-detail", res.application_id],
-      });
+      invalidateApplicantQueries(res.application_id);
       setToast({
         type: "success",
         title: "Candidate Stage Updated",
@@ -155,7 +162,6 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
       <div className="space-y-5">
-        {/* Top Role & Pipeline Controls */}
         <div className="animate-auth-enter rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
@@ -170,7 +176,7 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
                 {applicantsQuery.data?.job_title ||
                   jobMetaQuery.data?.job_title ||
                   "Applicants Pipeline"}{" "}
-                <span className="text-base font-medium text-[#9A6F26]">
+                <span className="text-base font-medium text-[#9A6F26] tabular-nums">
                   ({applicantsQuery.data?.total ?? 0})
                 </span>
               </h1>
@@ -263,7 +269,6 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
           </div>
         </div>
 
-        {/* Applicants Content */}
         {applicantsQuery.isLoading ? (
           <div className="space-y-3">
             {[1, 2, 3, 4].map((n) => (
@@ -285,248 +290,218 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
           </div>
         ) : (
           <>
-            {/* Refined Tabular View (md+ when viewMode === "table") */}
             {viewMode === "table" && (
-              <div className="animate-auth-enter hidden overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-[0_4px_0_0_rgba(4,30,66,0.06)] md:block">
-                <table className="w-full min-w-[980px] table-fixed border-collapse text-left text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-[#F6F7F9]/90 text-[11px] font-medium tracking-wider text-slate-500 uppercase">
-                      <th className="w-[23%] py-3 pr-3 pl-5 align-middle">
-                        Candidate
-                      </th>
-                      <th className="w-[21%] px-3 py-3 align-middle">
-                        Match &amp; Fit
-                      </th>
-                      <th className="w-[15%] px-3 py-3 align-middle">
-                        Experience &amp; CTC
-                      </th>
-                      <th className="w-[18%] px-3 py-3 align-middle">
-                        Skills &amp; CV
-                      </th>
-                      <th className="w-[9%] px-2 py-3 align-middle">
-                        Stage
-                      </th>
-                      <th className="w-[14%] py-3 pr-5 pl-2 text-right align-middle">
-                        ATS Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {applicants.map((item) => {
-                      const { candidate: cand } = item;
-                      const canShortlist = ![
-                        "SHORTLISTED",
-                        "INTERVIEW_SCHEDULED",
-                        "OFFERED",
-                        "HIRED",
-                        "WITHDRAWN",
-                      ].includes(item.status);
-                      const canReject = ![
-                        "REJECTED",
-                        "HIRED",
-                        "WITHDRAWN",
-                      ].includes(item.status);
+  <div className="animate-auth-enter hidden overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-[0_4px_0_0_rgba(4,30,66,0.06)] md:block">
+    <table className="w-full min-w-[980px] border-collapse text-left text-xs sm:text-sm">
+      <thead>
+        <tr className="border-b border-slate-200 bg-[#F6F7F9]/90 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+          <th className="py-3.5 pr-3 pl-5 align-middle">Candidate</th>
+          <th className="px-3 py-3.5 align-middle">Match &amp; Fit</th>
+          <th className="px-3 py-3.5 align-middle">Experience &amp; CTC</th>
+          <th className="px-3 py-3.5 align-middle">Skills &amp; CV</th>
+          <th className="w-36 px-3 py-3.5 text-center align-middle">
+            Stage
+          </th>
+          <th className="w-44 py-3.5 pr-5 pl-3 text-right align-middle">
+            ATS Actions
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100 bg-white">
+        {applicants.map((item) => {
+          const { candidate: cand } = item;
+          const canShortlist = ![
+            "SHORTLISTED",
+            "INTERVIEW_SCHEDULED",
+            "OFFERED",
+            "HIRED",
+            "WITHDRAWN",
+          ].includes(item.status);
+          const canReject = ![
+            "REJECTED",
+            "HIRED",
+            "WITHDRAWN",
+          ].includes(item.status);
 
-                      return (
-                        <tr
-                          key={item.application_id}
-                          onClick={() =>
-                            setSelectedApplicationId(item.application_id)
-                          }
-                          className="cursor-pointer transition-colors hover:bg-[#FBF7F0]/55"
+          return (
+            <tr
+              key={item.application_id}
+              onClick={() => setSelectedApplicationId(item.application_id)}
+              className="cursor-pointer transition-colors hover:bg-[#FBF7F0]/55"
+            >
+              <td className="max-w-[220px] py-3.5 pr-3 pl-5 align-middle">
+                <p className="truncate font-semibold text-[#041E42]">
+                  {cand.full_name}
+                </p>
+                <p className="mt-0.5 truncate text-xs text-slate-600">
+                  {cand.headline || cand.latest_role || "Job Seeker"}
+                </p>
+                {cand.current_city && (
+                  <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                    <MapPin className="h-3 w-3 shrink-0 text-[#B28336]" />
+                    <span className="truncate">{cand.current_city}</span>
+                  </p>
+                )}
+              </td>
+
+              <td className="max-w-[240px] px-3 py-3.5 align-middle">
+                <div className="flex flex-col items-start gap-1">
+                  {item.ai_match_score !== null &&
+                  item.ai_match_score !== undefined ? (
+                    <span className="inline-flex whitespace-nowrap rounded-full bg-[#041E42] px-2.5 py-0.5 text-xs font-semibold text-[#C69749] tabular-nums">
+                      {item.ai_match_score}% Match
+                    </span>
+                  ) : (
+                    <span className="text-xs text-slate-400">—</span>
+                  )}
+                  {item.ai_match_summary && (
+                    <p className="line-clamp-2 text-xs leading-snug text-slate-600">
+                      {item.ai_match_summary}
+                    </p>
+                  )}
+                </div>
+              </td>
+
+              <td className="px-3 py-3.5 align-middle text-xs whitespace-nowrap text-slate-700">
+                <div className="space-y-1">
+                  <p className="flex items-center gap-1.5 font-medium text-[#041E42]">
+                    <Briefcase className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
+                    <span>{cand.total_experience_label}</span>
+                  </p>
+                  {cand.expected_ctc_lpa !== null &&
+                    cand.expected_ctc_lpa !== undefined && (
+                      <p className="flex items-center gap-1.5 text-slate-600 tabular-nums">
+                        <IndianRupee className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
+                        <span>Exp: {cand.expected_ctc_lpa} LPA</span>
+                      </p>
+                    )}
+                  {cand.notice_period_days !== null &&
+                    cand.notice_period_days !== undefined && (
+                      <p className="flex items-center gap-1.5 text-slate-500 tabular-nums">
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {cand.notice_period_days === 0
+                            ? "Immediate"
+                            : `${cand.notice_period_days}d notice`}
+                        </span>
+                      </p>
+                    )}
+                </div>
+              </td>
+
+              <td className="max-w-[200px] px-3 py-3.5 align-middle text-xs">
+                <div className="space-y-1.5">
+                  {cand.skills.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {cand.skills.slice(0, 2).map((sk) => (
+                        <span
+                          key={sk}
+                          className="max-w-[96px] truncate rounded-md border border-slate-200 bg-[#F6F7F9] px-2 py-0.5 text-[11px] font-medium text-slate-700"
                         >
-                          {/* Candidate */}
-                          <td className="py-3.5 pr-3 pl-5 align-top">
-                            <p className="truncate font-semibold text-[#041E42]">
-                              {cand.full_name}
-                            </p>
-                            <p className="mt-0.5 line-clamp-1 text-xs text-slate-600">
-                              {cand.headline ||
-                                cand.latest_role ||
-                                "Job Seeker"}
-                            </p>
-                            {cand.current_city && (
-                              <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                                <MapPin className="h-3 w-3 shrink-0 text-[#B28336]" />
-                                <span className="truncate">
-                                  {cand.current_city}
-                                </span>
-                              </p>
-                            )}
-                          </td>
+                          {sk}
+                        </span>
+                      ))}
+                      {cand.skills.length > 2 && (
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 tabular-nums">
+                          +{cand.skills.length - 2}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {cand.cv_filename && (
+                    <p className="flex items-center gap-1.5 font-medium text-[#041E42]">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
+                      <span className="truncate">{cand.cv_filename}</span>
+                    </p>
+                  )}
+                </div>
+              </td>
 
-                          {/* Match & Fit */}
-                          <td className="px-3 py-3.5 align-top">
-                            {item.ai_match_score !== null &&
-                            item.ai_match_score !== undefined ? (
-                              <span className="inline-flex rounded-full bg-[#041E42] px-2.5 py-0.5 text-xs font-semibold text-[#C69749]">
-                                {item.ai_match_score}% Match
-                              </span>
-                            ) : (
-                              <span className="text-xs text-slate-400">—</span>
-                            )}
-                            {item.ai_match_summary && (
-                              <p className="mt-1.5 line-clamp-2 text-xs leading-snug text-slate-600">
-                                {item.ai_match_summary}
-                              </p>
-                            )}
-                          </td>
+              <td className="px-3 py-3.5 text-center align-middle">
+                <span
+                  className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-wide ${
+                    BADGE_STYLE[item.status]
+                  }`}
+                >
+                  {item.status.replaceAll("_", " ")}
+                </span>
+              </td>
 
-                          {/* Experience & CTC */}
-                          <td className="px-3 py-3.5 align-top text-xs text-slate-700">
-                            <div className="space-y-1">
-                              <p className="flex items-center gap-1.5 font-medium text-[#041E42]">
-                                <Briefcase className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
-                                <span className="truncate">
-                                  {cand.total_experience_label}
-                                </span>
-                              </p>
-                              {cand.expected_ctc_lpa !== null &&
-                                cand.expected_ctc_lpa !== undefined && (
-                                  <p className="flex items-center gap-1.5 text-slate-600">
-                                    <IndianRupee className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
-                                    <span className="truncate">
-                                      Exp: {cand.expected_ctc_lpa} LPA
-                                    </span>
-                                  </p>
-                                )}
-                              {cand.notice_period_days !== null &&
-                                cand.notice_period_days !== undefined && (
-                                  <p className="flex items-center gap-1.5 text-slate-500">
-                                    <Clock className="h-3.5 w-3.5 shrink-0" />
-                                    <span className="truncate">
-                                      {cand.notice_period_days === 0
-                                        ? "Immediate"
-                                        : `${cand.notice_period_days}d notice`}
-                                    </span>
-                                  </p>
-                                )}
-                            </div>
-                          </td>
+              <td
+                onClick={(e) => e.stopPropagation()}
+                className="py-3.5 pr-5 pl-3 text-right align-middle"
+              >
+                <div className="ml-auto flex w-40 flex-col items-stretch gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedApplicationId(item.application_id)}
+                    className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#041E42] px-3 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C]"
+                  >
+                    <Eye className="h-3.5 w-3.5 shrink-0 text-[#C69749]" />
+                    <span>Full Profile</span>
+                  </button>
 
-                          {/* Skills & CV */}
-                          <td className="px-3 py-3.5 align-top text-xs">
-                            <div className="space-y-1.5">
-                              {cand.skills.length > 0 && (
-                                <div className="flex flex-wrap items-center gap-1">
-                                  {cand.skills.slice(0, 2).map((sk) => (
-                                    <span
-                                      key={sk}
-                                      className="rounded-md border border-slate-200 bg-[#F6F7F9] px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                                    >
-                                      {sk}
-                                    </span>
-                                  ))}
-                                  {cand.skills.length > 2 && (
-                                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
-                                      +{cand.skills.length - 2}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                              {cand.cv_filename && (
-                                <p className="flex items-center gap-1.5 font-medium text-[#041E42]">
-                                  <FileText className="h-3.5 w-3.5 shrink-0 text-[#B28336]" />
-                                  <span className="truncate">
-                                    {cand.cv_filename}
-                                  </span>
-                                </p>
-                              )}
-                            </div>
-                          </td>
+                  <div className="flex w-full items-center justify-end gap-1">
+                    {canShortlist && (
+                      <button
+                        type="button"
+                        disabled={quickTransitionMutation.isPending}
+                        onClick={() =>
+                          quickTransitionMutation.mutate({
+                            applicationId: item.application_id,
+                            newStatus: "SHORTLISTED",
+                            candidateName: cand.full_name,
+                          })
+                        }
+                        title="Shortlist candidate"
+                        className="inline-flex h-7 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[#C69749] bg-white px-2 text-[11px] font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0]"
+                      >
+                        <UserCheck className="h-3 w-3 shrink-0" />
+                        <span>Shortlist</span>
+                      </button>
+                    )}
 
-                          {/* Stage */}
-                          <td className="px-2 py-3.5 align-top">
-                            <span
-                              className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
-                                BADGE_STYLE[item.status]
-                              }`}
-                            >
-                              {item.status.replaceAll("_", " ")}
-                            </span>
-                          </td>
+                    {item.status !== "WITHDRAWN" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedApplicationId(item.application_id)
+                        }
+                        title="Schedule interview or update stage"
+                        className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white text-[#041E42] transition-colors hover:bg-slate-50"
+                      >
+                        <Calendar className="h-3.5 w-3.5 text-[#B28336]" />
+                      </button>
+                    )}
 
-                          {/* Aligned ATS Actions */}
-                          <td
-                            onClick={(e) => e.stopPropagation()}
-                            className="py-3.5 pr-5 pl-2 text-right align-top"
-                          >
-                            <div className="flex flex-col items-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSelectedApplicationId(item.application_id)
-                                }
-                                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#041E42] px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C]"
-                              >
-                                <Eye className="h-3.5 w-3.5 shrink-0 text-[#C69749]" />
-                                <span className="truncate">Full Profile</span>
-                              </button>
+                    {canReject && (
+                      <button
+                        type="button"
+                        disabled={quickTransitionMutation.isPending}
+                        onClick={() =>
+                          quickTransitionMutation.mutate({
+                            applicationId: item.application_id,
+                            newStatus: "REJECTED",
+                            candidateName: cand.full_name,
+                          })
+                        }
+                        title="Reject application"
+                        className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 transition-colors hover:bg-red-50"
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+)}
 
-                              <div className="flex w-full items-center justify-end gap-1">
-                                {canShortlist && (
-                                  <button
-                                    type="button"
-                                    disabled={quickTransitionMutation.isPending}
-                                    onClick={() =>
-                                      quickTransitionMutation.mutate({
-                                        applicationId: item.application_id,
-                                        newStatus: "SHORTLISTED",
-                                        candidateName: cand.full_name,
-                                      })
-                                    }
-                                    title="Shortlist candidate"
-                                    className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[#C69749] bg-white px-2 py-1 text-[11px] font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0]"
-                                  >
-                                    <UserCheck className="h-3 w-3 shrink-0" />
-                                    <span className="truncate">Shortlist</span>
-                                  </button>
-                                )}
-
-                                {item.status !== "WITHDRAWN" && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setSelectedApplicationId(
-                                        item.application_id
-                                      )
-                                    }
-                                    title="Schedule interview or update stage"
-                                    className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-[#041E42] transition-colors hover:bg-slate-50"
-                                  >
-                                    <Calendar className="h-3.5 w-3.5 text-[#B28336]" />
-                                  </button>
-                                )}
-
-                                {canReject && (
-                                  <button
-                                    type="button"
-                                    disabled={quickTransitionMutation.isPending}
-                                    onClick={() =>
-                                      quickTransitionMutation.mutate({
-                                        applicationId: item.application_id,
-                                        newStatus: "REJECTED",
-                                        candidateName: cand.full_name,
-                                      })
-                                    }
-                                    title="Reject application"
-                                    className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white p-1.5 text-red-600 transition-colors hover:bg-red-50"
-                                  >
-                                    <XCircle className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* Adaptive Cards View (always on mobile < md, or when viewMode === "cards") */}
             <div
               className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 ${
                 viewMode === "table" ? "md:hidden" : ""
@@ -566,7 +541,7 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
                         </span>
                         {item.ai_match_score !== null &&
                           item.ai_match_score !== undefined && (
-                            <span className="rounded-full bg-[#041E42] px-2.5 py-0.5 text-xs font-semibold text-[#C69749]">
+                            <span className="rounded-full bg-[#041E42] px-2.5 py-0.5 text-xs font-semibold text-[#C69749] tabular-nums">
                               {item.ai_match_score}% Match
                             </span>
                           )}
@@ -589,7 +564,7 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
                         </p>
                         {cand.expected_ctc_lpa !== null &&
                           cand.expected_ctc_lpa !== undefined && (
-                            <p className="flex items-center gap-1.5 font-medium text-[#041E42]">
+                            <p className="flex items-center gap-1.5 font-medium text-[#041E42] tabular-nums">
                               <IndianRupee className="h-3.5 w-3.5 text-[#B28336]" />
                               <span>Expected: {cand.expected_ctc_lpa} LPA</span>
                             </p>
@@ -669,9 +644,7 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
         onClose={() => setSelectedApplicationId(null)}
         onStageUpdated={(toastPayload) => {
           setToast(toastPayload);
-          queryClient.invalidateQueries({
-            queryKey: ["employer-job-applicants", jobId],
-          });
+          invalidateApplicantQueries(selectedApplicationId ?? undefined);
         }}
       />
 
@@ -686,9 +659,7 @@ function JobApplicantsPipelineView({ jobId }: { jobId: string }) {
           queryClient.invalidateQueries({
             queryKey: ["employer-job-meta", jobId],
           });
-          queryClient.invalidateQueries({
-            queryKey: ["employer-job-applicants", jobId],
-          });
+          invalidateApplicantQueries();
         }}
       />
     </EmployerShell>

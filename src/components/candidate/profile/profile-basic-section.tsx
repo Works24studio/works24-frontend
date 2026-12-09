@@ -118,7 +118,7 @@ export function ProfileBasicSection({
             type="text"
             value={fullName}
             onChange={(e) => onChangeFullName(e.target.value)}
-            placeholder="e.g., Your Name"
+            placeholder="e.g., Your Full Name"
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15 sm:text-[15px]"
           />
         </div>
@@ -131,7 +131,7 @@ export function ProfileBasicSection({
             type="text"
             value={currentCity}
             onChange={(e) => onChangeCurrentCity(e.target.value)}
-            placeholder="e.g., Noida, Bengaluru, Mumbai"
+            placeholder="e.g., Delhi NCR, Mumbai, Bengaluru, Pune"
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15 sm:text-[15px]"
           />
         </div>
@@ -186,42 +186,47 @@ export function ProfileBasicSection({
       <div className="mt-4 flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-[#F6F7F9] px-4 py-3 text-xs text-slate-700 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:text-sm">
         <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
           <ShieldCheck className="h-4 w-4 shrink-0" />
-          <span>Verified Email & Phone: </span>
+          <span>Verified Email &amp; Phone:</span>
         </span>
         <span className="break-all font-mono text-[#041E42]">{email}</span>
         {phone && <span className="font-mono text-slate-600">· {phone}</span>}
       </div>
 
-      {/* Headline & Summary */}
+      {/* MoM #3: Universal Cross-Industry Profile Headline & Summary */}
       <div className="mt-4 space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Current Job Title
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
+              Professional Headline
+            </label>
+            <span className="text-[11px] text-slate-500">
+              Your primary role, specialization &amp; core strengths
+            </span>
+          </div>
           <input
             type="text"
             value={headline}
             onChange={(e) => onChangeHeadline(e.target.value)}
-            placeholder="e.g., HR Executive, Backend Engineer...."
+            placeholder="e.g., Operations Manager | Supply Chain & Process Excellence · Chartered Accountant · Clinical Specialist"
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>
 
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            About Me 
+            About Me
           </label>
           <textarea
             rows={3}
             value={aboutMe}
             onChange={(e) => onChangeAboutMe(e.target.value)}
-            placeholder="Summarize your core strengths, key domains, and career goals..."
+            placeholder="Summarize your professional background, key achievements, domain expertise, and career goals..."
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>
       </div>
 
-      {/* Links */}
+      {/* Universal Links */}
       <div
         id="links_certifications"
         className="mt-4 grid grid-cols-1 gap-4 scroll-mt-24 sm:grid-cols-2"
@@ -234,19 +239,19 @@ export function ProfileBasicSection({
             type="url"
             value={linkedinUrl}
             onChange={(e) => onChangeLinkedinUrl(e.target.value)}
-            placeholder="https://linkedin.com/in/your-handle"
+            placeholder="https://linkedin.com/in/your-profile"
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Portfolio URL
+            Portfolio / Work Samples URL
           </label>
           <input
             type="url"
             value={portfolioGithubUrl}
             onChange={(e) => onChangePortfolioGithubUrl(e.target.value)}
-            placeholder="https://github.com/your-username"
+            placeholder="https://yourportfolio.com or publication link"
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>

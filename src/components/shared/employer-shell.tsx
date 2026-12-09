@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  FileSpreadsheet,
   Headphones,
   Home,
   Kanban,
@@ -21,6 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { EmployerGuard } from "@/components/shared/route-guards";
 import { SupportWidgetModal } from "@/components/shared/support-widget-modal";
 import { platformAuthApi } from "@/lib/api/auth";
 import { useAuthStore } from "@/store/auth-store";
@@ -44,7 +46,7 @@ const NAV_ITEMS: EmployerNavItem[] = [
   },
   {
     href: "/employer/jobs",
-    label: "My Jobs",
+    label: "My Jobs & Drafts",
     shortLabel: "ATS",
     section: "hiring",
     icon: Kanban,
@@ -62,6 +64,13 @@ const NAV_ITEMS: EmployerNavItem[] = [
     shortLabel: "Applicants",
     section: "hiring",
     icon: ClipboardList,
+  },
+  {
+    href: "/employer/reports",
+    label: "Report Generation",
+    shortLabel: "Reports",
+    section: "hiring",
+    icon: FileSpreadsheet,
   },
   {
     href: "/employer/profile",
@@ -252,199 +261,201 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-dvh w-full bg-[#F4F6FA] text-[#041E42]">
-      <aside
-        className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-[#041E42] text-white transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
-          collapsed ? "w-[78px]" : "w-64"
-        }`}
-      >
-        <div
-          className={`flex h-16 items-center border-b border-white/10 px-3 ${
-            collapsed ? "justify-center" : "justify-between gap-2"
+    <EmployerGuard>
+      <div className="flex min-h-dvh w-full bg-[#F4F6FA] text-[#041E42]">
+        <aside
+          className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-[#041E42] text-white transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
+            collapsed ? "w-[78px]" : "w-64"
           }`}
         >
-          {!collapsed && (
-            <div className="flex min-w-0 items-center gap-2">
-              <Link
-                href="/"
-                className="inline-flex h-9 shrink-0 items-center rounded-xl bg-white px-2.5 py-1.5 shadow-2xs transition-transform duration-150 hover:scale-[1.01]"
-              >
-                <Image
-                  src="/images/logo.png"
-                  alt="Works24"
-                  width={136}
-                  height={38}
-                  className="h-5.5 w-auto object-contain"
-                  priority
-                />
-              </Link>
-              <Link
-                href="/"
-                title="Main Home Page"
-                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#C69749]/60 bg-white/10 px-2.5 text-xs font-medium text-white transition-colors"
-              >
-                <Home className="h-3.5 w-3.5 text-[#C69749]" />
-                <span>Home</span>
-              </Link>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setCollapsed((prev) => !prev)}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20"
-          >
-            {collapsed ? (
-              <ChevronRight className="h-4 w-4 text-[#C69749]" />
-            ) : (
-              <ChevronLeft className="h-4 w-4 text-[#C69749]" />
-            )}
-          </button>
-        </div>
-
-        {renderSidebarLinks(collapsed)}
-      </aside>
-
-      {mobileDrawerOpen && (
-        <div
-          suppressHydrationWarning
-          className="fixed inset-0 z-50 flex lg:hidden"
-        >
           <div
-            onClick={() => setMobileDrawerOpen(false)}
-            className="fixed inset-0 bg-[#041E42]/55 backdrop-blur-xs transition-opacity"
-          />
-          <div className="animate-auth-enter relative z-10 flex h-full w-72 max-w-[82vw] flex-col bg-[#041E42] text-white shadow-2xl">
-            <div className="flex h-16 items-center justify-between gap-2 border-b border-white/10 px-3.5">
+            className={`flex h-16 items-center border-b border-white/10 px-3 ${
+              collapsed ? "justify-center" : "justify-between gap-2"
+            }`}
+          >
+            {!collapsed && (
               <div className="flex min-w-0 items-center gap-2">
                 <Link
                   href="/"
-                  className="inline-flex h-9 shrink-0 items-center rounded-xl bg-white px-2.5 py-1.5"
+                  className="inline-flex h-9 shrink-0 items-center rounded-xl bg-white px-2.5 py-1.5 shadow-2xs transition-transform duration-150 hover:scale-[1.01]"
                 >
                   <Image
                     src="/images/logo.png"
                     alt="Works24"
-                    width={136}
-                    height={38}
-                    className="h-5.5 w-auto object-contain"
+                    width={152}
+                    height={42}
+                    className="h-6.5 w-auto object-contain"
+                    priority
                   />
                 </Link>
                 <Link
                   href="/"
+                  title="Main Home Page"
                   className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#C69749]/60 bg-white/10 px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
                 >
                   <Home className="h-3.5 w-3.5 text-[#C69749]" />
                   <span>Home</span>
                 </Link>
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileDrawerOpen(false)}
-                aria-label="Close navigation menu"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {renderSidebarLinks(false)}
-          </div>
-        </div>
-      )}
+            )}
 
-      <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-8">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              onClick={() => setMobileDrawerOpen(true)}
-              aria-label="Open menu"
-              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-[#041E42] lg:hidden"
+              onClick={() => setCollapsed((prev) => !prev)}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20"
             >
-              <Menu className="h-5 w-5" />
+              {collapsed ? (
+                <ChevronRight className="h-4 w-4 text-[#C69749]" />
+              ) : (
+                <ChevronLeft className="h-4 w-4 text-[#C69749]" />
+              )}
             </button>
+          </div>
 
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium tracking-wider text-slate-400 uppercase">
-                {activeCompany?.company_name
-                  ? `${activeCompany.company_name} · ${isAgency ? "Agency" : "Employer"}`
-                  : "Employer Portal"}
-              </p>
-              <h1 className="truncate text-base font-semibold text-[#041E42] sm:text-lg">
-                {activeItem.label}
-              </h1>
+          {renderSidebarLinks(collapsed)}
+        </aside>
+
+        {mobileDrawerOpen && (
+          <div
+            suppressHydrationWarning
+            className="fixed inset-0 z-50 flex lg:hidden"
+          >
+            <div
+              onClick={() => setMobileDrawerOpen(false)}
+              className="fixed inset-0 bg-[#041E42]/55 backdrop-blur-xs transition-opacity"
+            />
+            <div className="animate-auth-enter relative z-10 flex h-full w-72 max-w-[82vw] flex-col bg-[#041E42] text-white shadow-2xl">
+              <div className="flex h-16 items-center justify-between gap-2 border-b border-white/10 px-3.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Link
+                    href="/"
+                    className="inline-flex h-9 shrink-0 items-center rounded-xl bg-white px-2.5 py-1.5"
+                  >
+                    <Image
+                      src="/images/logo.png"
+                      alt="Works24"
+                      width={152}
+                      height={42}
+                      className="h-6.5 w-auto object-contain"
+                    />
+                  </Link>
+                  <Link
+                    href="/"
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#C69749]/60 bg-white/10 px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
+                  >
+                    <Home className="h-3.5 w-3.5 text-[#C69749]" />
+                    <span>Home</span>
+                  </Link>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {renderSidebarLinks(false)}
             </div>
           </div>
+        )}
 
-          <div
-            style={{ perspective: "1000px" }}
-            className="flex items-center gap-2"
-          >
-            <Link
-              href="/employer/team"
-              className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#041E42] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#C69749] sm:inline-flex"
+        <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-8">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(true)}
+                aria-label="Open menu"
+                className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-[#041E42] lg:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium tracking-wider text-slate-400 uppercase">
+                  {activeCompany?.company_name
+                    ? `${activeCompany.company_name} · ${isAgency ? "Agency" : "Employer"}`
+                    : "Employer Portal"}
+                </p>
+                <h1 className="truncate text-base font-semibold text-[#041E42] sm:text-lg">
+                  {activeItem.label}
+                </h1>
+              </div>
+            </div>
+
+            <div
+              style={{ perspective: "1000px" }}
+              className="flex items-center gap-2"
             >
-              <UserPlus className="h-3.5 w-3.5 text-[#B28336]" />
-              <span>Invite Team</span>
-            </Link>
+              <Link
+                href="/employer/team"
+                className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#041E42] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#C69749] sm:inline-flex"
+              >
+                <UserPlus className="h-3.5 w-3.5 text-[#B28336]" />
+                <span>Invite Team</span>
+              </Link>
 
-            <Link
-              href="/employer/jobs/new"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#041E42] px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 sm:text-sm"
-            >
-              <PlusCircle className="h-3.5 w-3.5 text-[#C69749]" />
-              <span>Post Job</span>
-            </Link>
-          </div>
-        </header>
+              <Link
+                href="/employer/jobs/new"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#041E42] px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 sm:text-sm"
+              >
+                <PlusCircle className="h-3.5 w-3.5 text-[#C69749]" />
+                <span>Post Job</span>
+              </Link>
+            </div>
+          </header>
 
-        <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 pt-5 sm:px-6 sm:pt-6 lg:px-8">
-          {children}
-        </main>
-      </div>
+          <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+            {children}
+          </main>
+        </div>
 
-      <nav
-        aria-label="Employer mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white px-1 py-1.5 shadow-[0_-4px_16px_rgba(4,30,66,0.06)] lg:hidden"
-      >
-        {(
-          [
-            { href: "/employer/home", label: "Home", icon: LayoutDashboard },
-            { href: "/employer/jobs", label: "ATS", icon: Kanban },
-            { href: "/employer/jobs/new", label: "Post", icon: PlusCircle },
-            {
-              href: isAgency ? "/employer/clients" : "/employer/applicants",
-              label: isAgency ? "Clients" : "Pipeline",
-              icon: isAgency ? Briefcase : ClipboardList,
-            },
-            { href: "/employer/profile", label: "Profile", icon: Building2 },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active =
-            pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-all duration-150 ${
-                active
-                  ? "bg-[#041E42] text-white shadow-2xs"
-                  : "text-slate-600 hover:text-[#041E42]"
-              }`}
-            >
-              <Icon
-                className={`h-4 w-4 ${
-                  active ? "text-[#C69749]" : "text-slate-500"
+        <nav
+          aria-label="Employer mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white px-1 py-1.5 shadow-[0_-4px_16px_rgba(4,30,66,0.06)] lg:hidden"
+        >
+          {(
+            [
+              { href: "/employer/home", label: "Home", icon: LayoutDashboard },
+              { href: "/employer/jobs", label: "ATS", icon: Kanban },
+              { href: "/employer/jobs/new", label: "Post", icon: PlusCircle },
+              {
+                href: isAgency ? "/employer/clients" : "/employer/applicants",
+                label: isAgency ? "Clients" : "Pipeline",
+                icon: isAgency ? Briefcase : ClipboardList,
+              },
+              { href: "/employer/reports", label: "Reports", icon: FileSpreadsheet },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active =
+              pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-all duration-150 ${
+                  active
+                    ? "bg-[#041E42] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-[#041E42]"
                 }`}
-              />
-              <span className="truncate">{tab.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+              >
+                <Icon
+                  className={`h-4 w-4 ${
+                    active ? "text-[#C69749]" : "text-slate-500"
+                  }`}
+                />
+                <span className="truncate">{tab.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
 
-      <SupportWidgetModal />
-    </div>
+        <SupportWidgetModal />
+      </div>
+    </EmployerGuard>
   );
 }

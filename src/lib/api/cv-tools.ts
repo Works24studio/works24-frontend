@@ -72,7 +72,14 @@ export const cvToolsApi = {
     );
 
     if (!res.ok) {
-      throw new Error("Unable to download Works24 Pulse PDF report right now.");
+      let msg = "Unable to download Works24 Pulse PDF report right now.";
+      try {
+        const err = await res.json();
+        if (typeof err?.detail === "string") msg = err.detail;
+      } catch {
+        // ignore parse failure
+      }
+      throw new Error(msg);
     }
 
     const blob = await res.blob();

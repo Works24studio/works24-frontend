@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Award, CheckCircle2, Sparkles } from "lucide-react";
+import { Award, Check, Sparkles, X } from "lucide-react";
 
 type BrandFilterKey = "ALL" | "WORKS24" | "OTHERS";
 
@@ -14,10 +14,23 @@ interface BrandComparisonRow {
   validity: string;
   costPerJob: string;
   aiMatching: string;
+  aiIncluded: boolean;
   highlighted?: boolean;
 }
 
 const COMPARISON_ROWS: BrandComparisonRow[] = [
+  {
+    id: "works24-free",
+    platform: "Works24 (Free)",
+    badge: "Best Value",
+    startingPlan: "₹0 / mo",
+    jobPosts: "1 post",
+    validity: "3 days",
+    costPerJob: "₹0.00",
+    aiMatching: "Up to 25 apps (Core)",
+    aiIncluded: true,
+    highlighted: true,
+  },
   {
     id: "works24-starter",
     platform: "Works24 (Starter)",
@@ -26,7 +39,20 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     jobPosts: "5 posts",
     validity: "7 days",
     costPerJob: "₹99.80",
-    aiMatching: "Included",
+    aiMatching: "Basic AI + Shortlisting",
+    aiIncluded: true,
+    highlighted: true,
+  },
+  {
+    id: "works24-growth",
+    platform: "Works24 (Growth)",
+    badge: "Popular",
+    startingPlan: "₹1,299 / mo",
+    jobPosts: "15 posts",
+    validity: "15 days",
+    costPerJob: "₹86.60",
+    aiMatching: "100-Pt AI + 100 Unlocks",
+    aiIncluded: true,
     highlighted: true,
   },
   {
@@ -37,7 +63,8 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     jobPosts: "40 posts",
     validity: "30 days",
     costPerJob: "₹74.98",
-    aiMatching: "Full AI + CV Database",
+    aiMatching: "300 Unlocks + Auto-Invite",
+    aiIncluded: true,
     highlighted: true,
   },
   {
@@ -48,6 +75,7 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     validity: "30 days",
     costPerJob: "₹1,200 – ₹1,750",
     aiMatching: "Paid Add-on",
+    aiIncluded: false,
   },
   {
     id: "apna",
@@ -57,6 +85,7 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     validity: "15 days",
     costPerJob: "₹649 – ₹699",
     aiMatching: "Limited",
+    aiIncluded: true,
   },
   {
     id: "workindia",
@@ -66,6 +95,7 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     validity: "30 days",
     costPerJob: "—",
     aiMatching: "Limited",
+    aiIncluded: true,
   },
   {
     id: "internshala",
@@ -75,6 +105,7 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     validity: "Varies",
     costPerJob: "₹2,999",
     aiMatching: "Basic",
+    aiIncluded: true,
   },
   {
     id: "indeed-linkedin",
@@ -84,6 +115,7 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     validity: "Varies",
     costPerJob: "Uncapped CPC",
     aiMatching: "Pay per click / view",
+    aiIncluded: false,
   },
 ];
 
@@ -100,7 +132,7 @@ export function PricingBrandComparison() {
     <section
       id="compare-brands"
       aria-labelledby="compare-brands-heading"
-      className="mx-auto w-full max-w-6xl px-4 pt-2 pb-16 sm:px-6 lg:px-8"
+      className="mx-auto w-full max-w-[1380px] px-4 pt-2 pb-16 sm:px-6 lg:px-8"
     >
       {/* Section Header & Filter Pills */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -116,8 +148,8 @@ export function PricingBrandComparison() {
             Compare Top Hiring Brands
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-            See how Works24 compares against India&apos;s leading job portals on
-            effective cost per job and included AI candidate matching.
+            See how Works24 compares against other hiring platforms on effective
+            cost per job, validity, and included hiring tools.
           </p>
         </div>
 
@@ -152,12 +184,12 @@ export function PricingBrandComparison() {
           <thead>
             <tr className="border-b border-slate-200 bg-[#F6F7F9] text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               <th className="py-3.5 pr-4 pl-5">Platform</th>
-              <th className="px-3.5 py-3.5">Starting Paid Plan</th>
+              <th className="px-3.5 py-3.5">Starting Plan</th>
               <th className="px-3.5 py-3.5">Job Posts</th>
               <th className="px-3.5 py-3.5">Validity</th>
               <th className="px-3.5 py-3.5">Cost Per Job</th>
               <th className="py-3.5 pr-5 pl-3.5">
-                AI Matching &amp; Unlimited Apps
+                AI Matching &amp; Unlocks
               </th>
             </tr>
           </thead>
@@ -177,7 +209,6 @@ export function PricingBrandComparison() {
                     <span>{row.platform}</span>
                     {row.badge && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#041E42] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-[#C69749] uppercase">
-                    
                         <span>{row.badge}</span>
                       </span>
                     )}
@@ -220,8 +251,14 @@ export function PricingBrandComparison() {
                   }`}
                 >
                   <span className="inline-flex items-center gap-1.5">
-                    {row.highlighted && (
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    {row.aiIncluded ? (
+                      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+                        <Check className="h-2.5 w-2.5 stroke-[2.75]" />
+                      </span>
+                    ) : (
+                      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200">
+                        <X className="h-2.5 w-2.5 stroke-[2.75]" />
+                      </span>
                     )}
                     <span>{row.aiMatching}</span>
                   </span>
@@ -293,10 +330,15 @@ export function PricingBrandComparison() {
 
               <div>
                 <p className="text-[10px] font-medium text-slate-500 uppercase">
-                  AI &amp; Applications
+                  AI &amp; Unlocks
                 </p>
-                <p className="mt-0.5 font-medium text-[#041E42]">
-                  {row.aiMatching}
+                <p className="inline-flex items-center gap-1 mt-0.5 font-medium text-[#041E42]">
+                  {row.aiIncluded ? (
+                    <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                  ) : (
+                    <X className="h-3.5 w-3.5 shrink-0 text-red-600" />
+                  )}
+                  <span>{row.aiMatching}</span>
                 </p>
               </div>
             </div>

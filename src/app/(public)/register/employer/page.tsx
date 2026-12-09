@@ -23,13 +23,48 @@ import { extractApiErrorMessage } from "@/lib/api/client";
 import { useAuthStore } from "@/store/auth-store";
 import type { HiringAccountType } from "@/types/auth";
 
+const PERSONAL_EMAIL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "yahoo.co.in",
+  "yahoo.in",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "msn.com",
+  "icloud.com",
+  "me.com",
+  "mac.com",
+  "aol.com",
+  "rediffmail.com",
+  "proton.me",
+  "protonmail.com",
+  "zoho.com",
+  "yandex.com",
+  "mail.com",
+  "gmx.com",
+]);
+
+function isOfficialWorkEmail(email: string): boolean {
+  const parts = email.trim().toLowerCase().split("@");
+  if (parts.length !== 2 || !parts[1]) return false;
+  return !PERSONAL_EMAIL_DOMAINS.has(parts[1]);
+}
+
 const employerRegisterSchema = z.object({
   account_type: z.enum(["DIRECT_EMPLOYER", "RECRUITMENT_AGENCY"]),
   organisation_name: z
     .string()
     .min(2, "Organisation or agency name is required"),
   full_name: z.string().min(2, "Representative full name is required"),
-  work_email: z.string().email("Enter a valid official work email"),
+  work_email: z
+    .string()
+    .email("Enter a valid official work email")
+    .refine(
+      (val) => isOfficialWorkEmail(val),
+      "Please use your official company work email (Gmail, Yahoo, Outlook, etc. are not accepted)."
+    ),
   phone: z
     .string()
     .regex(
@@ -84,7 +119,10 @@ export default function EmployerRegisterPage() {
 
   const handleAccountTypeSwitch = (nextType: HiringAccountType) => {
     if (nextType === selectedAccountType) return;
-    setValue("account_type", nextType);
+    setValue(
+      "account_type",
+      nextType === "RECRUITMENT_AGENCY" ? "RECRUITMENT_AGENCY" : "DIRECT_EMPLOYER"
+    );
     setValue("is_authorized", false);
   };
 
@@ -98,7 +136,7 @@ export default function EmployerRegisterPage() {
   const onSubmit = async (values: EmployerRegisterValues) => {
     if (!isWorkEmailVerified) {
       setServerError(
-        "Please verify your work email with the 6-digit code before creating an account."
+        "Please verify your official work email with the 6-digit OTP code before creating an account."
       );
       return;
     }
@@ -118,8 +156,10 @@ export default function EmployerRegisterPage() {
         accessToken: response.access_token,
         refreshToken: response.refresh_token,
         user: response.user,
+        primaryPortal: "EMPLOYER",
+        activeCompanyId: response.active_company_id,
       });
-      router.push("/employer/profile");
+      router.push(response.next_route || "/employer/jobs");
     } catch (err) {
       setServerError(extractApiErrorMessage(err));
     }
@@ -129,7 +169,7 @@ export default function EmployerRegisterPage() {
     <AuthChrome
       badge="Employer & Agency Sign-Up"
       title="Create Hiring Account"
-      subtitle="Post jobs, manage hiring for clients, and review applications."
+      subtitle="Verify your official work email via OTP for instant employer access."
       maxWidthClass="max-w-[560px]"
     >
       {serverError && (
@@ -169,7 +209,7 @@ export default function EmployerRegisterPage() {
                       : "text-slate-500"
                   }`}
                 >
-                  	I’m hiring for my company.
+                  I’m hiring for my company.
                 </div>
               </div>
             </button>
@@ -255,7 +295,7 @@ export default function EmployerRegisterPage() {
           <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
             <input
               type="email"
-              placeholder="name@company.com"
+              placeholder="name@yourcompany.com"
               {...register("work_email")}
               className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
             />
@@ -271,7 +311,7 @@ export default function EmployerRegisterPage() {
                 className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42]"
               >
                 <MailCheck className="h-4 w-4 text-[#B28336]" />
-                Verify Email
+                Send OTP
               </button>
             )}
           </div>
@@ -359,7 +399,7 @@ export default function EmployerRegisterPage() {
           <span>
             {isWorkEmailVerified
               ? "Create Employer Account"
-              : "Verify Work Email to Continue"}
+              : "Verify Official Work Email to Continue"}
           </span>
           {isWorkEmailVerified && (
             <ArrowRight className="h-4 w-4 text-[#C69749] transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -373,7 +413,7 @@ export default function EmployerRegisterPage() {
           href="/login?role=employer"
           className="inline-flex items-center gap-1 rounded-xl border border-[#C69749] bg-white px-3.5 py-1.5 font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42]"
         >
-         Log In
+          Log In
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -381,7 +421,7 @@ export default function EmployerRegisterPage() {
       <OtpVerificationModal
         isOpen={otpModalOpen}
         email={currentWorkEmail?.trim() ?? ""}
-        purpose="verify_email"
+        purpose="employer_work_email"
         recipientName={representativeName}
         autoSendOnOpen={true}
         onClose={() => setOtpModalOpen(false)}

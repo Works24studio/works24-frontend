@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -17,6 +18,8 @@ import {
   Info,
   Send,
   UploadCloud,
+  UserCog,
+  X,
 } from "lucide-react";
 import { CandidateShell } from "@/components/shared/candidate-shell";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
@@ -110,9 +113,25 @@ function CareerHomeSkeleton() {
 export default function CandidateCareerHomePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [mounted, setMounted] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [photoPopoutOpen, setPhotoPopoutOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [photoLoadError, setPhotoLoadError] = useState(false);
   const [toast, setToast] = useState<SideToastState | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!photoPopoutOpen) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPhotoPopoutOpen(false);
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [photoPopoutOpen]);
 
   const profileQuery = useQuery({
     queryKey: ["candidate-profile-self"],
@@ -140,14 +159,23 @@ export default function CandidateCareerHomePage() {
           ? "Added to your saved jobs list."
           : "Removed from your saved jobs.",
       });
-      queryClient.invalidateQueries({ queryKey: ["candidate-ai-match-jobs-home"] });
-      queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+      queryClient.invalidateQueries({
+        queryKey: ["candidate-ai-match-jobs-home"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["candidate-engagement-summary"],
+      });
       queryClient.invalidateQueries({ queryKey: ["candidate-saved-jobs"] });
     },
   });
 
   const profile = profileQuery.data;
   const summary = engagementQuery.data;
+
+  useEffect(() => {
+    setPhotoLoadError(false);
+  }, [profile?.photo_url]);
+
   const completeness = Math.min(
     100,
     Math.max(
@@ -157,6 +185,7 @@ export default function CandidateCareerHomePage() {
   );
   const strength = getStrengthTheme(completeness);
   const initials = getInitials(profile?.full_name);
+  const hasPhoto = Boolean(profile?.photo_url) && !photoLoadError;
 
   const ringRadius = 30;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -209,14 +238,16 @@ export default function CandidateCareerHomePage() {
         <CareerHomeSkeleton />
       ) : (
         <div className="animate-auth-enter space-y-5">
-          {/* Compact Hero Header with Initials Ring + Hover Info Tooltip */}
+          {/* Compact Hero Header with Pop-Out Photo Avatar + Completeness Ring */}
           <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex min-w-0 items-center gap-4">
-                <Link
-                  href="/candidate/profile"
-                  title="Open Profile"
-                  className="group relative flex h-[72px] w-[72px] shrink-0 items-center justify-center"
+                <button
+                  type="button"
+                  onClick={() => setPhotoPopoutOpen(true)}
+                  title={hasPhoto ? "View profile photo" : "Open photo preview"}
+                  aria-label="Pop out profile photo"
+                  className="group relative flex h-[72px] w-[72px] shrink-0 cursor-pointer items-center justify-center focus:outline-none"
                 >
                   <svg
                     className="h-[72px] w-[72px] -rotate-90"
@@ -244,16 +275,28 @@ export default function CandidateCareerHomePage() {
                       className="transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                     />
                   </svg>
-                  <span className="absolute flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[#041E42] text-base font-semibold tracking-wide text-white transition-transform duration-200 group-hover:scale-105">
-                    {initials}
-                  </span>
-                </Link>
+                  {hasPhoto ? (
+                    <img
+                      src={profile!.photo_url!}
+                      alt={profile?.full_name || "Candidate profile photo"}
+                      onError={() => setPhotoLoadError(true)}
+                      className="absolute h-[54px] w-[54px] rounded-full border border-white/80 object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                  ) : (
+                    <span className="absolute flex h-[54px] w-[54px] items-center justify-center rounded-full bg-[#041E42] text-base font-semibold tracking-wide text-white transition-transform duration-200 group-hover:scale-105">
+                      {initials}
+                    </span>
+                  )}
+                </button>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate text-xl font-semibold text-[#041E42] sm:text-2xl">
+                    <Link
+                      href="/candidate/profile"
+                      className="truncate text-xl font-semibold text-[#041E42] transition-colors hover:text-[#9A6F26] sm:text-2xl"
+                    >
                       Welcome back, {profile?.full_name || "there"}
-                    </h2>
+                    </Link>
 
                     <div
                       className="relative inline-flex items-center"
@@ -296,10 +339,18 @@ export default function CandidateCareerHomePage() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center">
+              <div className="flex shrink-0 items-center gap-2">
+                <Link
+                  href="/candidate/profile"
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-[#041E42] transition-colors hover:border-[#C69749] hover:bg-[#F6F7F9] sm:text-sm"
+                >
+                  <UserCog className="h-4 w-4 text-[#B28336]" />
+                  <span>Edit Profile</span>
+                </Link>
+
                 <Link
                   href="/candidate/cv-tools"
-                  className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] shadow-[0_3px_0_0_rgba(198,151,73,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0 sm:w-auto sm:text-sm"
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] shadow-[0_3px_0_0_rgba(198,151,73,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0 sm:text-sm"
                 >
                   <FileCheck2 className="h-4 w-4 text-[#B28336]" />
                   <span>CV Tools</span>
@@ -452,7 +503,10 @@ export default function CandidateCareerHomePage() {
                   const pct =
                     stage.count === 0
                       ? 4
-                      : Math.max(10, Math.round((stage.count / maxFunnel) * 100));
+                      : Math.max(
+                          10,
+                          Math.round((stage.count / maxFunnel) * 100)
+                        );
                   return (
                     <div key={stage.label} className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs sm:text-sm">
@@ -563,7 +617,8 @@ export default function CandidateCareerHomePage() {
                       No resume uploaded yet
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Upload a PDF or DOCX to get your 0–10 score and sync profile fields.
+                      Upload a PDF or DOCX to get your 0–10 score and sync
+                      profile fields.
                     </p>
                   </div>
                 )}
@@ -574,9 +629,7 @@ export default function CandidateCareerHomePage() {
                 className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:text-sm"
               >
                 <span>
-                  {profile?.cv.has_cv
-                    ? "Open CV Tools"
-                    : "Upload Resume Now"}
+                  {profile?.cv.has_cv ? "Open CV Tools" : "Upload Resume Now"}
                 </span>
                 <ArrowRight className="h-4 w-4 text-[#C69749]" />
               </Link>
@@ -641,6 +694,73 @@ export default function CandidateCareerHomePage() {
           </section>
         </div>
       )}
+
+      {/* Pop-Out Photo Modal */}
+      {mounted &&
+        photoPopoutOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Profile photo preview"
+            onClick={() => setPhotoPopoutOpen(false)}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#041E42]/70 p-4 backdrop-blur-xs"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="animate-auth-enter w-full max-w-sm rounded-3xl border border-[#C69749]/70 bg-white p-5 text-center shadow-2xl sm:p-6"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold tracking-wider text-[#9A6F26] uppercase">
+                  Profile Photo
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPhotoPopoutOpen(false)}
+                  aria-label="Close photo preview"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-[#F6F7F9] text-slate-600 transition-colors hover:text-[#041E42]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 flex justify-center">
+                {hasPhoto ? (
+                  <img
+                    src={profile!.photo_url!}
+                    alt={profile?.full_name || "Candidate profile photo"}
+                    className="h-56 w-56 rounded-2xl border-2 border-[#C69749] object-cover shadow-md"
+                  />
+                ) : (
+                  <div className="flex h-56 w-56 items-center justify-center rounded-2xl border-2 border-[#C69749]/60 bg-[#041E42] text-4xl font-bold text-[#C69749] shadow-md">
+                    {initials}
+                  </div>
+                )}
+              </div>
+
+              <p className="mt-4 text-base font-bold text-[#041E42]">
+                {profile?.full_name || "Job Seeker"}
+              </p>
+              {profile?.headline && (
+                <p className="mt-0.5 text-xs text-slate-600">
+                  {profile.headline}
+                </p>
+              )}
+
+              <div className="mt-5 flex items-center justify-center gap-2.5">
+                <Link
+                  href="/candidate/profile"
+                  onClick={() => setPhotoPopoutOpen(false)}
+                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0A2E5C]"
+                >
+                  <UserCog className="h-4 w-4 text-[#C69749]" />
+                  <span>Manage in Profile</span>
+                </Link>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       <JobDetailModal
         jobId={selectedJobId}

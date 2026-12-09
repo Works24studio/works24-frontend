@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileCheck2, Loader2, Save, Send } from "lucide-react";
+import {
+  Camera,
+  FileCheck2,
+  Loader2,
+  RefreshCw,
+  Save,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { CandidateShell } from "@/components/shared/candidate-shell";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { ProfileBasicSection } from "@/components/candidate/profile/profile-basic-section";
@@ -55,6 +63,7 @@ function ProfileFormSkeleton() {
 
 export default function CandidateProfilePage() {
   const queryClient = useQueryClient();
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const profileQuery = useQuery({
     queryKey: ["candidate-profile-self"],
@@ -162,6 +171,43 @@ export default function CandidateProfilePage() {
     setInitialized(true);
   }, [profileQuery.data, initialized]);
 
+  const invalidateProfileCaches = () => {
+    queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
+    queryClient.invalidateQueries({ queryKey: ["navbar-candidate-profile"] });
+    queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+  };
+
+  // MoM Item 4: Reject empty draft submissions before API call
+  const isDraftCompletelyEmpty = () => {
+    const validEdu = educations.some(
+      (ed) => ed.qualification.trim() || ed.institution.trim()
+    );
+    const validSkills = skills.some((s) =>
+      (s.canonical_name || s.name || "").trim()
+    );
+    return (
+      !fullName.trim() &&
+      !currentCity.trim() &&
+      !headline.trim() &&
+      !aboutMe.trim() &&
+      !dateOfBirth &&
+      !linkedinUrl.trim() &&
+      !portfolioGithubUrl.trim() &&
+      experiences.length === 0 &&
+      projects.length === 0 &&
+      !validEdu &&
+      !validSkills &&
+      certifications.length === 0 &&
+      preferredJobRoles.length === 0 &&
+      preferredIndustries.length === 0 &&
+      !workMode &&
+      preferredWorkLocations.length === 0 &&
+      !expectedCtcMin &&
+      !expectedCtcMax &&
+      !availabilityType
+    );
+  };
+
   const buildPayload = () => ({
     experience_mode: experienceMode,
     current_employment_status: currentEmploymentStatus || null,
@@ -172,11 +218,15 @@ export default function CandidateProfilePage() {
     date_of_birth: dateOfBirth || null,
     experiences,
     projects,
-    educations,
-    skills: skills.map((s) => ({
-      name: s.canonical_name || s.name || "",
-      is_pinned: s.is_pinned,
-    })),
+    educations: educations.filter(
+      (ed) => ed.qualification.trim() || ed.institution.trim()
+    ),
+    skills: skills
+      .filter((s) => (s.canonical_name || s.name || "").trim())
+      .map((s) => ({
+        name: s.canonical_name || s.name || "",
+        is_pinned: s.is_pinned,
+      })),
     certifications,
     preferred_job_roles: preferredJobRoles,
     preferred_industries: preferredIndustries,
@@ -199,6 +249,44 @@ export default function CandidateProfilePage() {
     accepted_terms_and_privacy: acceptedTerms,
   });
 
+  const photoUploadMutation = useMutation({
+    mutationFn: (file: File) => candidateApi.uploadPhoto(file),
+    onSuccess: (res) => {
+      setToast({
+        type: "success",
+        title: "Profile Photo Updated",
+        message: res.message || "Your profile photo is now live.",
+      });
+      invalidateProfileCaches();
+    },
+    onError: (err) => {
+      setToast({
+        type: "error",
+        title: "Photo Upload Failed",
+        message: extractApiErrorMessage(err),
+      });
+    },
+  });
+
+  const photoRemoveMutation = useMutation({
+    mutationFn: candidateApi.removePhoto,
+    onSuccess: (res) => {
+      setToast({
+        type: "success",
+        title: "Photo Removed",
+        message: res.message || "Your profile photo has been removed.",
+      });
+      invalidateProfileCaches();
+    },
+    onError: (err) => {
+      setToast({
+        type: "error",
+        title: "Could Not Remove Photo",
+        message: extractApiErrorMessage(err),
+      });
+    },
+  });
+
   const draftMutation = useMutation({
     mutationFn: () => candidateApi.saveDraft(buildPayload()),
     onSuccess: (res) => {
@@ -208,7 +296,7 @@ export default function CandidateProfilePage() {
         message:
           res.message || "Your draft is saved—pick up right where you left off.",
       });
-      queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
+      invalidateProfileCaches();
     },
     onError: (err) => {
       setToast({
@@ -227,8 +315,7 @@ export default function CandidateProfilePage() {
         title: "Profile Published",
         message: "Your profile is live and visible to verified employers.",
       });
-      queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
-      queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+      invalidateProfileCaches();
     },
     onError: (err) => {
       setToast({
@@ -239,40 +326,144 @@ export default function CandidateProfilePage() {
     },
   });
 
+  const handleSaveDraftClick = () => {
+    if (isDraftCompletelyEmpty()) {
+      setToast({
+        type: "error",
+        title: "Empty Draft",
+        message:
+          "Your draft is empty. Please fill in at least one field before saving.",
+      });
+      return;
+    }
+    draftMutation.mutate();
+  };
+
+  const handlePhotoFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setToast({
+        type: "error",
+        title: "File Too Large",
+        message: "Please choose a PNG, JPG, or WEBP photo under 2 MB.",
+      });
+      return;
+    }
+    photoUploadMutation.mutate(file);
+    e.target.value = "";
+  };
+
   const profile = profileQuery.data;
+  const completenessScore = profile?.completeness_score ?? 0;
+  const initials = (fullName || profile?.full_name || "U")
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <CandidateShell>
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
       <div className="animate-auth-enter space-y-5">
-        {/* Top Profile Header */}
+        {/* Top Profile Header + Top-Placed CV Sync Button (MoM #7, #8, #16) */}
         <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-xl font-semibold text-[#041E42] sm:text-2xl">
-                My Profile
-              </h2>
-              {profile && (
-                <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-3 py-0.5 text-xs font-medium text-[#9A6F26]">
-                  {profile.completeness_score}% Complete
-                </span>
+          <div className="flex items-center gap-4">
+            {/* Profile Photo Avatar + Upload Trigger */}
+            <div className="relative shrink-0">
+              {profile?.photo_url ? (
+                <img
+                  src={profile.photo_url}
+                  alt={fullName || "Candidate Photo"}
+                  className="h-16 w-16 rounded-2xl border-2 border-[#C69749] object-cover shadow-xs"
+                />
+              ) : (
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#C69749]/60 bg-[#041E42] text-lg font-bold text-[#C69749]">
+                  {initials}
+                </div>
               )}
+              <button
+                type="button"
+                disabled={photoUploadMutation.isPending}
+                onClick={() => photoInputRef.current?.click()}
+                title="Upload or change profile photo"
+                className="absolute -right-1.5 -bottom-1.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white bg-[#041E42] text-[#C69749] shadow-md transition-transform hover:scale-105"
+              >
+                {photoUploadMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Camera className="h-3.5 w-3.5" />
+                )}
+              </button>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handlePhotoFileSelected}
+                className="hidden"
+              />
             </div>
-            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              {profile?.profile_status === "ACTIVE"
-                ? "Active Profile · Visible to verified hiring teams"
-                : "Draft · Employers can see your profile after you publish it."}
-            </p>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-xl font-semibold text-[#041E42] sm:text-2xl">
+                  My Profile
+                </h2>
+                {/* MoM #7: Hide progress indicator if 0% */}
+                {profile && completenessScore > 0 && (
+                  <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-3 py-0.5 text-xs font-semibold text-[#9A6F26]">
+                    {completenessScore}% Complete
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                {profile?.profile_status === "ACTIVE"
+                  ? "Active Profile · Visible to verified hiring teams"
+                  : "Draft · Employers can see your profile after you publish it."}
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="cursor-pointer font-semibold text-[#9A6F26] hover:underline"
+                >
+                  {profile?.photo_url ? "Change Photo" : "Upload Photo (PNG/JPG, max 2 MB)"}
+                </button>
+                {profile?.photo_url && (
+                  <button
+                    type="button"
+                    disabled={photoRemoveMutation.isPending}
+                    onClick={() => photoRemoveMutation.mutate()}
+                    className="inline-flex cursor-pointer items-center gap-1 font-medium text-red-600 hover:underline"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Remove</span>
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
-          <Link
-            href="/candidate/cv-tools"
-            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:w-auto sm:text-sm"
-          >
-            <FileCheck2 className="h-4 w-4 text-[#B28336]" />
-            <span>Upload CV</span>
-          </Link>
+          {/* Top Action Bar: CV Sync + Upload CV (MoM #6 & #8) */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Link
+              href="/candidate/cv-tools#sync"
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white shadow-[0_2px_0_0_#021126] transition-all hover:-translate-y-0.5 hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
+            >
+              <RefreshCw className="h-4 w-4 text-[#C69749]" />
+              <span>Sync CV with Profile</span>
+            </Link>
+
+            <Link
+              href="/candidate/cv-tools"
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:w-auto sm:text-sm"
+            >
+              <FileCheck2 className="h-4 w-4 text-[#B28336]" />
+              <span>{profile?.cv?.has_cv ? "Manage Resume" : "Upload CV"}</span>
+            </Link>
+          </div>
         </div>
 
         {profileQuery.isLoading ? (
@@ -365,7 +556,7 @@ export default function CandidateProfilePage() {
                   </Link>{" "}
                   and{" "}
                   <Link
-                    href="/privacy"
+                    href="/privacy-policy"
                     className="font-medium text-[#041E42] underline"
                   >
                     Privacy Policy
@@ -378,7 +569,7 @@ export default function CandidateProfilePage() {
                 <button
                   type="button"
                   disabled={draftMutation.isPending || publishMutation.isPending}
-                  onClick={() => draftMutation.mutate()}
+                  onClick={handleSaveDraftClick}
                   className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-6 py-2.5 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {draftMutation.isPending ? (

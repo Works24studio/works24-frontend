@@ -3,16 +3,22 @@ import type {
   CandidateEngagementSummary,
   CandidateFormOptions,
   CandidateProfileSelf,
-  CvQualityScoreResponse,
-  CvSyncComparisonResponse,
 } from "@/types/candidate";
+import type {
+  CvQualityScoreResponse,
+  CvSyncApplyPayload,
+  CvSyncApplyResponse,
+  CvSyncComparisonResponse,
+} from "@/types/cv-tools";
 
 export interface CandidateApplicationItem {
   application_id: string;
   status: string;
   applied_at: string;
   job: {
-    id: string;
+    id?: string;
+    job_id?: string;
+    slug?: string;
     job_title: string;
     hiring_organisation_display: string;
     job_location?: string | null;
@@ -80,6 +86,28 @@ export const candidateApi = {
       realm: "platform",
     }),
 
+  uploadPhoto: (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return apiRequest<{
+      photo_url: string;
+      message: string;
+    }>("/platform/candidate/photo", {
+      method: "POST",
+      body: formData,
+      realm: "platform",
+    });
+  },
+
+  removePhoto: () =>
+    apiRequest<{
+      photo_url: null;
+      message: string;
+    }>("/platform/candidate/photo", {
+      method: "DELETE",
+      realm: "platform",
+    }),
+
   uploadCv: (file: File) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -125,7 +153,6 @@ export const candidateApi = {
       }
     ),
 
-  // CV Intelligence & 100-Pt Sync
   getCvQualityScore: (forceReparse = false) =>
     apiRequest<CvQualityScoreResponse>(
       `/platform/cv-tools/quality?force_reparse=${forceReparse}`,
@@ -143,28 +170,8 @@ export const candidateApi = {
       redirectGuestOn401: true,
     }),
 
-  applyCvSyncChanges: (payload: {
-    accept_all_cv_updates?: boolean;
-    use_cv_full_name?: boolean;
-    add_skills?: string[];
-    experience_decisions?: Array<{
-      action: "USE_CV" | "KEEP_PROFILE" | "ADD_FROM_CV";
-      profile_experience_id?: string | null;
-      cv_index?: number | null;
-    }>;
-    education_decisions?: Array<{
-      action: "USE_CV" | "KEEP_PROFILE" | "ADD_FROM_CV";
-      profile_education_id?: string | null;
-      cv_index?: number | null;
-    }>;
-  }) =>
-    apiRequest<{
-      message: string;
-      completeness_score: number;
-      total_experience_months: number;
-      cv_quality_score: number | null;
-      cv_match_score: number | null;
-    }>("/platform/cv-tools/sync/apply", {
+  applyCvSyncChanges: (payload: CvSyncApplyPayload) =>
+    apiRequest<CvSyncApplyResponse>("/platform/cv-tools/sync/apply", {
       method: "POST",
       body: payload,
       realm: "platform",

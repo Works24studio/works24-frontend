@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Eye,
   FileCheck2,
+  FileSpreadsheet,
   Headphones,
   Home,
   LayoutDashboard,
@@ -38,7 +39,7 @@ interface CandidateNavItem {
 const NAV_ITEMS: CandidateNavItem[] = [
   {
     href: "/candidate/home",
-    label: "Dashbord",
+    label: "Dashboard",
     shortLabel: "Home",
     section: "workspace",
     icon: LayoutDashboard,
@@ -52,8 +53,8 @@ const NAV_ITEMS: CandidateNavItem[] = [
   },
   {
     href: "/candidate/cv-tools",
-    label: "CV Tools",
-    shortLabel: "CV Pulse",
+    label: "CV Tools & Sync",
+    shortLabel: "CV Sync",
     section: "workspace",
     icon: FileCheck2,
   },
@@ -65,6 +66,13 @@ const NAV_ITEMS: CandidateNavItem[] = [
     icon: Briefcase,
   },
   {
+    href: "/candidate/reports",
+    label: "Report Generation",
+    shortLabel: "Reports",
+    section: "workspace",
+    icon: FileSpreadsheet,
+  },
+  {
     href: "/jobs",
     label: "Browse Jobs",
     shortLabel: "Jobs",
@@ -74,7 +82,7 @@ const NAV_ITEMS: CandidateNavItem[] = [
   {
     href: "/candidate/ai-match",
     label: "AI Match Jobs",
-    shortLabel: "Ai Jobs",
+    shortLabel: "AI Jobs",
     section: "discovery",
     icon: OrbitIcon,
   },
@@ -189,7 +197,6 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
           {renderGroup("Discovery & Settings", discoveryLinks)}
         </div>
 
-        {/* Bottom Profile & Sign Out Card */}
         <div className="border-t border-white/10 pt-3">
           {!isCollapsed && platformUser && (
             <div className="mb-2.5 rounded-xl bg-white/[0.07] px-3 py-2.5">
@@ -221,13 +228,11 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
   return (
     <CandidateGuard>
       <div className="flex min-h-dvh w-full bg-[#F4F6FA] text-[#041E42]">
-        {/* Persistent Corporate Left Sidebar (Desktop) */}
         <aside
           className={`sticky top-0 hidden h-dvh shrink-0 flex-col bg-[#041E42] text-white transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
             collapsed ? "w-[78px]" : "w-64"
           }`}
         >
-          {/* Brand Header */}
           <div
             className={`flex h-16 items-center border-b border-white/10 px-3 ${
               collapsed ? "justify-center" : "justify-between gap-2"
@@ -242,16 +247,16 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
                   <Image
                     src="/images/logo.png"
                     alt="Works24"
-                    width={136}
-                    height={38}
-                    className="h-5.5 w-auto object-contain"
+                    width={152}
+                    height={42}
+                    className="h-6.5 w-auto object-contain"
                     priority
                   />
                 </Link>
                 <Link
                   href="/"
                   title="Main Home Page"
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#C69749]/60 bg-white/10 px-2.5 text-xs font-medium text-white transition-colors"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#C69749]/60 bg-white/10 px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
                 >
                   <Home className="h-3.5 w-3.5 text-[#C69749]" />
                   <span>Home</span>
@@ -276,7 +281,6 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
           {renderSidebarLinks(collapsed)}
         </aside>
 
-        {/* Mobile Slide-Over Drawer */}
         {mobileDrawerOpen && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div
@@ -293,9 +297,9 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
                     <Image
                       src="/images/logo.png"
                       alt="Works24"
-                      width={136}
-                      height={38}
-                      className="h-5.5 w-auto object-contain"
+                      width={152}
+                      height={42}
+                      className="h-6.5 w-auto object-contain"
                     />
                   </Link>
                   <Link
@@ -320,9 +324,7 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* Right Workspace Area */}
         <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-8">
-          {/* Sticky Top Workspace Header */}
           <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button
@@ -355,13 +357,11 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          {/* Main Content Container */}
           <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 pt-5 sm:px-6 sm:pt-6 lg:px-8">
             {children}
           </main>
         </div>
 
-        {/* Mobile Bottom Tab Bar */}
         <nav
           aria-label="Candidate mobile navigation"
           className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white px-1 py-1.5 shadow-[0_-4px_16px_rgba(4,30,66,0.06)] lg:hidden"

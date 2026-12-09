@@ -66,11 +66,46 @@ function isJwtExpired(token: string): boolean {
     );
     const payload = JSON.parse(atob(padded)) as { exp?: number };
     if (typeof payload.exp !== "number") return false;
-    // Refresh 15 seconds ahead of actual expiry
     return Date.now() >= payload.exp * 1000 - 15_000;
   } catch {
     return false;
   }
+}
+
+function resolvePersistedCompanyId(): string | null {
+  const store = useAuthStore.getState();
+  const direct =
+    store.activeCompanyId ??
+    store.getActiveCompany()?.company_id ??
+    store.platformUser?.active_company_id ??
+    store.platformUser?.companies?.[0]?.company_id;
+  if (direct) return direct;
+
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("w24_master_auth_state");
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          state?: {
+            activeCompanyId?: string | null;
+            platformUser?: {
+              active_company_id?: string | null;
+              companies?: Array<{ company_id: string }>;
+            };
+          };
+        };
+        return (
+          parsed.state?.activeCompanyId ??
+          parsed.state?.platformUser?.active_company_id ??
+          parsed.state?.platformUser?.companies?.[0]?.company_id ??
+          null
+        );
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 let platformRefreshPromise: Promise<string | null> | null = null;
@@ -195,8 +230,6 @@ export async function apiRequest<T>(
     );
   };
 
-  // Pre-flight refresh: prevents optional-auth endpoints (like /public/jobs)
-  // from silently falling back to guest state when an access token is expired
   let preflightToken: string | undefined;
   if (!skipAuth && !isAuthEndpoint) {
     const existingToken = getStoredAccessToken();
@@ -211,7 +244,10 @@ export async function apiRequest<T>(
   const buildHeaders = (overrideAccessToken?: string): Headers => {
     const headers = new Headers(customHeaders);
 
-    if (!(body instanceof FormData) && !headers.has("Content-Type")) {
+    // Never force Content-Type on FormData so the browser sets the multipart boundary
+    if (body instanceof FormData) {
+      headers.delete("Content-Type");
+    } else if (!headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
 
@@ -222,12 +258,8 @@ export async function apiRequest<T>(
       }
     }
 
-    // Matches backend require_company_permission(..., Header(alias="X-Company-ID"))
     if (realm === "platform" && endpoint.startsWith("/platform/employer")) {
-      const companyId =
-        companyIdOverride ??
-        store.activeCompanyId ??
-        store.getActiveCompany()?.company_id;
+      const companyId = companyIdOverride ?? resolvePersistedCompanyId();
       if (companyId) {
         headers.set("X-Company-ID", companyId);
       }
@@ -282,6 +314,15 @@ export async function apiRequest<T>(
       errorPayload,
       `Request failed with status ${response.status}`
     );
+
+    if (parsed.code === "ACCOUNT_SUSPENDED" && !isAuthEndpoint) {
+      if (realm === "admin") {
+        store.clearAdminSession();
+      } else {
+        store.clearPlatformSession();
+      }
+    }
+
     throw new ApiClientError(
       parsed.message,
       response.status,

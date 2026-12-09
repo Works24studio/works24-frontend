@@ -23,12 +23,48 @@ import {
 } from "@/lib/api/candidate-engagement";
 import { extractApiErrorMessage } from "@/lib/api/client";
 
-const STAGE_STEPS: { key: ApplicationStatus; label: string; short: string }[] = [
-  { key: "APPLIED", label: "Applied", short: "Applied" },
-  { key: "VIEWED", label: "Viewed", short: "Viewed" },
-  { key: "SHORTLISTED", label: "Shortlisted", short: "Shortlist" },
-  { key: "INTERVIEW_SCHEDULED", label: "Interview", short: "Interview" },
-  { key: "OFFERED", label: "Offered / Hired", short: "Offer" },
+const STAGE_STEPS: {
+  key: ApplicationStatus;
+  label: string;
+  short: string;
+  barActiveClass: string;
+  wordActiveClass: string;
+}[] = [
+  {
+    key: "APPLIED",
+    label: "Applied",
+    short: "Applied",
+    barActiveClass: "bg-[#041E42]",
+    wordActiveClass: "text-[#041E42] font-semibold",
+  },
+  {
+    key: "VIEWED",
+    label: "Viewed",
+    short: "Viewed",
+    barActiveClass: "bg-sky-600",
+    wordActiveClass: "text-sky-700 font-semibold",
+  },
+  {
+    key: "SHORTLISTED",
+    label: "Shortlisted",
+    short: "Shortlist",
+    barActiveClass: "bg-[#C69749]",
+    wordActiveClass: "text-[#9A6F26] font-semibold",
+  },
+  {
+    key: "INTERVIEW_SCHEDULED",
+    label: "Interview",
+    short: "Interview",
+    barActiveClass: "bg-indigo-600",
+    wordActiveClass: "text-indigo-700 font-semibold",
+  },
+  {
+    key: "OFFERED",
+    label: "Offered / Hired",
+    short: "Offer",
+    barActiveClass: "bg-emerald-600",
+    wordActiveClass: "text-emerald-700 font-semibold",
+  },
 ];
 
 const STATUS_BADGES: Record<ApplicationStatus, string> = {
@@ -170,6 +206,8 @@ export default function CandidateApplicationsPage() {
           <div className="space-y-3.5">
             {items.map((app) => {
               const currentStep = getStageIndex(app.status);
+              const activeStageMeta =
+                currentStep >= 0 ? STAGE_STEPS[currentStep] : null;
               const isTerminalNegative =
                 app.status === "REJECTED" || app.status === "WITHDRAWN";
               const canWithdraw = ![
@@ -238,17 +276,25 @@ export default function CandidateApplicationsPage() {
                     <div className="mt-5 grid grid-cols-5 gap-1.5 sm:gap-2.5">
                       {STAGE_STEPS.map((step, idx) => {
                         const completed = currentStep >= idx;
+                        const isCurrent = currentStep === idx;
+                        const barColorClass = completed
+                          ? activeStageMeta?.barActiveClass ||
+                            step.barActiveClass
+                          : "bg-slate-200";
+                        const wordColorClass = completed
+                          ? activeStageMeta?.wordActiveClass ||
+                            step.wordActiveClass
+                          : "text-slate-400 font-medium";
+
                         return (
                           <div key={step.key} className="space-y-1.5">
                             <div
-                              className={`h-2 rounded-full transition-colors duration-300 ${
-                                completed ? "bg-[#041E42]" : "bg-slate-200"
+                              className={`h-2 rounded-full transition-all duration-300 ${barColorClass} ${
+                                isCurrent ? "ring-2 ring-offset-1 ring-current/25" : ""
                               }`}
                             />
                             <p
-                              className={`truncate text-[11px] font-medium sm:text-xs ${
-                                completed ? "text-[#041E42]" : "text-slate-400"
-                              }`}
+                              className={`truncate text-[11px] transition-colors duration-300 sm:text-xs ${wordColorClass}`}
                             >
                               <span className="sm:hidden">{step.short}</span>
                               <span className="hidden sm:inline">

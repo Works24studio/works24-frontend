@@ -7,6 +7,7 @@ import {
   Briefcase,
   Building2,
   ChevronRight,
+  CreditCard,
   MapPin,
   Search,
   TrendingUp,
@@ -34,12 +35,12 @@ const QUICK_FILTERS = [
 ] as const;
 
 const POPULAR_ROLES = [
-  "Full Stack Developer",
-  "React & TypeScript",
-  "Python Developer",
-  "Data Analyst",
-  "Product Manager",
+  "Operations Manager",
+  "Financial Analyst",
+  "Sales Executive",
   "HR & Recruiter",
+  "Software Engineer",
+  "Customer Support Lead",
 ] as const;
 
 const POPULAR_CITIES = [
@@ -119,7 +120,6 @@ export function PublicSearchHero() {
     };
   }, []);
 
-  // Wire live job search preview to /public/jobs
   useEffect(() => {
     const trimmedQ = keyword.trim();
     const trimmedLoc = location.trim();
@@ -206,12 +206,8 @@ export function PublicSearchHero() {
 
   return (
     <section className="relative z-10 w-full">
-      <div className="mx-auto flex max-w-6xl flex-col items-center px-4 pt-12 pb-16 text-center sm:px-6 sm:pt-16 lg:px-8">
-        {/* Top Guarantee Pill */}
-
-
-        {/* Main Hero Headline */}
-        <h1 className="mt-5 max-w-3xl text-3xl font-semibold tracking-tight text-[#041E42] sm:text-5xl lg:text-[3.5rem] lg:leading-[1.12]">
+      <div className="mx-auto flex max-w-6xl flex-col items-center px-4 pt-10 pb-16 text-center sm:px-6 sm:pt-14 lg:px-8">
+        <h1 className="mt-4 max-w-3xl text-3xl font-semibold tracking-tight text-[#041E42] sm:text-5xl lg:text-[3.5rem] lg:leading-[1.12]">
           Work That <span className="text-[#C69749]">Fits You</span>
         </h1>
 
@@ -230,7 +226,6 @@ export function PublicSearchHero() {
             aria-label="Job search"
             className="w-full rounded-2xl border border-slate-200/95 bg-white p-2.5 shadow-[0_12px_36px_-10px_rgba(4,30,66,0.10)] transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:border-[#C69749] focus-within:shadow-[0_16px_44px_-10px_rgba(4,30,66,0.14)] md:flex md:items-center md:rounded-full md:py-2 md:pr-2 md:pl-6"
           >
-            {/* Role / Skill / Company */}
             <div className="flex h-11 min-w-0 flex-1 items-center gap-2.5 px-3 md:h-10 md:py-1">
               <Search className="h-4 w-4 shrink-0 text-slate-400" />
               <input
@@ -249,7 +244,6 @@ export function PublicSearchHero() {
 
             <div className="hidden h-6 w-px shrink-0 bg-slate-200 md:block" />
 
-            {/* Experience */}
             <div className="flex h-11 min-w-0 items-center gap-2 border-t border-slate-100 px-3 md:h-10 md:w-48 md:shrink-0 md:border-t-0 md:py-1">
               <Briefcase className="h-4 w-4 shrink-0 text-slate-400" />
               <select
@@ -269,7 +263,6 @@ export function PublicSearchHero() {
 
             <div className="hidden h-6 w-px shrink-0 bg-slate-200 md:block" />
 
-            {/* City / Remote */}
             <div className="flex h-11 min-w-0 items-center gap-2 border-t border-slate-100 px-3 md:h-10 md:w-52 md:shrink-0 md:border-t-0 md:py-1">
               <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
               <input
@@ -294,7 +287,6 @@ export function PublicSearchHero() {
             </button>
           </form>
 
-          {/* Live Search Results & Suggestions Dropdown */}
           {activeDropdown && (
             <div
               role="listbox"
@@ -331,7 +323,6 @@ export function PublicSearchHero() {
                     </div>
                   </div>
 
-                  {/* Live Published Jobs from Backend */}
                   <div className="border-t border-slate-100 pt-3">
                     <div className="flex items-center justify-between gap-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       <span>
@@ -414,40 +405,6 @@ export function PublicSearchHero() {
                       ))}
                     </div>
                   </div>
-
-                  {liveMatches.length > 0 && (
-                    <div className="border-t border-slate-100 pt-3">
-                      <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                        Open Roles in {location.trim() || "Top Cities"} (
-                        {liveTotalCount})
-                      </p>
-                      <div className="mt-2 divide-y divide-slate-100">
-                        {liveMatches.map((job) => (
-                          <button
-                            key={job.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveDropdown(null);
-                              router.push(`/jobs?job=${job.id}`);
-                            }}
-                            className="flex w-full cursor-pointer items-center justify-between gap-3 py-2 text-left transition hover:bg-[#F6F7F9] sm:rounded-xl sm:px-2"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-xs font-semibold text-[#041E42]">
-                                {job.job_title}
-                              </p>
-                              <p className="truncate text-[11px] text-slate-500">
-                                {job.hiring_organisation_display}
-                              </p>
-                            </div>
-                            <span className="shrink-0 whitespace-nowrap rounded-lg border border-[#C69749] bg-[#FBF7F0] px-2 py-0.5 text-[11px] font-semibold text-[#9A6F26] tabular-nums">
-                              {formatPayPill(job)}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -471,7 +428,7 @@ export function PublicSearchHero() {
           )}
         </div>
 
-        {/* Primary & Secondary Action Buttons */}
+        {/* MoM #14: Primary & Secondary Action Buttons + Public Pricing Plans Button */}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
@@ -489,6 +446,15 @@ export function PublicSearchHero() {
           >
             <span>AI Match Jobs</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => router.push("/pricing")}
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C69749] bg-[#FBF7F0] px-5 text-xs font-semibold text-[#9A6F26] transition-[color,background-color,transform] duration-200 hover:bg-[#C69749] hover:text-[#041E42] active:scale-[0.98] sm:text-sm"
+          >
+            <CreditCard className="h-4 w-4" />
+            <span>Pricing Plans</span>
+          </button>
         </div>
 
         {/* Quick Work-Mode & Role Pills */}
@@ -505,7 +471,7 @@ export function PublicSearchHero() {
           ))}
         </div>
 
-        {/* 4-Card Feature Strip Only */}
+        {/* 4-Card Feature Strip */}
         <div className="mt-10 w-full">
           <ToolFeatureCycleCard />
         </div>

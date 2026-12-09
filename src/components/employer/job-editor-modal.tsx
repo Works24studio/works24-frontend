@@ -308,16 +308,29 @@ export function JobEditorModal({
 
   const publishMutation = useMutation({
     mutationFn: () => {
-      const minVal = salaryMinLpa ? Number(salaryMinLpa) : null;
-      const maxVal = salaryMaxLpa ? Number(salaryMaxLpa) : null;
-      if (minVal !== null && maxVal !== null && minVal > maxVal) {
+      if (isAgency && !clientCompanyId) {
         throw new Error(
-          "Minimum salary (LPA) cannot exceed maximum salary (LPA)."
+          "Please select or add a client company before publishing."
         );
       }
       if (jobTitle.trim().length < 2) {
         throw new Error(
           "Please enter a clear job title (at least 2 characters)."
+        );
+      }
+      if (
+        (workplaceType === "ONSITE" || workplaceType === "HYBRID") &&
+        !jobLocation.trim()
+      ) {
+        throw new Error(
+          "Job location (city) is required for On-site and Hybrid roles."
+        );
+      }
+      const minVal = salaryMinLpa ? Number(salaryMinLpa) : null;
+      const maxVal = salaryMaxLpa ? Number(salaryMaxLpa) : null;
+      if (minVal !== null && maxVal !== null && minVal > maxVal) {
+        throw new Error(
+          "Minimum salary (LPA) cannot exceed maximum salary (LPA)."
         );
       }
       if (jobDescription.trim().length < 20) {
@@ -377,6 +390,26 @@ export function JobEditorModal({
       }
     }
     setStep(targetStep);
+  };
+
+  const handleSaveDraft = () => {
+    setLocalError(null);
+    const hasContent =
+      jobTitle.trim().length > 0 ||
+      jobLocation.trim().length > 0 ||
+      jobDescription.trim().length > 0 ||
+      skills.length > 0 ||
+      salaryMinLpa.trim().length > 0 ||
+      salaryMaxLpa.trim().length > 0 ||
+      qualification.trim().length > 0;
+
+    if (!hasContent) {
+      setLocalError(
+        "Your job draft is empty. Please enter at least a job title or description before saving."
+      );
+      return;
+    }
+    draftMutation.mutate();
   };
 
   const addSkill = () => {
@@ -593,7 +626,7 @@ export function JobEditorModal({
                     type="text"
                     value={jobTitle}
                     onChange={(e) => setJobTitle(e.target.value)}
-                    placeholder="e.g., Senior Backend Engineer (Python / FastAPI)"
+                    placeholder="e.g., Operations Manager, Sales Executive, Senior Engineer"
                     className={INPUT_CLASS}
                   />
                 </div>
@@ -617,7 +650,7 @@ export function JobEditorModal({
 
                 <div>
                   <label className="block text-xs font-medium text-slate-700">
-                    Workforce Track *
+                    Functional Track *
                   </label>
                   <select
                     value={workforceTrack}
@@ -784,7 +817,7 @@ export function JobEditorModal({
                         addSkill();
                       }
                     }}
-                    placeholder="Add skill (e.g., Python, PostgreSQL, Power BI)..."
+                    placeholder="Add skill (e.g., Financial Modeling, Python, CRM)..."
                     className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#041E42] placeholder:text-slate-400 focus:border-[#C69749] focus:outline-none"
                   />
                   <button
@@ -828,7 +861,7 @@ export function JobEditorModal({
                     type="text"
                     value={qualification}
                     onChange={(e) => setQualification(e.target.value)}
-                    placeholder="e.g., B.Tech / B.E / MCA"
+                    placeholder="e.g., Graduate / MBA / B.Tech"
                     className={INPUT_CLASS}
                   />
                 </div>
@@ -899,7 +932,7 @@ export function JobEditorModal({
                         addPerk();
                       }
                     }}
-                    placeholder="Add perk (e.g., ESOPs, Flexible Hours, Laptop Allowance)..."
+                    placeholder="Add perk (e.g., ESOPs, Flexible Hours, Medical Cover)..."
                     className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#041E42] placeholder:text-slate-400 focus:border-[#C69749] focus:outline-none"
                   />
                   <button
@@ -962,7 +995,7 @@ export function JobEditorModal({
                   rows={8}
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
-                  placeholder="Describe the role mission, day-to-day deliverables, technical or domain requirements, and what success looks like in the first 90 days..."
+                  placeholder="Describe the role mission, day-to-day deliverables, domain or technical requirements, and what success looks like in the first 90 days..."
                   className="mt-1.5 w-full rounded-2xl border border-slate-300 bg-white p-3.5 text-sm leading-relaxed text-[#041E42] placeholder:text-slate-400 transition-colors focus:border-[#C69749] focus:ring-2 focus:ring-[#C69749]/20 focus:outline-none"
                 />
               </div>
@@ -999,7 +1032,7 @@ export function JobEditorModal({
             <button
               type="button"
               disabled={busy}
-              onClick={() => draftMutation.mutate()}
+              onClick={handleSaveDraft}
               className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] disabled:opacity-50 sm:text-sm ${
                 step === 1 ? "col-span-2 sm:col-span-1" : ""
               }`}

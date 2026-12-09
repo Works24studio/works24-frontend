@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDownCircle, Loader2, RefreshCw } from "lucide-react";
 import { CandidateShell } from "@/components/shared/candidate-shell";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { CvUploadParsingStage } from "@/components/candidate/cv/cv-upload-parsing-stage";
@@ -56,6 +57,7 @@ export default function CandidateCvToolsPage() {
 
   const refreshAllCvQueries = () => {
     queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
+    queryClient.invalidateQueries({ queryKey: ["navbar-candidate-profile"] });
     queryClient.invalidateQueries({ queryKey: ["cv-pulse-quality"] });
     queryClient.invalidateQueries({ queryKey: ["cv-profile-sync"] });
     queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
@@ -147,7 +149,7 @@ export default function CandidateCvToolsPage() {
     onSuccess: (res) => {
       setToast({
         type: "success",
-        title: "Profile Updated",
+        title: "Profile Synced",
         message:
           res.message ||
           `Your profile is now ${res.completeness_score}% complete.`,
@@ -157,7 +159,7 @@ export default function CandidateCvToolsPage() {
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Update Failed",
+        title: "Sync Failed",
         message: extractApiErrorMessage(err),
       });
     },
@@ -186,6 +188,27 @@ export default function CandidateCvToolsPage() {
     }
   };
 
+  const handleQuickTopSync = () => {
+    if (!hasCv) {
+      setToast({
+        type: "error",
+        title: "No Resume Uploaded",
+        message: "Please upload your PDF or DOCX resume first to sync with your profile.",
+      });
+      return;
+    }
+    setHasTriggeredPulse(true);
+    if (syncQuery.data?.sync_report) {
+      applySyncMutation.mutate({ accept_all_cv_updates: true });
+    } else {
+      qualityQuery.refetch();
+      syncQuery.refetch();
+      setTimeout(() => {
+        document.getElementById("cv-sync-section")?.scrollIntoView({ behavior: "smooth" });
+      }, 200);
+    }
+  };
+
   const isProcessing =
     uploadMutation.isPending ||
     rescanMutation.isPending ||
@@ -197,6 +220,44 @@ export default function CandidateCvToolsPage() {
   return (
     <CandidateShell>
       <SideToast toast={toast} onClose={() => setToast(null)} />
+
+      {/* MoM #6 & #8: CV Sync Action Bar Placed at Top Section */}
+      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#C69749]/60 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div>
+          <h1 className="text-lg font-bold text-[#041E42] sm:text-xl">
+            Works24 Pulse &amp; CV–Profile Sync
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
+            Analyze your resume across any industry and sync verified updates directly to your profile.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!hasCv || applySyncMutation.isPending || isProcessing}
+            onClick={handleQuickTopSync}
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white shadow-[0_2px_0_0_#021126] transition-all hover:-translate-y-0.5 hover:bg-[#0A2E5C] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+          >
+            {applySyncMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin text-[#C69749]" />
+            ) : (
+              <RefreshCw className="h-4 w-4 text-[#C69749]" />
+            )}
+            <span>Sync CV to Profile</span>
+          </button>
+
+          {syncUnlocked && (
+            <a
+              href="#cv-sync-section"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3.5 py-2 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
+            >
+              <ArrowDownCircle className="h-4 w-4" />
+              <span>Review Comparison</span>
+            </a>
+          )}
+        </div>
+      </div>
 
       <div className="relative space-y-6 before:hidden before:sm:block before:sm:absolute before:sm:top-8 before:sm:bottom-8 before:sm:left-[35px] before:sm:w-0.5 before:sm:bg-gradient-to-b before:sm:from-[#041E42] before:sm:via-[#C69749] before:sm:to-slate-200">
         <CvUploadParsingStage
@@ -236,15 +297,17 @@ export default function CandidateCvToolsPage() {
           onDownloadPdf={handleDownloadPdf}
         />
 
-        <CvSyncDiffStage
-          unlocked={syncUnlocked}
-          syncData={syncQuery.data}
-          isLoading={syncQuery.isFetching}
-          isApplying={applySyncMutation.isPending}
-          onApplySync={(payload: CvSyncApplyPayload) =>
-            applySyncMutation.mutate(payload)
-          }
-        />
+        <div id="cv-sync-section">
+          <CvSyncDiffStage
+            unlocked={syncUnlocked}
+            syncData={syncQuery.data}
+            isLoading={syncQuery.isFetching}
+            isApplying={applySyncMutation.isPending}
+            onApplySync={(payload: CvSyncApplyPayload) =>
+              applySyncMutation.mutate(payload)
+            }
+          />
+        </div>
       </div>
     </CandidateShell>
   );

@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { AdminUser, CompanyWorkspaceItem, PlatformUser } from "@/types/auth";
+import type {
+  AdminUser,
+  CompanyWorkspaceItem,
+  PlatformPortal,
+  PlatformUser,
+} from "@/types/auth";
 
 export const TOKEN_STORAGE_KEYS = {
   PLATFORM_ACCESS: "w24_platform_access",
@@ -13,6 +18,7 @@ interface AuthState {
   platformAccessToken: string | null;
   platformRefreshToken: string | null;
   platformUser: PlatformUser | null;
+  activePortal: PlatformPortal;
   activeCompanyId: string | null;
 
   adminAccessToken: string | null;
@@ -23,9 +29,12 @@ interface AuthState {
     accessToken: string;
     refreshToken: string;
     user: PlatformUser;
+    primaryPortal?: PlatformPortal;
+    activeCompanyId?: string | null;
   }) => void;
   updatePlatformTokens: (accessToken: string, refreshToken: string) => void;
   setPlatformUser: (user: PlatformUser) => void;
+  setActivePortal: (portal: PlatformPortal) => void;
   setActiveCompanyId: (companyId: string | null) => void;
   setActiveCompany: (companyId: string | null) => void;
   clearPlatformSession: () => void;
@@ -47,26 +56,41 @@ export const useAuthStore = create<AuthState>()(
       platformAccessToken: null,
       platformRefreshToken: null,
       platformUser: null,
+      activePortal: "CANDIDATE",
       activeCompanyId: null,
 
       adminAccessToken: null,
       adminRefreshToken: null,
       adminUser: null,
 
-      setPlatformSession: ({ accessToken, refreshToken, user }) => {
+      setPlatformSession: ({
+        accessToken,
+        refreshToken,
+        user,
+        primaryPortal,
+        activeCompanyId,
+      }) => {
         if (typeof window !== "undefined") {
           localStorage.setItem(TOKEN_STORAGE_KEYS.PLATFORM_ACCESS, accessToken);
           localStorage.setItem(TOKEN_STORAGE_KEYS.PLATFORM_REFRESH, refreshToken);
         }
         const companies = user.companies ?? [];
-        const currentActive = get().activeCompanyId;
-        const stillValid = companies.some((c) => c.company_id === currentActive);
+        const resolvedPortal: PlatformPortal =
+          primaryPortal ??
+          user.primary_portal ??
+          (companies.length > 0 ? "EMPLOYER" : "CANDIDATE");
+
+        const candidateCompanyId =
+          activeCompanyId ?? user.active_company_id ?? get().activeCompanyId;
+        const stillValid = companies.some((c) => c.company_id === candidateCompanyId);
+
         set({
           platformAccessToken: accessToken,
           platformRefreshToken: refreshToken,
           platformUser: { ...user, companies },
+          activePortal: resolvedPortal,
           activeCompanyId: stillValid
-            ? currentActive
+            ? candidateCompanyId
             : companies[0]?.company_id ?? null,
         });
       },
@@ -90,8 +114,12 @@ export const useAuthStore = create<AuthState>()(
           platformUser: { ...user, companies },
           activeCompanyId: stillValid
             ? currentActive
-            : companies[0]?.company_id ?? null,
+            : user.active_company_id ?? companies[0]?.company_id ?? null,
         });
+      },
+
+      setActivePortal: (portal) => {
+        set({ activePortal: portal });
       },
 
       setActiveCompanyId: (companyId) => {
@@ -118,6 +146,7 @@ export const useAuthStore = create<AuthState>()(
           platformAccessToken: null,
           platformRefreshToken: null,
           platformUser: null,
+          activePortal: "CANDIDATE",
           activeCompanyId: null,
         });
       },
