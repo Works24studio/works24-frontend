@@ -161,7 +161,7 @@ export function ProfileExperienceSection({
                       onChange={(e) =>
                         updateExp(idx, { job_title: e.target.value })
                       }
-                      placeholder="e.g., Backend Engineer"
+                      placeholder="e.g., Frontend Engineer"
                       className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none"
                     />
                   </div>
@@ -353,7 +353,7 @@ export function ProfileExperienceSection({
                     onChange={(e) =>
                       updateExp(idx, { description: e.target.value })
                     }
-                    placeholder="e.g., Reduced API p95 latency by 38% and led a 4-engineer squad..."
+                    placeholder="e.g., 20% performance metrics..."
                     className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-[#041E42]"
                   />
                 </div>
@@ -427,7 +427,7 @@ export function ProfileExperienceSection({
                     onChange={(e) =>
                       updateProject(idx, { project_url: e.target.value })
                     }
-                    placeholder="Live / GitHub URL (optional)"
+                    placeholder="Live URL (optional)"
                     className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
                   />
                 </div>
@@ -437,7 +437,7 @@ export function ProfileExperienceSection({
                   onChange={(e) =>
                     updateProject(idx, { description: e.target.value })
                   }
-                  placeholder="Describe tech stack, problem solved, and measurable results..."
+                  placeholder="Describe problem solved, and measurable results..."
                   className="mt-3 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-[#041E42]"
                 />
               </div>

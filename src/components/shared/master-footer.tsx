@@ -13,6 +13,7 @@ const JOB_LINKS = [
 
 const LEGAL_LINKS = [
   { label: "About Us", href: "/about" },
+   { label: "Pricing", href: "/pricing" },
   { label: "Disclaimer", href: "/disclaimer" },
   { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Terms of Use", href: "/terms" },

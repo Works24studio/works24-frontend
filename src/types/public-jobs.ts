@@ -53,6 +53,8 @@ export interface PublicJobCard {
   application_deadline: string | null;
   is_accepting_applications: boolean;
   published_at: string | null;
+  is_saved?: boolean;
+  has_applied?: boolean;
 }
 
 export interface PublicJobSearchResponse {

@@ -1,6 +1,8 @@
 import { TOKEN_STORAGE_KEYS, useAuthStore } from "@/store/auth-store";
 import type { ApiErrorPayload, PortalRealm } from "@/types/auth";
 
+export { TOKEN_STORAGE_KEYS };
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   "https://works24-api.onrender.com/api/v1";
@@ -51,6 +53,24 @@ function parseBackendError(
   }
   if (payload.message) return { message: payload.message, code: payload.code };
   return { message: fallback, code: payload.code };
+}
+
+function isJwtExpired(token: string): boolean {
+  try {
+    const parts = token.split(".");
+    if (parts.length < 2) return false;
+    const base64 = parts[1].replaceAll("-", "+").replaceAll("_", "/");
+    const padded = base64.padEnd(
+      base64.length + ((4 - (base64.length % 4)) % 4),
+      "="
+    );
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    if (typeof payload.exp !== "number") return false;
+    // Refresh 15 seconds ahead of actual expiry
+    return Date.now() >= payload.exp * 1000 - 15_000;
+  } catch {
+    return false;
+  }
 }
 
 let platformRefreshPromise: Promise<string | null> | null = null;
@@ -150,6 +170,44 @@ export async function apiRequest<T>(
 
   const store = useAuthStore.getState();
 
+  const isAuthEndpoint =
+    endpoint.includes("/auth/login") ||
+    endpoint.includes("/auth/refresh") ||
+    endpoint.includes("/auth/register") ||
+    endpoint.includes("/auth/otp") ||
+    endpoint.includes("/auth/forgot-password") ||
+    endpoint.includes("/auth/reset-password");
+
+  const getStoredAccessToken = (): string | null => {
+    if (realm === "admin") {
+      return (
+        store.adminAccessToken ||
+        (typeof window !== "undefined"
+          ? localStorage.getItem(TOKEN_STORAGE_KEYS.ADMIN_ACCESS)
+          : null)
+      );
+    }
+    return (
+      store.platformAccessToken ||
+      (typeof window !== "undefined"
+        ? localStorage.getItem(TOKEN_STORAGE_KEYS.PLATFORM_ACCESS)
+        : null)
+    );
+  };
+
+  // Pre-flight refresh: prevents optional-auth endpoints (like /public/jobs)
+  // from silently falling back to guest state when an access token is expired
+  let preflightToken: string | undefined;
+  if (!skipAuth && !isAuthEndpoint) {
+    const existingToken = getStoredAccessToken();
+    if (existingToken && isJwtExpired(existingToken)) {
+      const refreshed = await refreshRealmToken(realm);
+      if (refreshed) {
+        preflightToken = refreshed;
+      }
+    }
+  }
+
   const buildHeaders = (overrideAccessToken?: string): Headers => {
     const headers = new Headers(customHeaders);
 
@@ -158,18 +216,7 @@ export async function apiRequest<T>(
     }
 
     if (!skipAuth) {
-      const token =
-        overrideAccessToken ??
-        (realm === "admin"
-          ? store.adminAccessToken ||
-            (typeof window !== "undefined"
-              ? localStorage.getItem(TOKEN_STORAGE_KEYS.ADMIN_ACCESS)
-              : null)
-          : store.platformAccessToken ||
-            (typeof window !== "undefined"
-              ? localStorage.getItem(TOKEN_STORAGE_KEYS.PLATFORM_ACCESS)
-              : null));
-
+      const token = overrideAccessToken ?? getStoredAccessToken();
       if (token) {
         headers.set("Authorization", `Bearer ${token}`);
       }
@@ -198,17 +245,9 @@ export async function apiRequest<T>(
 
   let response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...rest,
-    headers: buildHeaders(),
+    headers: buildHeaders(preflightToken),
     body: serializedBody,
   });
-
-  const isAuthEndpoint =
-    endpoint.includes("/auth/login") ||
-    endpoint.includes("/auth/refresh") ||
-    endpoint.includes("/auth/register") ||
-    endpoint.includes("/auth/otp") ||
-    endpoint.includes("/auth/forgot-password") ||
-    endpoint.includes("/auth/reset-password");
 
   if (response.status === 401 && !skipAuth && !isAuthEndpoint) {
     const newAccessToken = await refreshRealmToken(realm);

@@ -245,7 +245,7 @@ export function ProfileEducationSkills({
                 handleAddSkill();
               }
             }}
-            placeholder="Type a skill (e.g., Python, PostgreSQL, React, Power BI)..."
+            placeholder="Type a skill (e.g., Sales, Networking, Marketing, Python)..."
             className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
           <button

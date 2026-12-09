@@ -148,14 +148,14 @@ export function SideToast({
     <div
       role="status"
       aria-live={toast.type === "error" ? "assertive" : "polite"}
-      className="fixed right-4 bottom-20 left-4 z-50 flex justify-end sm:top-20 sm:right-6 sm:bottom-auto sm:left-auto sm:w-full sm:max-w-sm"
+      className="pointer-events-none fixed right-4 bottom-20 left-4 z-[120] flex justify-end sm:top-20 sm:right-6 sm:bottom-auto sm:left-auto sm:w-full sm:max-w-sm"
     >
       <div
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocus={() => setPaused(true)}
         onBlur={() => setPaused(false)}
-        className={`w-full overflow-hidden rounded-2xl border bg-white text-[#041E42] shadow-[0_14px_30px_-10px_rgba(4,30,66,0.18)] transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pointer-events-auto w-full overflow-hidden rounded-2xl border bg-white text-[#041E42] shadow-[0_14px_30px_-10px_rgba(4,30,66,0.22)] transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           config.cardBorder
         } ${
           visible

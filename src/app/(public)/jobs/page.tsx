@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,28 +18,30 @@ import {
 import { Navbar } from "@/components/shared/navbar";
 import { JobCard } from "@/components/shared/job-card";
 import { JobDetailModal } from "@/components/shared/job-detail-modal";
+import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { useGuestAuthGate } from "@/components/shared/route-guards";
-import { publicJobsApi } from "@/lib/api/public-jobs";
-import { useAuthStore } from "@/store/auth-store";
+import { candidateJobActionsApi, publicJobsApi } from "@/lib/api/jobs";
+import { candidateEngagementApi } from "@/lib/api/candidate-engagement";
+import { candidateApplicationsApi } from "@/lib/api/candidate";
+import { extractApiErrorMessage } from "@/lib/api/client";
+import { TOKEN_STORAGE_KEYS, useAuthStore } from "@/store/auth-store";
 import type {
-  AiMatchedJobCard,
-  PublicEmploymentType,
-  PublicExperienceRange,
+  EmploymentType,
+  ExperienceRange,
   PublicJobCard,
-  PublicWorkplaceType,
-} from "@/types/public-jobs";
-import type { PublicJobCard as SharedJobCardType } from "@/types/jobs";
+  WorkplaceType,
+} from "@/types/jobs";
 import { MasterFooter } from "@/components/shared/master-footer";
 
 const PAGE_SIZE = 10;
 
-const WORKPLACE_OPTIONS: { label: string; value: PublicWorkplaceType }[] = [
+const WORKPLACE_OPTIONS: { label: string; value: WorkplaceType }[] = [
   { label: "On-site", value: "ONSITE" },
   { label: "Hybrid", value: "HYBRID" },
   { label: "Remote", value: "REMOTE" },
 ];
 
-const EXPERIENCE_OPTIONS: { label: string; value: PublicExperienceRange }[] = [
+const EXPERIENCE_OPTIONS: { label: string; value: ExperienceRange }[] = [
   { label: "Fresher (0 yrs)", value: "FRESHER" },
   { label: "0 – 1 Years", value: "0_1" },
   { label: "1 – 3 Years", value: "1_3" },
@@ -48,7 +50,7 @@ const EXPERIENCE_OPTIONS: { label: string; value: PublicExperienceRange }[] = [
   { label: "10+ Years", value: "10_PLUS" },
 ];
 
-const EMPLOYMENT_OPTIONS: { label: string; value: PublicEmploymentType }[] = [
+const EMPLOYMENT_OPTIONS: { label: string; value: EmploymentType }[] = [
   { label: "Full-Time", value: "FULL_TIME" },
   { label: "Part-Time", value: "PART_TIME" },
   { label: "Contract", value: "CONTRACT" },
@@ -66,33 +68,6 @@ const DEPARTMENT_OPTIONS = [
   "Other",
 ] as const;
 
-function toSharedJobCard(
-  job: PublicJobCard | AiMatchedJobCard
-): SharedJobCardType {
-  const matchedJob = job as AiMatchedJobCard;
-  return {
-    ...job,
-    company_logo_url: job.company_logo_url ?? undefined,
-    job_location: job.job_location ?? undefined,
-    remote_location_restriction: job.remote_location_restriction ?? undefined,
-    educational_qualification: job.educational_qualification ?? undefined,
-    max_notice_period: job.max_notice_period ?? undefined,
-    salary_min_lpa: job.salary_min_lpa ?? undefined,
-    salary_max_lpa: job.salary_max_lpa ?? undefined,
-    working_days: job.working_days ?? undefined,
-    work_shift: job.work_shift ?? undefined,
-    published_at: job.published_at ?? undefined,
-    ai_match: matchedJob.ai_match
-      ? {
-          match_score: matchedJob.ai_match.match_score,
-          reasons: matchedJob.ai_match.matched_skills ?? [],
-          matched_skills: matchedJob.ai_match.matched_skills ?? [],
-          missing_skills: matchedJob.ai_match.missing_skills ?? [],
-        }
-      : undefined,
-  };
-}
-
 function JobsDirectoryContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -100,7 +75,7 @@ function JobsDirectoryContent() {
   const gateGuest = useGuestAuthGate();
 
   const platformUser = useAuthStore((s) => s.platformUser);
-  const isCandidate = Boolean(platformUser?.global_roles?.includes("CANDIDATE"));
+  const platformAccessToken = useAuthStore((s) => s.platformAccessToken);
 
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<"ALL" | "MATCHED">(
@@ -110,17 +85,15 @@ function JobsDirectoryContent() {
   const [location, setLocation] = useState(
     searchParams.get("location") ?? searchParams.get("city") ?? ""
   );
-  const [workplaceType, setWorkplaceType] = useState<PublicWorkplaceType | "">(
-    (searchParams.get("workplace_type") as PublicWorkplaceType | null) ?? ""
+  const [workplaceType, setWorkplaceType] = useState<WorkplaceType | "">(
+    (searchParams.get("workplace_type") as WorkplaceType | null) ?? ""
   );
-  const [experienceRange, setExperienceRange] = useState<
-    PublicExperienceRange | ""
-  >(
-    (searchParams.get("experience_range") as PublicExperienceRange | null) ?? ""
+  const [experienceRange, setExperienceRange] = useState<ExperienceRange | "">(
+    (searchParams.get("experience_range") as ExperienceRange | null) ?? ""
   );
-  const [employmentType, setEmploymentType] = useState<
-    PublicEmploymentType | ""
-  >((searchParams.get("employment_type") as PublicEmploymentType | null) ?? "");
+  const [employmentType, setEmploymentType] = useState<EmploymentType | "">(
+    (searchParams.get("employment_type") as EmploymentType | null) ?? ""
+  );
   const [department, setDepartment] = useState(
     searchParams.get("department") ?? ""
   );
@@ -132,10 +105,32 @@ function JobsDirectoryContent() {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(
     searchParams.get("job")
   );
+  const [optimisticSavedMap, setOptimisticSavedMap] = useState<
+    Record<string, boolean>
+  >({});
+  const [optimisticAppliedIds, setOptimisticAppliedIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [savingJobId, setSavingJobId] = useState<string | null>(null);
+  const [toast, setToast] = useState<SideToastState | null>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Synchronous session check so F5 refresh never misses auth before Zustand rehydrates
+  const hasStoredToken =
+    typeof window !== "undefined" &&
+    Boolean(localStorage.getItem(TOKEN_STORAGE_KEYS.PLATFORM_ACCESS));
+
+  const hasAuthSession = Boolean(
+    platformAccessToken || platformUser || hasStoredToken
+  );
+
+  const isCandidate = Boolean(
+    platformUser?.global_roles?.includes("CANDIDATE") ||
+      (hasStoredToken && !platformUser)
+  );
 
   useEffect(() => {
     if (!mobileFiltersOpen) return;
@@ -186,6 +181,7 @@ function JobsDirectoryContent() {
     window.history.replaceState(null, "", qs ? `/jobs?${qs}` : "/jobs");
   };
 
+  // 1. Public / Authenticated Jobs Search
   const publicSearchQuery = useQuery({
     queryKey: [
       "public-jobs",
@@ -197,45 +193,155 @@ function JobsDirectoryContent() {
       department,
       minSalaryLpa,
       pageIndex,
+      hasAuthSession,
     ],
-    queryFn: ({ signal }) =>
-      publicJobsApi.browseJobs(
-        {
-          q: keyword.trim() || undefined,
-          location: location.trim() || undefined,
-          workplace_type: workplaceType || undefined,
-          experience_range: experienceRange || undefined,
-          employment_type: employmentType || undefined,
-          department: department || undefined,
-          min_salary_lpa: minSalaryLpa ? Number(minSalaryLpa) : undefined,
-          limit: PAGE_SIZE,
-          offset: pageIndex * PAGE_SIZE,
-        },
-        signal
-      ),
+    queryFn: () =>
+      publicJobsApi.searchJobs({
+        q: keyword.trim() || undefined,
+        location: location.trim() || undefined,
+        workplace_type: workplaceType || undefined,
+        experience_range: experienceRange || undefined,
+        employment_type: employmentType || undefined,
+        department: department || undefined,
+        min_salary_lpa: minSalaryLpa ? Number(minSalaryLpa) : undefined,
+        limit: PAGE_SIZE,
+        offset: pageIndex * PAGE_SIZE,
+      }),
     enabled: activeTab === "ALL",
-    staleTime: 20_000,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
+  // 2. AI Matched Jobs
   const matchedJobsQuery = useQuery({
-    queryKey: ["candidate-matched-jobs"],
-    queryFn: () => publicJobsApi.getAiMatchedJobs(20),
+    queryKey: ["candidate-matched-jobs", hasAuthSession],
+    queryFn: () => candidateJobActionsApi.getAiMatchedJobs(20),
     enabled: activeTab === "MATCHED" && isCandidate,
-    staleTime: 25_000,
+    staleTime: 15_000,
   });
 
+  // 3. Authoritative Saved & Applied IDs for Logged-In Candidate (Survives F5 Refresh)
+  const candidateSavedQuery = useQuery({
+    queryKey: ["candidate-saved-jobs", hasAuthSession],
+    queryFn: () => candidateEngagementApi.listSavedJobs(),
+    enabled: hasAuthSession && isCandidate,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+
+  const candidateAppsQuery = useQuery({
+    queryKey: ["candidate-applications-ids", hasAuthSession],
+    queryFn: () => candidateApplicationsApi.listMyApplications(undefined, 100, 0),
+    enabled: hasAuthSession && isCandidate,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+
+  const authoritativeSavedSet = useMemo(() => {
+    const set = new Set<string>();
+    (candidateSavedQuery.data?.items ?? []).forEach((s) => {
+      const rawJob = s.job as { id?: string; job_id?: string } | undefined;
+      const resolvedId = rawJob?.id || rawJob?.job_id;
+      if (resolvedId) set.add(String(resolvedId));
+    });
+    return set;
+  }, [candidateSavedQuery.data]);
+
+  const authoritativeAppliedSet = useMemo(() => {
+    const set = new Set<string>();
+    (candidateAppsQuery.data?.items ?? []).forEach((a) => {
+      const rawJob = a.job as { id?: string; job_id?: string } | undefined;
+      const resolvedId = rawJob?.id || rawJob?.job_id;
+      if (resolvedId && a.status !== "WITHDRAWN") {
+        set.add(String(resolvedId));
+      }
+    });
+    return set;
+  }, [candidateAppsQuery.data]);
+
+  const hydrateJob = (job: PublicJobCard): PublicJobCard => {
+    const idStr = String(job.id);
+    const resolvedSaved =
+      idStr in optimisticSavedMap
+        ? optimisticSavedMap[idStr]
+        : Boolean(job.is_saved || authoritativeSavedSet.has(idStr));
+
+    const resolvedApplied = Boolean(
+      job.has_applied ||
+        authoritativeAppliedSet.has(idStr) ||
+        optimisticAppliedIds.has(idStr)
+    );
+
+    return {
+      ...job,
+      is_saved: resolvedSaved,
+      has_applied: resolvedApplied,
+    };
+  };
+
+  // Toggle Save Mutation with Instant Visual Animation & Toast
   const saveMutation = useMutation({
-    mutationFn: (jobId: string) => publicJobsApi.toggleSaveJob(jobId),
-    onSuccess: () => {
+    mutationFn: async ({
+      jobId,
+      currentlySaved,
+    }: {
+      jobId: string;
+      currentlySaved: boolean;
+    }) => {
+      setSavingJobId(jobId);
+      return candidateJobActionsApi.toggleSaveJob(jobId, currentlySaved);
+    },
+    onMutate: ({ jobId, currentlySaved }) => {
+      setOptimisticSavedMap((prev) => ({
+        ...prev,
+        [jobId]: !currentlySaved,
+      }));
+    },
+    onSuccess: (res, { jobId }) => {
+      setOptimisticSavedMap((prev) => ({
+        ...prev,
+        [jobId]: res.is_saved,
+      }));
       queryClient.invalidateQueries({ queryKey: ["public-jobs"] });
       queryClient.invalidateQueries({ queryKey: ["candidate-matched-jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["candidate-saved-jobs"] });
+      queryClient.invalidateQueries({
+        queryKey: ["candidate-engagement-summary"],
+      });
+      setToast({
+        type: "success",
+        title: res.is_saved ? "Saved to Bookmarks" : "Removed from Saved Jobs",
+        message: res.is_saved
+          ? "Role saved! View all bookmarks in Saved Jobs."
+          : "Role removed from your saved jobs list.",
+      });
     },
+    onError: (err, { jobId, currentlySaved }) => {
+      setOptimisticSavedMap((prev) => ({
+        ...prev,
+        [jobId]: currentlySaved,
+      }));
+      setToast({
+        type: "error",
+        title: "Could Not Update Bookmark",
+        message: extractApiErrorMessage(err),
+      });
+    },
+    onSettled: () => setSavingJobId(null),
   });
 
-  const handleSaveClick = (job: { id: string }) => {
+  const handleSaveClick = (job: PublicJobCard) => {
     gateGuest(() => {
-      saveMutation.mutate(job.id);
+      saveMutation.mutate({
+        jobId: job.id,
+        currentlySaved: Boolean(job.is_saved),
+      });
     });
+  };
+
+  const handleJobApplied = (jobId: string) => {
+    setOptimisticAppliedIds((prev) => new Set(prev).add(String(jobId)));
+    queryClient.invalidateQueries({ queryKey: ["candidate-applications-ids"] });
   };
 
   const resetAllFilters = () => {
@@ -314,7 +420,7 @@ function JobsDirectoryContent() {
         <select
           value={experienceRange}
           onChange={(e) => {
-            const val = (e.target.value || "") as PublicExperienceRange | "";
+            const val = (e.target.value || "") as ExperienceRange | "";
             setExperienceRange(val);
             setPageIndex(0);
             syncUrlParams({ experience_range: val });
@@ -339,12 +445,11 @@ function JobsDirectoryContent() {
             const active = employmentType === opt.value;
             return (
               <button
+                suppressHydrationWarning
                 key={opt.value}
                 type="button"
                 onClick={() => {
-                  const nextVal: PublicEmploymentType | "" = active
-                    ? ""
-                    : opt.value;
+                  const nextVal: EmploymentType | "" = active ? "" : opt.value;
                   setEmploymentType(nextVal);
                   setPageIndex(0);
                   syncUrlParams({ employment_type: nextVal });
@@ -410,6 +515,7 @@ function JobsDirectoryContent() {
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#041E42]">
+      <SideToast toast={toast} onClose={() => setToast(null)} />
       <Navbar />
 
       <section className="border-b border-slate-200 bg-white py-5">
@@ -537,10 +643,10 @@ function JobsDirectoryContent() {
                     {publicSearchQuery.data.items.map((job) => (
                       <JobCard
                         key={job.id}
-                        job={toSharedJobCard(job)}
+                        job={hydrateJob(job)}
                         onSelectJob={openJobPopup}
                         onToggleSave={handleSaveClick}
-                        isSaving={saveMutation.isPending}
+                        isSaving={savingJobId === job.id}
                       />
                     ))}
                   </div>
@@ -620,10 +726,10 @@ function JobsDirectoryContent() {
                 {matchedJobsQuery.data.items.map((job) => (
                   <JobCard
                     key={job.id}
-                    job={toSharedJobCard(job)}
+                    job={hydrateJob(job)}
                     onSelectJob={openJobPopup}
                     onToggleSave={handleSaveClick}
-                    isSaving={saveMutation.isPending}
+                    isSaving={savingJobId === job.id}
                   />
                 ))}
               </div>
@@ -691,11 +797,15 @@ function JobsDirectoryContent() {
           document.body
         )}
 
-      <JobDetailModal
-        jobId={selectedJobId}
-        onClose={closeJobPopup}
-        onSelectJob={openJobPopup}
-      />
+<JobDetailModal
+  jobId={selectedJobId}
+  onClose={closeJobPopup}
+  onSelectJob={openJobPopup}
+  onAppliedSuccess={handleJobApplied}
+  onSavedChange={(id, isSaved) =>
+    setOptimisticSavedMap((prev) => ({ ...prev, [String(id)]: isSaved }))
+  }
+/>
       <MasterFooter />
     </div>
   );

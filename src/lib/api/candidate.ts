@@ -7,6 +7,47 @@ import type {
   CvSyncComparisonResponse,
 } from "@/types/candidate";
 
+export interface CandidateApplicationItem {
+  application_id: string;
+  status: string;
+  applied_at: string;
+  job: {
+    id: string;
+    job_title: string;
+    hiring_organisation_display: string;
+    job_location?: string | null;
+    workplace_type?: string;
+    salary_min_lpa?: number | null;
+    salary_max_lpa?: number | null;
+  };
+}
+
+export interface PaginatedCandidateApplications {
+  total: number;
+  items: CandidateApplicationItem[];
+}
+
+export const candidateApplicationsApi = {
+  listMyApplications: (
+    statusFilter?: string,
+    limit = 100,
+    offset = 0
+  ): Promise<PaginatedCandidateApplications> => {
+    const sp = new URLSearchParams();
+    if (statusFilter) sp.set("status", statusFilter);
+    sp.set("limit", String(limit));
+    sp.set("offset", String(offset));
+
+    return apiRequest<PaginatedCandidateApplications>(
+      `/platform/candidate/applications?${sp.toString()}`,
+      {
+        method: "GET",
+        realm: "platform",
+      }
+    );
+  },
+};
+
 export const candidateApi = {
   getFormOptions: () =>
     apiRequest<CandidateFormOptions>("/platform/candidate/form-options", {
@@ -55,13 +96,14 @@ export const candidateApi = {
   },
 
   getCvViewUrl: () =>
-    apiRequest<{ filename: string; signed_url: string; expires_in_seconds: number }>(
-      "/platform/candidate/cv/view",
-      {
-        method: "GET",
-        realm: "platform",
-      }
-    ),
+    apiRequest<{
+      filename: string;
+      signed_url: string;
+      expires_in_seconds: number;
+    }>("/platform/candidate/cv/view", {
+      method: "GET",
+      realm: "platform",
+    }),
 
   removeCv: () =>
     apiRequest<{
@@ -74,11 +116,14 @@ export const candidateApi = {
     }),
 
   getEngagementSummary: () =>
-    apiRequest<CandidateEngagementSummary>("/platform/candidate/engagement/summary", {
-      method: "GET",
-      realm: "platform",
-      redirectGuestOn401: true,
-    }),
+    apiRequest<CandidateEngagementSummary>(
+      "/platform/candidate/engagement/summary",
+      {
+        method: "GET",
+        realm: "platform",
+        redirectGuestOn401: true,
+      }
+    ),
 
   // CV Intelligence & 100-Pt Sync
   getCvQualityScore: (forceReparse = false) =>

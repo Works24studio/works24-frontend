@@ -59,7 +59,7 @@ export const publicJobsApi = {
     signal?: AbortSignal
   ): Promise<{ items: PublicJobSearchResponse["items"] }> =>
     apiRequest<{ items: PublicJobSearchResponse["items"] }>(
-      `/public/jobs/${jobId}/similar`,
+      `/platform/public/jobs/${jobId}/similar`,
       {
         method: "GET",
         realm: "platform",
@@ -67,8 +67,10 @@ export const publicJobsApi = {
       }
     ),
 
-  getAiMatchedJobs: (limit = 20): Promise<{ items: AiMatchedJobCard[] }> =>
-    apiRequest<{ items: AiMatchedJobCard[] }>(
+  getAiMatchedJobs: (
+    limit = 20
+  ): Promise<{ total_matched?: number; items: AiMatchedJobCard[] }> =>
+    apiRequest<{ total_matched?: number; items: AiMatchedJobCard[] }>(
       `/platform/candidate/jobs/ai-match?limit=${limit}`,
       {
         method: "GET",
@@ -76,17 +78,27 @@ export const publicJobsApi = {
       }
     ),
 
-  applyToJob: (jobId: string): Promise<{ message?: string }> =>
-    apiRequest<{ message?: string }>(`/platform/candidate/jobs/${jobId}/apply`, {
-      method: "POST",
-      realm: "platform",
-    }),
-
-  toggleSaveJob: (jobId: string): Promise<{ saved?: boolean; message?: string }> =>
-    apiRequest<{ saved?: boolean; message?: string }>(
-      `/platform/candidate/jobs/${jobId}/save`,
+  applyToJob: (
+    jobId: string,
+    payload?: { cover_note?: string }
+  ): Promise<{ application_id?: string; status?: string; message?: string }> =>
+    apiRequest<{ application_id?: string; status?: string; message?: string }>(
+      `/platform/candidate/jobs/${jobId}/apply`,
       {
         method: "POST",
+        body: payload ?? {},
+        realm: "platform",
+      }
+    ),
+
+  toggleSaveJob: (
+    jobId: string,
+    currentlySaved = false
+  ): Promise<{ is_saved?: boolean; saved_job_id?: string; message?: string }> =>
+    apiRequest<{ is_saved?: boolean; saved_job_id?: string; message?: string }>(
+      `/platform/candidate/saved-jobs/${jobId}`,
+      {
+        method: currentlySaved ? "DELETE" : "POST",
         realm: "platform",
       }
     ),

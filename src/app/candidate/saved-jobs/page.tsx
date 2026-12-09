@@ -16,15 +16,17 @@ import { CandidateShell } from "@/components/shared/candidate-shell";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { JobDetailModal } from "@/components/shared/job-detail-modal";
 import { candidateEngagementApi } from "@/lib/api/candidate-engagement";
+import { extractApiErrorMessage } from "@/lib/api/client";
 
 export default function CandidateSavedJobsPage() {
   const queryClient = useQueryClient();
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<SideToastState | null>(null);
 
   const savedQuery = useQuery({
     queryKey: ["candidate-saved-jobs"],
-    queryFn: candidateEngagementApi.listSavedJobs,
+    queryFn: () => candidateEngagementApi.listSavedJobs(),
   });
 
   const unsaveMutation = useMutation({
@@ -36,7 +38,18 @@ export default function CandidateSavedJobsPage() {
         message: "Job removed from your saved list.",
       });
       queryClient.invalidateQueries({ queryKey: ["candidate-saved-jobs"] });
-      queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["public-jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["candidate-matched-jobs"] });
+      queryClient.invalidateQueries({
+        queryKey: ["candidate-engagement-summary"],
+      });
+    },
+    onError: (err) => {
+      setToast({
+        type: "error",
+        title: "Could Not Remove Bookmark",
+        message: extractApiErrorMessage(err),
+      });
     },
   });
 
@@ -50,7 +63,7 @@ export default function CandidateSavedJobsPage() {
         <div className="flex flex-col gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <h2 className="text-xl font-semibold text-[#041E42] sm:text-2xl">
-              Saved Jobs ({savedQuery.data?.total ?? 0})
+              Saved Jobs ({savedQuery.data?.total ?? items.length})
             </h2>
             <p className="mt-1 text-xs text-slate-500 sm:text-sm">
               Review bookmarked opportunities and apply before deadlines close
@@ -80,7 +93,8 @@ export default function CandidateSavedJobsPage() {
               No saved jobs yet
             </h3>
             <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              Bookmark roles while browsing to compare compensation and apply later.
+              Bookmark roles while browsing to compare compensation and apply
+              later.
             </p>
             <Link
               href="/jobs"
@@ -93,27 +107,28 @@ export default function CandidateSavedJobsPage() {
           <div className="space-y-3.5">
             {items.map((item) => {
               const { job } = item;
+              const isApplied = Boolean(
+                item.has_already_applied || appliedIds.has(job.id)
+              );
+
               return (
                 <article
                   key={item.saved_job_id}
-                  className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-colors hover:border-[#C69749]/70 sm:p-6"
+                  onClick={() => setSelectedJobId(job.id)}
+                  className="cursor-pointer rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs transition-colors hover:border-[#C69749]/70 sm:p-6"
                 >
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedJobId(job.id)}
-                          className="cursor-pointer text-left text-base font-semibold text-[#041E42] transition-colors hover:text-[#9A6F26] sm:text-lg"
-                        >
+                        <h3 className="text-left text-base font-semibold text-[#041E42] transition-colors hover:text-[#9A6F26] sm:text-lg">
                           {job.job_title}
-                        </button>
+                        </h3>
                         <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-xs font-medium text-[#9A6F26]">
-                          {item.ai_match_score}% Profile Match
+                          {Math.round(item.ai_match_score)}% Profile Match
                         </span>
-                        {item.has_already_applied ? (
+                        {isApplied ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                            <CheckCircle2 className="h-3 w-3" />
+                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                             Applied
                           </span>
                         ) : item.is_still_accepting_applications ? (
@@ -146,7 +161,10 @@ export default function CandidateSavedJobsPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5 sm:flex lg:shrink-0 lg:items-center">
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="grid grid-cols-2 gap-2.5 sm:flex lg:shrink-0 lg:items-center"
+                    >
                       <button
                         type="button"
                         disabled={unsaveMutation.isPending}
@@ -157,7 +175,16 @@ export default function CandidateSavedJobsPage() {
                         <span>Remove</span>
                       </button>
 
-                      {!item.has_already_applied &&
+                      {isApplied ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedJobId(job.id)}
+                          className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 sm:w-auto sm:text-sm"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          <span>Applied</span>
+                        </button>
+                      ) : (
                         item.is_still_accepting_applications && (
                           <button
                             type="button"
@@ -167,7 +194,8 @@ export default function CandidateSavedJobsPage() {
                             <Send className="h-3.5 w-3.5 text-[#C69749]" />
                             <span>Apply Now</span>
                           </button>
-                        )}
+                        )
+                      )}
                     </div>
                   </div>
                 </article>
@@ -184,6 +212,10 @@ export default function CandidateSavedJobsPage() {
           queryClient.invalidateQueries({ queryKey: ["candidate-saved-jobs"] });
         }}
         onSelectJob={(id) => setSelectedJobId(id)}
+        onAppliedSuccess={(jobId) => {
+          setAppliedIds((prev) => new Set(prev).add(jobId));
+          queryClient.invalidateQueries({ queryKey: ["candidate-saved-jobs"] });
+        }}
       />
     </CandidateShell>
   );

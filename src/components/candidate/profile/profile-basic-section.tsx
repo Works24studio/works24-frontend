@@ -118,7 +118,7 @@ export function ProfileBasicSection({
             type="text"
             value={fullName}
             onChange={(e) => onChangeFullName(e.target.value)}
-            placeholder="e.g., Arjun Mehta"
+            placeholder="e.g., Your Name"
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none focus:ring-2 focus:ring-[#041E42]/15 sm:text-[15px]"
           />
         </div>
@@ -196,20 +196,20 @@ export function ProfileBasicSection({
       <div className="mt-4 space-y-4">
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Profile Headline
+            Current Job Title
           </label>
           <input
             type="text"
             value={headline}
             onChange={(e) => onChangeHeadline(e.target.value)}
-            placeholder="e.g., Senior Backend Engineer | FastAPI, PostgreSQL & Cloud Architecture"
+            placeholder="e.g., HR Executive, Backend Engineer...."
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:outline-none sm:text-[15px]"
           />
         </div>
 
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            About Me Summary
+            About Me 
           </label>
           <textarea
             rows={3}

@@ -80,7 +80,6 @@ export interface CandidateVisibilityResponse {
 }
 
 export const candidateEngagementApi = {
-  // Applications
   listApplications: (status?: ApplicationStatus) => {
     const qs = status ? `?status=${status}` : "";
     return apiRequest<{ total: number; items: CandidateApplicationItem[] }>(
@@ -95,12 +94,46 @@ export const candidateEngagementApi = {
       { method: "POST", realm: "platform" }
     ),
 
-  // Saved Jobs
   listSavedJobs: () =>
     apiRequest<{ total: number; items: SavedJobEnrichedItem[] }>(
       "/platform/candidate/saved-jobs?limit=50",
       { method: "GET", realm: "platform", redirectGuestOn401: true }
     ),
+
+  saveJob: async (jobId: string) => {
+    const res = await apiRequest<{
+      message?: string;
+      saved_job_id?: string;
+      job_id?: string;
+      is_saved?: boolean;
+    }>(`/platform/candidate/saved-jobs/${jobId}`, {
+      method: "POST",
+      realm: "platform",
+      redirectGuestOn401: true,
+    });
+    return {
+      ...res,
+      is_saved: typeof res?.is_saved === "boolean" ? res.is_saved : true,
+    };
+  },
+
+  toggleSaveJob: async (jobId: string, currentlySaved: boolean) => {
+    const res = await apiRequest<{
+      message?: string;
+      saved_job_id?: string;
+      job_id?: string;
+      is_saved?: boolean;
+    }>(`/platform/candidate/saved-jobs/${jobId}`, {
+      method: currentlySaved ? "DELETE" : "POST",
+      realm: "platform",
+      redirectGuestOn401: true,
+    });
+    return {
+      ...res,
+      is_saved:
+        typeof res?.is_saved === "boolean" ? res.is_saved : !currentlySaved,
+    };
+  },
 
   removeSavedJob: (jobId: string) =>
     apiRequest<{ message: string }>(`/platform/candidate/saved-jobs/${jobId}`, {
@@ -108,7 +141,6 @@ export const candidateEngagementApi = {
       realm: "platform",
     }),
 
-  // Custom Job Alerts (Up to 5)
   listAlerts: () =>
     apiRequest<{ total: number; items: CustomJobAlertItem[] }>(
       "/platform/candidate/job-alerts",
@@ -155,7 +187,6 @@ export const candidateEngagementApi = {
       realm: "platform",
     }),
 
-  // Visibility & Blocked Domains
   getVisibility: () =>
     apiRequest<CandidateVisibilityResponse>("/platform/candidate/visibility", {
       method: "GET",

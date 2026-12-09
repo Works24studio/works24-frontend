@@ -68,6 +68,9 @@ function AiMatchJobsWorkspace() {
   const [localUnsavedIds, setLocalUnsavedIds] = useState<Set<string>>(
     new Set()
   );
+  const [localAppliedIds, setLocalAppliedIds] = useState<Set<string>>(
+    new Set()
+  );
   const [toast, setToast] = useState<SideToastState | null>(null);
 
   const aiMatchQuery = useQuery({
@@ -95,8 +98,28 @@ function AiMatchJobsWorkspace() {
     rawItems.forEach((j) => {
       if (j.has_applied) set.add(j.id);
     });
+    localAppliedIds.forEach((id) => set.add(id));
     return set;
-  }, [rawItems]);
+  }, [rawItems, localAppliedIds]);
+
+  const syncSavedState = (jobId: string, isSaved: boolean) => {
+    const id = String(jobId);
+    if (isSaved) {
+      setLocalUnsavedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      setLocalSavedIds((prev) => new Set(prev).add(id));
+    } else {
+      setLocalSavedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      setLocalUnsavedIds((prev) => new Set(prev).add(id));
+    }
+  };
 
   const kpiMetrics = useMemo(() => {
     const total = aiMatchQuery.data?.total_matched ?? rawItems.length;
@@ -208,24 +231,16 @@ function AiMatchJobsWorkspace() {
       );
       return { jobId: job.id, isSaved: res.is_saved };
     },
+    onMutate: ({ job, currentlySaved }) => {
+      syncSavedState(job.id, !currentlySaved);
+    },
     onSuccess: ({ jobId, isSaved }) => {
-      if (isSaved) {
-        setLocalUnsavedIds((prev) => {
-          const next = new Set(prev);
-          next.delete(jobId);
-          return next;
-        });
-        setLocalSavedIds((prev) => new Set(prev).add(jobId));
-      } else {
-        setLocalSavedIds((prev) => {
-          const next = new Set(prev);
-          next.delete(jobId);
-          return next;
-        });
-        setLocalUnsavedIds((prev) => new Set(prev).add(jobId));
-      }
+      syncSavedState(jobId, isSaved);
       queryClient.invalidateQueries({ queryKey: ["candidate-saved-jobs"] });
       queryClient.invalidateQueries({ queryKey: ["candidate-engagement"] });
+      queryClient.invalidateQueries({
+        queryKey: ["candidate-engagement-summary"],
+      });
       setToast({
         type: "success",
         title: isSaved ? "Saved to Bookmarks" : "Removed from Saved Jobs",
@@ -234,7 +249,8 @@ function AiMatchJobsWorkspace() {
           : "Role removed from your saved list.",
       });
     },
-    onError: (err) => {
+    onError: (err, { job, currentlySaved }) => {
+      syncSavedState(job.id, currentlySaved);
       setToast({
         type: "error",
         title: "Could Not Update Bookmark",
@@ -274,6 +290,13 @@ function AiMatchJobsWorkspace() {
     router.push(qs ? `/candidate/ai-match?${qs}` : "/candidate/ai-match", {
       scroll: false,
     });
+    queryClient.invalidateQueries({
+      queryKey: ["candidate-ai-matched-jobs-full"],
+    });
+  };
+
+  const handleJobApplied = (jobId: string) => {
+    setLocalAppliedIds((prev) => new Set(prev).add(String(jobId)));
     queryClient.invalidateQueries({
       queryKey: ["candidate-ai-matched-jobs-full"],
     });
@@ -384,6 +407,8 @@ function AiMatchJobsWorkspace() {
         jobId={selectedJobId}
         onClose={closeJobModal}
         onSelectJob={openJobModal}
+        onAppliedSuccess={handleJobApplied}
+        onSavedChange={syncSavedState}
       />
     </CandidateShell>
   );

@@ -16,6 +16,7 @@ import {
   Menu,
   UserCheck,
   UserCircle2,
+  WandSparkles,
   X,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth-store";
@@ -25,7 +26,9 @@ interface RoleNavItem {
   href: string;
   label: string;
   shortLabel: string;
+  icon?: typeof WandSparkles;
   isPrimaryCta?: boolean;
+  isAiMatch?: boolean;
 }
 
 const CANDIDATE_NAV_ITEMS: RoleNavItem[] = [
@@ -43,6 +46,8 @@ const CANDIDATE_NAV_ITEMS: RoleNavItem[] = [
     href: "/candidate/ai-match",
     label: "AI Match Jobs",
     shortLabel: "AI Match",
+    icon: WandSparkles,
+    isAiMatch: true,
   },
   {
     href: "/candidate/saved-jobs",
@@ -236,16 +241,28 @@ export function Navbar() {
     }
   };
 
-  const navLinkClass = (active: boolean, isPrimaryCta?: boolean) => {
+  const navLinkClass = (
+    active: boolean,
+    isPrimaryCta?: boolean,
+    isAiMatch?: boolean
+  ) => {
+    if (isAiMatch) {
+      return `group/aimatch relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-sm font-semibold text-white transition-[background-color,border-color,box-shadow,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:from-[#6D1121] hover:to-[#4B0814] active:translate-y-0 xl:px-4 xl:text-[15px] ${
+        active
+          ? "border-[#E5B869] bg-gradient-to-r from-[#6A1020] via-[#540B18] to-[#3E0610] shadow-[0_3px_0_0_#2A030A,0_0_0_2px_rgba(229,184,105,0.28)]"
+          : "border-[#7E182B]/80 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] shadow-[0_2px_0_0_#240208] hover:border-[#C69749]/80 hover:shadow-[0_6px_16px_-4px_rgba(88,13,26,0.55)]"
+      }`;
+    }
+
     if (isPrimaryCta) {
-      return `inline-flex items-center whitespace-nowrap rounded-xl border border-[#C69749] px-3.5 py-2 text-sm font-semibold transition-[color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:px-4 xl:text-[15px] ${
+      return `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C69749] px-3.5 py-2 text-sm font-semibold transition-[color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:px-4 xl:text-[15px] ${
         active
           ? "bg-[#C69749] text-[#041E42] shadow-[0_2px_0_0_#9A6F26]"
           : "bg-[#041E42] text-white shadow-[0_2px_0_0_#021126] hover:bg-[#0A2E5C]"
       }`;
     }
 
-    return `inline-flex items-center whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:px-3.5 xl:text-[15px] ${
+    return `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:px-3.5 xl:text-[15px] ${
       active
         ? "border border-[#C69749] bg-white text-[#9A6F26] shadow-[0_2px_0_0_rgba(198,151,73,0.45)]"
         : "text-[#041E42] hover:bg-white/90 hover:text-[#9A6F26]"
@@ -291,13 +308,27 @@ export function Navbar() {
             >
               {roleNavItems.map((item) => {
                 const active = isNavItemActive(item.href);
+                const Icon = item.icon;
                 return (
                   <Link
                     key={`${item.href}-${item.label}`}
                     href={item.href}
                     title={item.label}
-                    className={navLinkClass(active, item.isPrimaryCta)}
+                    className={navLinkClass(
+                      active,
+                      item.isPrimaryCta,
+                      item.isAiMatch
+                    )}
                   >
+                    {Icon && (
+                      <Icon
+                        className={`h-4 w-4 shrink-0 text-white transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                          item.isAiMatch
+                            ? "group-hover/aimatch:translate-x-0.5 group-hover/aimatch:-translate-y-0.5 group-hover/aimatch:scale-115 group-hover/aimatch:-rotate-12"
+                            : ""
+                        }`}
+                      />
+                    )}
                     <span className="hidden 2xl:inline">{item.label}</span>
                     <span className="2xl:hidden">{item.shortLabel}</span>
                   </Link>
@@ -401,7 +432,6 @@ export function Navbar() {
               </div>
             ) : (
               <>
-                {/* Clubbed Light Button: Log In / Sign Up */}
                 <div className="relative">
                   <button
                     type="button"
@@ -423,7 +453,6 @@ export function Navbar() {
                       role="menu"
                       className="animate-[fadeSlideUp_180ms_cubic-bezier(0.22,1,0.36,1)_both] absolute right-0 mt-2.5 w-80 rounded-2xl border border-[#C69749]/70 bg-white p-3 shadow-[0_18px_38px_-12px_rgba(4,30,66,0.2)]"
                     >
-                      {/* Job Seeker Section */}
                       <div className="rounded-xl border border-slate-100 bg-[#F6F7F9]/75 p-2.5">
                         <div className="flex items-center gap-2 px-1">
                           <UserCheck className="h-4 w-4 text-[#9A6F26]" />
@@ -452,7 +481,6 @@ export function Navbar() {
                         </div>
                       </div>
 
-                      {/* Employer & Agency Section */}
                       <div className="mt-2 rounded-xl border border-[#E8D5B5] bg-[#FBF7F0]/75 p-2.5">
                         <div className="flex items-center gap-2 px-1">
                           <Building2 className="h-4 w-4 text-[#9A6F26]" />
@@ -461,7 +489,8 @@ export function Navbar() {
                           </p>
                         </div>
                         <p className="mt-0.5 px-1 text-[11px] text-slate-600">
-                          Post openings, screen applicants &amp; schedule interviews
+                          Post openings, screen applicants &amp; schedule
+                          interviews
                         </p>
                         <div className="mt-2 grid grid-cols-2 gap-1.5">
                           <Link
@@ -484,7 +513,6 @@ export function Navbar() {
                   )}
                 </div>
 
-                {/* Dark Button: Post a Job -> Opens Employer Registration Prompt */}
                 <button
                   type="button"
                   onClick={() => {
@@ -527,23 +555,37 @@ export function Navbar() {
           >
             <div className="rounded-2xl border border-[#C69749]/60 bg-white p-4 shadow-xl shadow-[#041E42]/10">
               {activeMode !== "GUEST" && (
-                <div className="mb-4 space-y-1 border-b border-slate-100 pb-4">
+                <div className="mb-4 space-y-1.5 border-b border-slate-100 pb-4">
                   {roleNavItems.map((item) => {
                     const active = isNavItemActive(item.href);
+                    const Icon = item.icon;
                     return (
                       <Link
                         key={`${item.href}-${item.label}`}
                         href={item.href}
                         onClick={closeMobileMenu}
-                        className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-base font-semibold transition-colors ${
-                          item.isPrimaryCta
-                            ? "border border-[#C69749] bg-[#041E42] text-white"
-                            : active
-                              ? "bg-[#041E42] text-white"
-                              : "text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
+                        className={`group/aimatch flex items-center justify-between rounded-xl px-3.5 py-3 text-base font-semibold transition-all duration-200 ${
+                          item.isAiMatch
+                            ? "border border-[#7E182B]/80 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] text-white shadow-[0_2px_0_0_#240208]"
+                            : item.isPrimaryCta
+                              ? "border border-[#C69749] bg-[#041E42] text-white"
+                              : active
+                                ? "bg-[#041E42] text-white"
+                                : "text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
                         }`}
                       >
-                        <span>{item.label}</span>
+                        <span className="inline-flex items-center gap-2">
+                          {Icon && (
+                            <Icon
+                              className={`h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                                item.isAiMatch
+                                  ? "text-white group-hover/aimatch:translate-x-0.5 group-hover/aimatch:-translate-y-0.5 group-hover/aimatch:scale-115 group-hover/aimatch:-rotate-12"
+                                  : "text-[#B28336]"
+                              }`}
+                            />
+                          )}
+                          <span>{item.label}</span>
+                        </span>
                       </Link>
                     );
                   })}
@@ -599,7 +641,6 @@ export function Navbar() {
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    {/* Dark CTA: Post a Job */}
                     <button
                       type="button"
                       onClick={() => {
@@ -612,7 +653,6 @@ export function Navbar() {
                       <span>Post a Job</span>
                     </button>
 
-                    {/* Light Clubbed Section: Log In / Sign Up */}
                     <div className="rounded-xl border border-[#C69749]/70 bg-[#FBF7F0]/60 p-3">
                       <p className="text-xs font-semibold text-[#041E42]">
                         Log In / Sign Up
@@ -656,7 +696,6 @@ export function Navbar() {
         )}
       </header>
 
-      {/* Employer Registration Prompt Modal when Guest clicks "Post a Job" */}
       {mounted &&
         postJobPromptOpen &&
         createPortal(
