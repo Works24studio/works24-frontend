@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
   Bookmark,
   Briefcase,
   ChevronLeft,
   ChevronRight,
+  Edit3,
   Eye,
   FileCheck2,
   FileSpreadsheet,
@@ -26,6 +28,11 @@ import {
 import { CandidateGuard } from "@/components/shared/route-guards";
 import { SupportWidgetModal } from "@/components/shared/support-widget-modal";
 import { platformAuthApi } from "@/lib/api/auth";
+import { apiRequest } from "@/lib/api/client";
+import {
+  hasUnsyncedLocalDraft,
+  subscribeToDraftChanges,
+} from "@/lib/utils/draft-storage";
 import { useAuthStore } from "@/store/auth-store";
 
 interface CandidateNavItem {
@@ -34,9 +41,10 @@ interface CandidateNavItem {
   shortLabel: string;
   section: "workspace" | "discovery";
   icon: typeof LayoutDashboard;
+  badgeCount?: number;
 }
 
-const NAV_ITEMS: CandidateNavItem[] = [
+const BASE_NAV_ITEMS: CandidateNavItem[] = [
   {
     href: "/candidate/home",
     label: "Dashboard",
@@ -52,6 +60,13 @@ const NAV_ITEMS: CandidateNavItem[] = [
     icon: UserCog,
   },
   {
+    href: "/candidate/drafts",
+    label: "Saved Drafts",
+    shortLabel: "Drafts",
+    section: "workspace",
+    icon: Edit3,
+  },
+  {
     href: "/candidate/cv-tools",
     label: "CV Tools & Sync",
     shortLabel: "CV Sync",
@@ -65,7 +80,7 @@ const NAV_ITEMS: CandidateNavItem[] = [
     section: "workspace",
     icon: Briefcase,
   },
-{
+  {
     href: "/candidate/reports",
     label: "Reports & Analytics",
     shortLabel: "Reports",
@@ -116,11 +131,16 @@ const NAV_ITEMS: CandidateNavItem[] = [
   },
 ];
 
+function isCandidateNavActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function CandidateShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [draftTick, setDraftTick] = useState(0);
 
   const { platformUser, platformRefreshToken, clearPlatformSession } =
     useAuthStore();
@@ -129,8 +149,52 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
     setMobileDrawerOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    return subscribeToDraftChanges(() => setDraftTick((t) => t + 1));
+  }, []);
+
+  const { data: profileMeta } = useQuery({
+    queryKey: ["shell-candidate-profile-status", platformUser?.id],
+    queryFn: () =>
+      apiRequest<{ profile_status?: "DRAFT" | "ACTIVE" }>(
+        "/platform/candidate/profile",
+        { method: "GET" }
+      ),
+    enabled: Boolean(platformUser),
+    staleTime: 30_000,
+  });
+
+  const draftBadgeCount = useMemo(() => {
+    const serverDraft = profileMeta?.profile_status === "DRAFT" ? 1 : 0;
+    const localUnsynced = hasUnsyncedLocalDraft(
+      "candidate_profile",
+      platformUser?.id,
+      platformUser?.email
+    )
+      ? 1
+      : 0;
+    return Math.max(serverDraft, localUnsynced);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    profileMeta?.profile_status,
+    platformUser?.id,
+    platformUser?.email,
+    draftTick,
+  ]);
+
+  const navItems = useMemo(
+    () =>
+      BASE_NAV_ITEMS.map((item) =>
+        item.href === "/candidate/drafts"
+          ? { ...item, badgeCount: draftBadgeCount }
+          : item
+      ),
+    [draftBadgeCount]
+  );
+
   const activeItem =
-    NAV_ITEMS.find((item) => pathname.startsWith(item.href)) ?? NAV_ITEMS[0];
+    navItems.find((item) => isCandidateNavActive(pathname, item.href)) ??
+    navItems[0];
 
   const handleLogout = async () => {
     setMobileDrawerOpen(false);
@@ -145,8 +209,8 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
   };
 
   const renderSidebarLinks = (isCollapsed: boolean) => {
-    const workspaceLinks = NAV_ITEMS.filter((i) => i.section === "workspace");
-    const discoveryLinks = NAV_ITEMS.filter((i) => i.section === "discovery");
+    const workspaceLinks = navItems.filter((i) => i.section === "workspace");
+    const discoveryLinks = navItems.filter((i) => i.section === "discovery");
 
     const renderGroup = (title: string, items: CandidateNavItem[]) => (
       <div>
@@ -158,30 +222,46 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
         <div className="space-y-1">
           {items.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = isCandidateNavActive(pathname, item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 title={isCollapsed ? item.label : undefined}
-                className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   isCollapsed ? "justify-center" : ""
                 } ${
                   active
-                    ? "bg-white text-[#041E42] shadow-xs"
-                    : "text-slate-200 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#041E42] shadow-[0_3px_0_0_rgba(198,151,73,0.45)]"
+                    : "text-slate-200 hover:translate-x-0.5 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <Icon
-                  className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                    active
-                      ? "text-[#B28336]"
-                      : "text-slate-300 group-hover:text-[#C69749]"
-                  }`}
-                />
-                {!isCollapsed && (
-                  <span className="truncate">{item.label}</span>
-                )}
+                <span className="flex min-w-0 items-center gap-3">
+                  <Icon
+                    className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                      active
+                        ? "text-[#B28336]"
+                        : "text-slate-300 group-hover:text-[#C69749]"
+                    }`}
+                  />
+                  {!isCollapsed && (
+                    <span className="truncate">{item.label}</span>
+                  )}
+                </span>
+
+                {!isCollapsed &&
+                  typeof item.badgeCount === "number" &&
+                  item.badgeCount > 0 && (
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                        active
+                          ? "bg-[#041E42] text-[#C69749]"
+                          : "bg-[#C69749] text-[#041E42]"
+                      }`}
+                    >
+                      {item.badgeCount}
+                    </span>
+                  )}
               </Link>
             );
           })}
@@ -282,7 +362,10 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {mobileDrawerOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            suppressHydrationWarning
+            className="fixed inset-0 z-50 flex lg:hidden"
+          >
             <div
               onClick={() => setMobileDrawerOpen(false)}
               className="fixed inset-0 bg-[#041E42]/55 backdrop-blur-xs transition-opacity"
@@ -346,7 +429,20 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              <Link
+                href="/candidate/drafts"
+                className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-1.5 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42] sm:inline-flex"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                <span>Drafts</span>
+                {draftBadgeCount > 0 && (
+                  <span className="rounded-full bg-[#041E42] px-1.5 py-0.2 text-[10px] font-bold text-[#C69749]">
+                    {draftBadgeCount}
+                  </span>
+                )}
+              </Link>
+
               <Link
                 href="/jobs"
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-3.5 py-1.5 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:text-sm"
@@ -366,9 +462,15 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
           aria-label="Candidate mobile navigation"
           className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white px-1 py-1.5 shadow-[0_-4px_16px_rgba(4,30,66,0.06)] lg:hidden"
         >
-          {NAV_ITEMS.slice(0, 5).map((item) => {
+          {[
+            navItems[0], // Dashboard
+            navItems[1], // My Profile
+            navItems[2], // Saved Drafts
+            navItems[3], // CV Tools & Sync
+            navItems[4], // My Applications
+          ].map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = isCandidateNavActive(pathname, item.href);
             return (
               <Link
                 key={item.href}

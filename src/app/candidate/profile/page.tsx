@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Save,
   Send,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { CandidateShell } from "@/components/shared/candidate-shell";
@@ -20,6 +21,12 @@ import { ProfileEducationSkills } from "@/components/candidate/profile/profile-e
 import { ProfilePreferencesSection } from "@/components/candidate/profile/profile-preferences-section";
 import { candidateApi } from "@/lib/api/candidate";
 import { extractApiErrorMessage } from "@/lib/api/client";
+import {
+  clearLocalDraft,
+  loadLocalDraft,
+  saveLocalDraft,
+} from "@/lib/utils/draft-storage";
+import { useAuthStore } from "@/store/auth-store";
 import type {
   AvailabilityType,
   CandidateCertificationItem,
@@ -31,6 +38,32 @@ import type {
   ExperienceMode,
   WorkMode,
 } from "@/types/candidate";
+
+interface CandidateProfileDraftSnapshot {
+  experienceMode: ExperienceMode;
+  currentEmploymentStatus: EmploymentStatus | "";
+  fullName: string;
+  currentCity: string;
+  headline: string;
+  aboutMe: string;
+  dateOfBirth: string;
+  linkedinUrl: string;
+  portfolioGithubUrl: string;
+  experiences: CandidateExperienceItem[];
+  projects: CandidateProjectItem[];
+  educations: CandidateEducationItem[];
+  skills: CandidateSkillItem[];
+  certifications: CandidateCertificationItem[];
+  preferredJobRoles: string[];
+  preferredIndustries: string[];
+  workMode: WorkMode | "";
+  preferredWorkLocations: string[];
+  expectedCtcMin: string;
+  expectedCtcMax: string;
+  availabilityType: AvailabilityType | "";
+  noticePeriodDays: string;
+  availableFromDate: string;
+}
 
 function ProfileFormSkeleton() {
   return (
@@ -64,6 +97,7 @@ function ProfileFormSkeleton() {
 export default function CandidateProfilePage() {
   const queryClient = useQueryClient();
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const { platformUser } = useAuthStore();
 
   const profileQuery = useQuery({
     queryKey: ["candidate-profile-self"],
@@ -76,6 +110,8 @@ export default function CandidateProfilePage() {
   });
 
   const [initialized, setInitialized] = useState(false);
+  const [restoredFromExpiredSession, setRestoredFromExpiredSession] =
+    useState(false);
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>("FRESHER");
   const [currentEmploymentStatus, setCurrentEmploymentStatus] = useState<
     EmploymentStatus | ""
@@ -117,67 +153,173 @@ export default function CandidateProfilePage() {
     const p = profileQuery.data;
     if (!p || initialized) return;
 
-    setExperienceMode(p.experience_mode);
-    setCurrentEmploymentStatus(p.current_employment_status ?? "");
-    setFullName(p.full_name ?? "");
-    setCurrentCity(p.current_city ?? "");
-    setHeadline(p.headline ?? "");
-    setAboutMe(p.about_me ?? "");
-    setDateOfBirth(p.date_of_birth ?? "");
-    setLinkedinUrl(p.linkedin_url ?? "");
-    setPortfolioGithubUrl(p.portfolio_github_url ?? "");
-
-    setExperiences(p.experiences ?? []);
-    setProjects(p.projects ?? []);
-    setEducations(
-      p.educations?.length
-        ? p.educations
-        : [
-            {
-              qualification: "",
-              institution: "",
-              field_of_study: "",
-              graduation_year: new Date().getFullYear(),
-              is_currently_studying: false,
-            },
-          ]
+    const localEnvelope = loadLocalDraft<CandidateProfileDraftSnapshot>(
+      "candidate_profile",
+      platformUser?.id,
+      platformUser?.email
     );
-    setSkills(p.skills ?? []);
-    setCertifications(p.certifications ?? []);
+    const recovered =
+      localEnvelope && !localEnvelope.syncedToServer
+        ? localEnvelope.data
+        : null;
 
-    setPreferredJobRoles(p.preferred_job_roles ?? []);
-    setPreferredIndustries(p.preferred_industries ?? []);
-    setWorkMode(p.work_mode ?? "");
-    setPreferredWorkLocations(p.preferred_work_locations ?? []);
+    setExperienceMode(recovered?.experienceMode ?? p.experience_mode);
+    setCurrentEmploymentStatus(
+      recovered?.currentEmploymentStatus ?? p.current_employment_status ?? ""
+    );
+    setFullName(recovered?.fullName ?? p.full_name ?? "");
+    setCurrentCity(recovered?.currentCity ?? p.current_city ?? "");
+    setHeadline(recovered?.headline ?? p.headline ?? "");
+    setAboutMe(recovered?.aboutMe ?? p.about_me ?? "");
+    setDateOfBirth(recovered?.dateOfBirth ?? p.date_of_birth ?? "");
+    setLinkedinUrl(recovered?.linkedinUrl ?? p.linkedin_url ?? "");
+    setPortfolioGithubUrl(
+      recovered?.portfolioGithubUrl ?? p.portfolio_github_url ?? ""
+    );
+
+    setExperiences(recovered?.experiences ?? p.experiences ?? []);
+    setProjects(recovered?.projects ?? p.projects ?? []);
+    setEducations(
+      recovered?.educations?.length
+        ? recovered.educations
+        : p.educations?.length
+          ? p.educations
+          : [
+              {
+                qualification: "",
+                institution: "",
+                field_of_study: "",
+                graduation_year: new Date().getFullYear(),
+                is_currently_studying: false,
+              },
+            ]
+    );
+    setSkills(recovered?.skills ?? p.skills ?? []);
+    setCertifications(recovered?.certifications ?? p.certifications ?? []);
+
+    setPreferredJobRoles(
+      recovered?.preferredJobRoles ?? p.preferred_job_roles ?? []
+    );
+    setPreferredIndustries(
+      recovered?.preferredIndustries ?? p.preferred_industries ?? []
+    );
+    setWorkMode(recovered?.workMode ?? p.work_mode ?? "");
+    setPreferredWorkLocations(
+      recovered?.preferredWorkLocations ?? p.preferred_work_locations ?? []
+    );
     setExpectedCtcMin(
-      p.expected_annual_ctc_min !== null &&
-        p.expected_annual_ctc_min !== undefined
-        ? String(p.expected_annual_ctc_min)
-        : ""
+      recovered?.expectedCtcMin !== undefined
+        ? recovered.expectedCtcMin
+        : p.expected_annual_ctc_min !== null &&
+            p.expected_annual_ctc_min !== undefined
+          ? String(p.expected_annual_ctc_min)
+          : ""
     );
     setExpectedCtcMax(
-      p.expected_annual_ctc_max !== null &&
-        p.expected_annual_ctc_max !== undefined
-        ? String(p.expected_annual_ctc_max)
-        : ""
+      recovered?.expectedCtcMax !== undefined
+        ? recovered.expectedCtcMax
+        : p.expected_annual_ctc_max !== null &&
+            p.expected_annual_ctc_max !== undefined
+          ? String(p.expected_annual_ctc_max)
+          : ""
     );
-    setAvailabilityType(p.availability_type ?? "");
+    setAvailabilityType(
+      recovered?.availabilityType ?? p.availability_type ?? ""
+    );
     setNoticePeriodDays(
-      p.notice_period_days !== null && p.notice_period_days !== undefined
-        ? String(p.notice_period_days)
-        : ""
+      recovered?.noticePeriodDays !== undefined
+        ? recovered.noticePeriodDays
+        : p.notice_period_days !== null && p.notice_period_days !== undefined
+          ? String(p.notice_period_days)
+          : ""
     );
-    setAvailableFromDate(p.available_from_date ?? "");
+    setAvailableFromDate(
+      recovered?.availableFromDate ?? p.available_from_date ?? ""
+    );
+
+    if (recovered) {
+      setRestoredFromExpiredSession(true);
+    }
     setInitialized(true);
-  }, [profileQuery.data, initialized]);
+  }, [profileQuery.data, initialized, platformUser?.id, platformUser?.email]);
+
+  const buildSnapshot = (): CandidateProfileDraftSnapshot => ({
+    experienceMode,
+    currentEmploymentStatus,
+    fullName,
+    currentCity,
+    headline,
+    aboutMe,
+    dateOfBirth,
+    linkedinUrl,
+    portfolioGithubUrl,
+    experiences,
+    projects,
+    educations,
+    skills,
+    certifications,
+    preferredJobRoles,
+    preferredIndustries,
+    workMode,
+    preferredWorkLocations,
+    expectedCtcMin,
+    expectedCtcMax,
+    availabilityType,
+    noticePeriodDays,
+    availableFromDate,
+  });
+
+  // Continuous debounced local autosave so session expiry never loses edits
+  useEffect(() => {
+    if (!initialized) return;
+    const timer = setTimeout(() => {
+      saveLocalDraft({
+        kind: "candidate_profile",
+        scopeId: platformUser?.id,
+        userEmail: platformUser?.email,
+        title: `${fullName.trim() || "Candidate Profile"} Draft`,
+        syncedToServer: false,
+        data: buildSnapshot(),
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    initialized,
+    experienceMode,
+    currentEmploymentStatus,
+    fullName,
+    currentCity,
+    headline,
+    aboutMe,
+    dateOfBirth,
+    linkedinUrl,
+    portfolioGithubUrl,
+    experiences,
+    projects,
+    educations,
+    skills,
+    certifications,
+    preferredJobRoles,
+    preferredIndustries,
+    workMode,
+    preferredWorkLocations,
+    expectedCtcMin,
+    expectedCtcMax,
+    availabilityType,
+    noticePeriodDays,
+    availableFromDate,
+  ]);
 
   const invalidateProfileCaches = () => {
     queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
     queryClient.invalidateQueries({ queryKey: ["navbar-candidate-profile"] });
+    queryClient.invalidateQueries({
+      queryKey: ["shell-candidate-profile-status"],
+    });
     queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
   };
 
-  // MoM Item 4: Reject empty draft submissions before API call
   const isDraftCompletelyEmpty = () => {
     const validEdu = educations.some(
       (ed) => ed.qualification.trim() || ed.institution.trim()
@@ -288,21 +430,41 @@ export default function CandidateProfilePage() {
   });
 
   const draftMutation = useMutation({
-    mutationFn: () => candidateApi.saveDraft(buildPayload()),
+    mutationFn: () => {
+      saveLocalDraft({
+        kind: "candidate_profile",
+        scopeId: platformUser?.id,
+        userEmail: platformUser?.email,
+        title: `${fullName.trim() || "Candidate Profile"} Draft`,
+        syncedToServer: false,
+        data: buildSnapshot(),
+      });
+      return candidateApi.saveDraft(buildPayload());
+    },
     onSuccess: (res) => {
+      saveLocalDraft({
+        kind: "candidate_profile",
+        scopeId: platformUser?.id,
+        userEmail: platformUser?.email,
+        title: `${fullName.trim() || "Candidate Profile"} Draft`,
+        syncedToServer: true,
+        data: buildSnapshot(),
+      });
+      setRestoredFromExpiredSession(false);
       setToast({
         type: "success",
         title: "Draft Saved",
         message:
-          res.message || "Your draft is saved—pick up right where you left off.",
+          res.message ||
+          "Your draft is saved and preserved across login sessions.",
       });
       invalidateProfileCaches();
     },
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Could Not Save Draft",
-        message: extractApiErrorMessage(err),
+        title: "Draft Preserved Locally",
+        message: `${extractApiErrorMessage(err)} Your edits remain safely saved in your browser.`,
       });
     },
   });
@@ -310,6 +472,8 @@ export default function CandidateProfilePage() {
   const publishMutation = useMutation({
     mutationFn: () => candidateApi.submitProfile(buildPayload()),
     onSuccess: () => {
+      clearLocalDraft("candidate_profile", platformUser?.id);
+      setRestoredFromExpiredSession(false);
       setToast({
         type: "success",
         title: "Profile Published",
@@ -368,10 +532,29 @@ export default function CandidateProfilePage() {
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
       <div className="animate-auth-enter space-y-5">
-        {/* Top Profile Header + Top-Placed CV Sync Button (MoM #7, #8, #16) */}
+        {/* Session-Expired Draft Recovery Banner */}
+        {restoredFromExpiredSession && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C69749] bg-[#FBF7F0] p-4 text-xs text-[#041E42] sm:text-sm">
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="h-5 w-5 shrink-0 text-[#9A6F26]" />
+              <span>
+                <strong>Draft Preserved:</strong> Your unsaved profile edits from
+                before your session expired were automatically restored.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => draftMutation.mutate()}
+              className="cursor-pointer rounded-xl bg-[#041E42] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0A2E5C]"
+            >
+              Sync Draft Now
+            </button>
+          </div>
+        )}
+
+        {/* Top Profile Header */}
         <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex items-center gap-4">
-            {/* Profile Photo Avatar + Upload Trigger */}
             <div className="relative shrink-0">
               {profile?.photo_url ? (
                 <img
@@ -411,7 +594,6 @@ export default function CandidateProfilePage() {
                 <h2 className="text-xl font-semibold text-[#041E42] sm:text-2xl">
                   My Profile
                 </h2>
-                {/* MoM #7: Hide progress indicator if 0% */}
                 {profile && completenessScore > 0 && (
                   <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-3 py-0.5 text-xs font-semibold text-[#9A6F26]">
                     {completenessScore}% Complete
@@ -429,7 +611,9 @@ export default function CandidateProfilePage() {
                   onClick={() => photoInputRef.current?.click()}
                   className="cursor-pointer font-semibold text-[#9A6F26] hover:underline"
                 >
-                  {profile?.photo_url ? "Change Photo" : "Upload Photo (PNG/JPG, max 2 MB)"}
+                  {profile?.photo_url
+                    ? "Change Photo"
+                    : "Upload Photo (PNG/JPG, max 2 MB)"}
                 </button>
                 {profile?.photo_url && (
                   <button
@@ -446,7 +630,6 @@ export default function CandidateProfilePage() {
             </div>
           </div>
 
-          {/* Top Action Bar: CV Sync + Upload CV (MoM #6 & #8) */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Link
               href="/candidate/cv-tools#sync"
@@ -461,7 +644,9 @@ export default function CandidateProfilePage() {
               className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:w-auto sm:text-sm"
             >
               <FileCheck2 className="h-4 w-4 text-[#B28336]" />
-              <span>{profile?.cv?.has_cv ? "Manage Resume" : "Upload CV"}</span>
+              <span>
+                {profile?.cv?.has_cv ? "Manage Resume" : "Upload CV"}
+              </span>
             </Link>
           </div>
         </div>

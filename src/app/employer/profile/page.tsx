@@ -16,15 +16,22 @@ import {
   RefreshCw,
   Save,
   Send,
+  ShieldCheck,
   Trash2,
   Users,
   X,
 } from "lucide-react";
 import { EmployerShell } from "@/components/shared/employer-shell";
+import { DeleteAccountModal } from "@/components/shared/delete-account-modal";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { OtpVerificationModal } from "@/components/shared/otp-verification-modal";
 import { employerApi } from "@/lib/api/employer";
 import { extractApiErrorMessage } from "@/lib/api/client";
+import {
+  clearLocalDraft,
+  loadLocalDraft,
+  saveLocalDraft,
+} from "@/lib/utils/draft-storage";
 import { useAuthStore } from "@/store/auth-store";
 import type { HiringAccountType } from "@/types/employer";
 
@@ -37,6 +44,28 @@ const PROFILE_STAGES = [
   { id: "stage-4", step: "4", label: "Hiring Plans" },
   { id: "stage-5", step: "5", label: "Authorisation" },
 ] as const;
+
+interface EmployerProfileDraftSnapshot {
+  account_type: HiringAccountType;
+  representative_name: string;
+  representative_job_title: string;
+  work_email: string;
+  mobile_number: string;
+  alternate_contact_number: string | null;
+  organisation_name: string;
+  city: string;
+  industries: string[];
+  company_size: string | null;
+  recruitment_services: string[];
+  website: string | null;
+  linkedin_url: string | null;
+  about: string | null;
+  usual_roles: string[];
+  hiring_locations: string[];
+  planned_hires: number | null;
+  recruiter_team_size: string | null;
+  is_authorized: boolean;
+}
 
 export default function EmployerHiringProfilePage() {
   const queryClient = useQueryClient();
@@ -54,6 +83,8 @@ export default function EmployerHiringProfilePage() {
   });
 
   const [hydrated, setHydrated] = useState(false);
+  const [restoredFromExpiredSession, setRestoredFromExpiredSession] =
+    useState(false);
   const [activeStageId, setActiveStageId] = useState<string>("stage-1");
   const [accountType, setAccountType] =
     useState<HiringAccountType>("DIRECT_EMPLOYER");
@@ -97,52 +128,157 @@ export default function EmployerHiringProfilePage() {
   const [toast, setToast] = useState<SideToastState | null>(null);
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [confirmLogoDeleteOpen, setConfirmLogoDeleteOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   useEffect(() => {
     setHydrated(false);
     setFormError(null);
   }, [activeCompanyId]);
 
+  // Hydrate from server profile, then overlay any unsynced local draft preserved across session expiry
   useEffect(() => {
     const p = profileQuery.data;
     if (!p || hydrated) return;
 
-    setAccountType(p.account_type);
-    setRepresentativeName(
-      p.representative_name ?? platformUser?.full_name ?? ""
+    const localEnvelope = loadLocalDraft<EmployerProfileDraftSnapshot>(
+      "employer_profile",
+      activeCompanyId || p.id,
+      platformUser?.email
     );
-    setRepresentativeJobTitle(p.representative_job_title ?? "");
-    const initialEmail = p.work_email ?? platformUser?.email ?? "";
+    const recovered =
+      localEnvelope && !localEnvelope.syncedToServer
+        ? localEnvelope.data
+        : null;
+
+    setAccountType(recovered?.account_type ?? p.account_type);
+    setRepresentativeName(
+      recovered?.representative_name ??
+        p.representative_name ??
+        platformUser?.full_name ??
+        ""
+    );
+    setRepresentativeJobTitle(
+      recovered?.representative_job_title ?? p.representative_job_title ?? ""
+    );
+    const initialEmail =
+      recovered?.work_email ?? p.work_email ?? platformUser?.email ?? "";
     setWorkEmail(initialEmail);
     if (p.work_email_verified && initialEmail) {
       setVerifiedEmailSnapshot(initialEmail.toLowerCase());
     } else {
       setVerifiedEmailSnapshot(null);
     }
-    setMobileNumber(p.mobile_number ?? platformUser?.phone ?? "+91");
-    setAlternateContactNumber(p.alternate_contact_number ?? "");
-
-    setOrganisationName(p.organisation_name ?? "");
-    setCity(p.city ?? "");
-    setIndustries(p.industries ?? []);
-    setCompanySize(p.company_size ?? "");
-    setRecruitmentServices(p.recruitment_services ?? []);
-
-    setWebsite(p.website ?? "");
-    setLinkedinUrl(p.linkedin_url ?? "");
-    setAbout(p.about ?? "");
-
-    setUsualRoles(p.usual_roles ?? []);
-    setHiringLocations(p.hiring_locations ?? []);
-    setPlannedHires(
-      p.planned_hires !== null && p.planned_hires !== undefined
-        ? String(p.planned_hires)
-        : ""
+    setMobileNumber(
+      recovered?.mobile_number ?? p.mobile_number ?? platformUser?.phone ?? "+91"
     );
-    setRecruiterTeamSize(p.recruiter_team_size ?? "");
-    setIsAuthorized(Boolean(p.is_authorized));
+    setAlternateContactNumber(
+      recovered?.alternate_contact_number ?? p.alternate_contact_number ?? ""
+    );
+
+    setOrganisationName(
+      recovered?.organisation_name ?? p.organisation_name ?? ""
+    );
+    setCity(recovered?.city ?? p.city ?? "");
+    setIndustries(recovered?.industries ?? p.industries ?? []);
+    setCompanySize(recovered?.company_size ?? p.company_size ?? "");
+    setRecruitmentServices(
+      recovered?.recruitment_services ?? p.recruitment_services ?? []
+    );
+
+    setWebsite(recovered?.website ?? p.website ?? "");
+    setLinkedinUrl(recovered?.linkedin_url ?? p.linkedin_url ?? "");
+    setAbout(recovered?.about ?? p.about ?? "");
+
+    setUsualRoles(recovered?.usual_roles ?? p.usual_roles ?? []);
+    setHiringLocations(recovered?.hiring_locations ?? p.hiring_locations ?? []);
+    const hiresVal =
+      recovered?.planned_hires !== undefined
+        ? recovered.planned_hires
+        : p.planned_hires;
+    setPlannedHires(
+      hiresVal !== null && hiresVal !== undefined ? String(hiresVal) : ""
+    );
+    setRecruiterTeamSize(
+      recovered?.recruiter_team_size ?? p.recruiter_team_size ?? ""
+    );
+    setIsAuthorized(
+      recovered ? Boolean(recovered.is_authorized) : Boolean(p.is_authorized)
+    );
+
+    if (recovered) {
+      setRestoredFromExpiredSession(true);
+    }
     setHydrated(true);
-  }, [profileQuery.data, hydrated, platformUser]);
+  }, [profileQuery.data, hydrated, platformUser, activeCompanyId]);
+
+  const buildPayload = () => ({
+    account_type: accountType,
+    representative_name: representativeName.trim(),
+    representative_job_title: representativeJobTitle.trim(),
+    work_email: workEmail.trim().toLowerCase(),
+    mobile_number: mobileNumber.trim(),
+    alternate_contact_number: alternateContactNumber.trim() || null,
+    organisation_name: organisationName.trim(),
+    city: city.trim(),
+    industries,
+    company_size: accountType === "DIRECT_EMPLOYER" ? companySize || null : null,
+    recruitment_services:
+      accountType === "RECRUITMENT_AGENCY" ? recruitmentServices : [],
+    website: website.trim() || null,
+    linkedin_url: linkedinUrl.trim() || null,
+    about: about.trim() || null,
+    usual_roles: usualRoles,
+    hiring_locations: hiringLocations,
+    planned_hires:
+      accountType === "DIRECT_EMPLOYER" && plannedHires
+        ? Number(plannedHires)
+        : null,
+    recruiter_team_size:
+      accountType === "RECRUITMENT_AGENCY" && recruiterTeamSize
+        ? recruiterTeamSize
+        : null,
+    is_authorized: isAuthorized,
+    accepted_terms_and_privacy: acceptedTerms,
+  });
+
+  // Continuous debounced local autosave so session expiry never loses edits
+  useEffect(() => {
+    if (!hydrated) return;
+    const scopeId = activeCompanyId || profileQuery.data?.id;
+    const timer = setTimeout(() => {
+      saveLocalDraft({
+        kind: "employer_profile",
+        scopeId,
+        userEmail: platformUser?.email,
+        title: `${organisationName.trim() || "Hiring Profile"} Draft`,
+        syncedToServer: false,
+        data: buildPayload(),
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    hydrated,
+    accountType,
+    representativeName,
+    representativeJobTitle,
+    workEmail,
+    mobileNumber,
+    alternateContactNumber,
+    organisationName,
+    city,
+    industries,
+    companySize,
+    recruitmentServices,
+    website,
+    linkedinUrl,
+    about,
+    usualRoles,
+    hiringLocations,
+    plannedHires,
+    recruiterTeamSize,
+    isAuthorized,
+  ]);
 
   const scrollToStage = (stageId: string) => {
     setActiveStageId(stageId);
@@ -156,7 +292,6 @@ export default function EmployerHiringProfilePage() {
     Boolean(verifiedEmailSnapshot) &&
     verifiedEmailSnapshot === workEmail.trim().toLowerCase();
 
-  // Switch Account Type Mutation (keeps shared details, resets authorisation checkbox)
   const switchTypeMutation = useMutation({
     mutationFn: (nextType: HiringAccountType) =>
       employerApi.switchAccountType(nextType),
@@ -201,7 +336,6 @@ export default function EmployerHiringProfilePage() {
       }),
   });
 
-  // Logo Upload / Replace Mutation
   const logoUploadMutation = useMutation({
     mutationFn: (file: File) => employerApi.uploadLogo(file),
     onSuccess: (res) => {
@@ -211,6 +345,7 @@ export default function EmployerHiringProfilePage() {
         message: res.message,
       });
       queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
+      queryClient.invalidateQueries({ queryKey: ["navbar-employer-profile"] });
     },
     onError: (err) =>
       setToast({
@@ -220,7 +355,6 @@ export default function EmployerHiringProfilePage() {
       }),
   });
 
-  // Logo Removal Mutation
   const logoRemoveMutation = useMutation({
     mutationFn: employerApi.removeLogo,
     onSuccess: (res) => {
@@ -230,6 +364,7 @@ export default function EmployerHiringProfilePage() {
         message: res.message,
       });
       queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
+      queryClient.invalidateQueries({ queryKey: ["navbar-employer-profile"] });
     },
     onError: (err) =>
       setToast({
@@ -237,36 +372,6 @@ export default function EmployerHiringProfilePage() {
         title: "Removal Failed",
         message: extractApiErrorMessage(err),
       }),
-  });
-
-  const buildPayload = () => ({
-    account_type: accountType,
-    representative_name: representativeName.trim(),
-    representative_job_title: representativeJobTitle.trim(),
-    work_email: workEmail.trim().toLowerCase(),
-    mobile_number: mobileNumber.trim(),
-    alternate_contact_number: alternateContactNumber.trim() || null,
-    organisation_name: organisationName.trim(),
-    city: city.trim(),
-    industries,
-    company_size: accountType === "DIRECT_EMPLOYER" ? companySize || null : null,
-    recruitment_services:
-      accountType === "RECRUITMENT_AGENCY" ? recruitmentServices : [],
-    website: website.trim() || null,
-    linkedin_url: linkedinUrl.trim() || null,
-    about: about.trim() || null,
-    usual_roles: usualRoles,
-    hiring_locations: hiringLocations,
-    planned_hires:
-      accountType === "DIRECT_EMPLOYER" && plannedHires
-        ? Number(plannedHires)
-        : null,
-    recruiter_team_size:
-      accountType === "RECRUITMENT_AGENCY" && recruiterTeamSize
-        ? recruiterTeamSize
-        : null,
-    is_authorized: isAuthorized,
-    accepted_terms_and_privacy: acceptedTerms,
   });
 
   const validateSubmission = (): string | null => {
@@ -313,22 +418,50 @@ export default function EmployerHiringProfilePage() {
   };
 
   const draftMutation = useMutation({
-    mutationFn: () => employerApi.saveDraft(buildPayload()),
+    mutationFn: () => {
+      const payload = buildPayload();
+      const scopeId = activeCompanyId || profileQuery.data?.id;
+      saveLocalDraft({
+        kind: "employer_profile",
+        scopeId,
+        userEmail: platformUser?.email,
+        title: `${payload.organisation_name || "Hiring Profile"} Draft`,
+        syncedToServer: false,
+        data: payload,
+      });
+      return employerApi.saveDraft(payload);
+    },
     onSuccess: (res) => {
+      const payload = buildPayload();
+      const scopeId = activeCompanyId || profileQuery.data?.id;
+      saveLocalDraft({
+        kind: "employer_profile",
+        scopeId,
+        userEmail: platformUser?.email,
+        title: `${payload.organisation_name || "Hiring Profile"} Draft`,
+        syncedToServer: true,
+        data: payload,
+      });
+      setRestoredFromExpiredSession(false);
       setFormError(null);
       setToast({
         type: "success",
         title: "Draft Saved",
         message:
-          res.message || "Draft saved. You can finish your profile anytime.",
+          res.message ||
+          "Draft saved. Your progress is preserved across sessions.",
       });
       queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
+      queryClient.invalidateQueries({ queryKey: ["navbar-employer-profile"] });
+      queryClient.invalidateQueries({
+        queryKey: ["shell-employer-profile-status"],
+      });
     },
     onError: (err) =>
       setToast({
         type: "error",
-        title: "Draft Save Failed",
-        message: extractApiErrorMessage(err),
+        title: "Draft Preserved Locally",
+        message: `${extractApiErrorMessage(err)} Your draft was saved in your browser so nothing is lost.`,
       }),
   });
 
@@ -339,6 +472,8 @@ export default function EmployerHiringProfilePage() {
       return employerApi.submitProfile(buildPayload());
     },
     onSuccess: (updated) => {
+      clearLocalDraft("employer_profile", activeCompanyId || updated.id);
+      setRestoredFromExpiredSession(false);
       setFormError(null);
       if (platformUser) {
         setPlatformUser({
@@ -364,6 +499,10 @@ export default function EmployerHiringProfilePage() {
         } profile is now active.`,
       });
       queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
+      queryClient.invalidateQueries({ queryKey: ["navbar-employer-profile"] });
+      queryClient.invalidateQueries({
+        queryKey: ["shell-employer-profile-status"],
+      });
     },
     onError: (err) => {
       const msg = extractApiErrorMessage(err);
@@ -425,6 +564,26 @@ export default function EmployerHiringProfilePage() {
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
       <div className="space-y-5">
+        {/* Session-Expired Draft Recovery Banner */}
+        {restoredFromExpiredSession && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C69749] bg-[#FBF7F0] p-4 text-xs text-[#041E42] sm:text-sm">
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="h-5 w-5 shrink-0 text-[#9A6F26]" />
+              <span>
+                <strong>Draft Preserved:</strong> Your unsaved profile changes
+                from before your session expired were automatically restored.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => draftMutation.mutate()}
+              className="cursor-pointer rounded-xl bg-[#041E42] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0A2E5C]"
+            >
+              Sync Draft Now
+            </button>
+          </div>
+        )}
+
         {/* Top Adaptive Header Card */}
         <div
           style={{ perspective: "1200px" }}
@@ -434,13 +593,14 @@ export default function EmployerHiringProfilePage() {
             <span className="inline-flex items-center rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
               {profile?.profile_status === "ACTIVE"
                 ? "Active Workspace Profile"
-                : "Profile Setup"}
+                : "Profile Draft"}
             </span>
             <h1 className="mt-1.5 text-xl font-semibold text-[#041E42] sm:text-2xl">
               Hiring Profile
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Configure how your organisation hires directly or recruits for client mandates. Fields marked * are required.
+              Configure how your organisation hires directly or recruits for
+              client mandates. Fields marked * are required.
             </p>
           </div>
 
@@ -455,7 +615,7 @@ export default function EmployerHiringProfilePage() {
           )}
         </div>
 
-        {/* Stage Jump Bar with Smooth Scroll Transitions */}
+        {/* Stage Jump Bar */}
         <div className="animate-auth-enter flex gap-2 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-2xs">
           {PROFILE_STAGES.map((st) => {
             const active = activeStageId === st.id;
@@ -485,7 +645,7 @@ export default function EmployerHiringProfilePage() {
           })}
         </div>
 
-        {/* Admin Rejection Alert (if rejected) */}
+        {/* Admin Rejection Alert */}
         {profile?.verification_status === "REJECTED" && (
           <div className="animate-auth-enter flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 sm:text-sm">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
@@ -519,11 +679,8 @@ export default function EmployerHiringProfilePage() {
             ))}
           </div>
         ) : (
-          <div
-            style={{ perspective: "1200px" }}
-            className="space-y-5"
-          >
-            {/* Stage 1: Account Type Polymorphic Selector */}
+          <div style={{ perspective: "1200px" }} className="space-y-5">
+            {/* Stage 1: Account Type */}
             <section
               id="stage-1"
               style={{ animationDelay: "30ms" }}
@@ -534,7 +691,8 @@ export default function EmployerHiringProfilePage() {
                   1. Account Type *
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                  How are you hiring? Switching types preserves shared contact details and resets authorisation.
+                  How are you hiring? Switching types preserves shared contact
+                  details and resets authorisation.
                 </p>
               </div>
 
@@ -611,7 +769,7 @@ export default function EmployerHiringProfilePage() {
               </div>
             </section>
 
-            {/* Stage 2: Your Details (Private Representative Contact) */}
+            {/* Stage 2: Your Details */}
             <section
               id="stage-2"
               style={{ animationDelay: "70ms" }}
@@ -623,7 +781,8 @@ export default function EmployerHiringProfilePage() {
                     2. Your Details
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                    Representative contact details remain private on public job cards
+                    Representative contact details remain private on public job
+                    cards
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-1 text-xs font-medium text-slate-600">
@@ -718,7 +877,7 @@ export default function EmployerHiringProfilePage() {
               </div>
             </section>
 
-            {/* Stage 3: Organisation Details & Logo */}
+            {/* Stage 3: Organisation Details */}
             <section
               id="stage-3"
               style={{ animationDelay: "110ms" }}
@@ -732,11 +891,11 @@ export default function EmployerHiringProfilePage() {
                     : "Organisation Details"}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                  Logo, website, and LinkedIn are optional and can be updated anytime.
+                  Logo, website, and LinkedIn are optional and can be updated
+                  anytime.
                 </p>
               </div>
 
-              {/* Organisation Logo Uploader */}
               <div className="mt-4 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-[#F6F7F9]/80 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#C69749] bg-white text-xs font-semibold text-[#041E42]">
@@ -973,7 +1132,7 @@ export default function EmployerHiringProfilePage() {
               </div>
             </section>
 
-            {/* Stage 4: Optional Hiring Details */}
+            {/* Stage 4: Hiring Plans */}
             <section
               id="stage-4"
               style={{ animationDelay: "150ms" }}
@@ -984,7 +1143,8 @@ export default function EmployerHiringProfilePage() {
                   4. Hiring Plans (Optional)
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                  Helps tailor role suggestions and hiring insights for your workspace.
+                  Helps tailor role suggestions and hiring insights for your
+                  workspace.
                 </p>
               </div>
 
@@ -1226,11 +1386,34 @@ export default function EmployerHiringProfilePage() {
                 </button>
               </div>
             </section>
+
+            {/* Delete Account Section */}
+            <section className="rounded-2xl border border-red-200/90 bg-white p-5 shadow-2xs sm:p-6">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                  <h2 className="text-base font-semibold text-red-700 sm:text-lg">
+                    Delete Account
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                    Permanently remove your user account from Works24. If you
+                    are the sole administrator of this workspace, the
+                    organisation profile and job postings will also be removed.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeleteAccountOpen(true)}
+                  className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-600 hover:text-white sm:text-sm"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete My Account</span>
+                </button>
+              </div>
+            </section>
           </div>
         )}
       </div>
 
-      {/* Work Email OTP Modal */}
       <OtpVerificationModal
         isOpen={otpModalOpen}
         email={workEmail.trim()}
@@ -1249,7 +1432,6 @@ export default function EmployerHiringProfilePage() {
         }}
       />
 
-      {/* Confirmed Logo Deletion Dialog */}
       {confirmLogoDeleteOpen && (
         <div
           role="dialog"
@@ -1261,7 +1443,8 @@ export default function EmployerHiringProfilePage() {
               Remove Organisation Logo?
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
-              Your organisation initials will appear on job listings until you upload a new PNG or JPG logo.
+              Your organisation initials will appear on job listings until you
+              upload a new PNG or JPG logo.
             </p>
             <div className="mt-5 grid grid-cols-2 gap-2.5 sm:flex sm:justify-end">
               <button
@@ -1285,6 +1468,12 @@ export default function EmployerHiringProfilePage() {
           </div>
         </div>
       )}
+
+      <DeleteAccountModal
+        isOpen={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+        accountLabel={organisationName || platformUser?.email}
+      />
     </EmployerShell>
   );
 }

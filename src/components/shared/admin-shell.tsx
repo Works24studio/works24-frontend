@@ -8,16 +8,17 @@ import {
   Briefcase,
   Building2,
   Calendar,
-  ChevronDown,
-  ChevronRight,
   ClipboardCheck,
   Coins,
+  Cpu,
   CreditCard,
   Database,
-  FileSearch,
+  FileCheck2,
   FileText,
+  Flag,
   Headphones,
-  LayoutDashboard,
+  History,
+  LayoutGrid,
   LogOut,
   Menu,
   Network,
@@ -25,12 +26,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Receipt,
-  Settings2,
+  Settings,
+  Shield,
   ShieldCheck,
+  Sparkles,
   Tag,
-  UserCog,
   Users,
-  Wallet,
   X,
 } from "lucide-react";
 import { AdminGuard } from "@/components/shared/route-guards";
@@ -38,40 +39,35 @@ import { AdminAuthModal } from "@/components/admin/admin-auth-modal";
 import { adminAuthApi } from "@/lib/api/admin-auth";
 import { useAuthStore } from "@/store/auth-store";
 
-interface SubMenuItem {
+interface NavItem {
   key: string;
   href: string;
   label: string;
   shortLabel: string;
-  icon: typeof LayoutDashboard;
+  icon: typeof LayoutGrid;
 }
 
-interface MenuGroup {
-  key: string;
-  label: string;
-  icon: typeof LayoutDashboard;
-  href?: string; // Only for standalone single-link items like Dashboard
-  children?: SubMenuItem[];
+interface NavSection {
+  title: string;
+  items: NavItem[];
 }
 
-const ADMIN_MENU: MenuGroup[] = [
+const NAV_SECTIONS: NavSection[] = [
   {
-    key: "dashboard",
-    label: "Dashboard",
-    icon: LayoutDashboard,
-    href: "/admin/dashboard",
+    title: "OVERVIEW",
+    items: [
+      {
+        key: "dashboard",
+        href: "/admin/dashboard",
+        label: "Dashboard",
+        shortLabel: "Dashboard",
+        icon: LayoutGrid,
+      },
+    ],
   },
   {
-    key: "reports",
-    label: "Reports & Analytics",
-    icon: BarChart3,
-    href: "/admin/reports",
-  },
-  {
-    key: "user-management",
-    label: "User Management",
-    icon: Users,
-    children: [
+    title: "USER MANAGEMENT",
+    items: [
       {
         key: "candidates",
         href: "/admin/users",
@@ -103,10 +99,8 @@ const ADMIN_MENU: MenuGroup[] = [
     ],
   },
   {
-    key: "recruitment",
-    label: "Recruitment",
-    icon: Briefcase,
-    children: [
+    title: "RECRUITMENT",
+    items: [
       {
         key: "manage-jobs",
         href: "/admin/jobs",
@@ -145,41 +139,39 @@ const ADMIN_MENU: MenuGroup[] = [
     ],
   },
   {
-    key: "business-revenue",
-    label: "Business & Revenue",
-    icon: Wallet,
-    children: [
+    title: "BUSINESS & REVENUE",
+    items: [
       {
         key: "plans-pricing",
-        href: "/pricing",
+        href: "/admin/plans",
         label: "Plans & Pricing",
         shortLabel: "Plans",
         icon: Package,
       },
       {
         key: "subscriptions",
-        href: "/admin/dashboard#subscriptions",
+        href: "/admin/subscriptions",
         label: "Subscriptions",
         shortLabel: "Subs",
         icon: CreditCard,
       },
       {
         key: "payments-invoices",
-        href: "/admin/dashboard#payments",
+        href: "/admin/payments",
         label: "Payments & Invoices",
         shortLabel: "Invoices",
         icon: Receipt,
       },
       {
         key: "credit-management",
-        href: "/admin/dashboard#credits",
+        href: "/admin/credits",
         label: "Credit Management",
         shortLabel: "Credits",
         icon: Coins,
       },
       {
         key: "offers-coupons",
-        href: "/admin/dashboard#coupons",
+        href: "/admin/coupons",
         label: "Offers & Coupons",
         shortLabel: "Offers",
         icon: Tag,
@@ -187,54 +179,95 @@ const ADMIN_MENU: MenuGroup[] = [
     ],
   },
   {
-    key: "administration",
-    label: "Administration",
-    icon: Settings2,
-    children: [
+    title: "AI MANAGEMENT",
+    items: [
       {
-        key: "support",
+        key: "ai-match-jobs",
+        href: "/admin/ai/matches",
+        label: "AI Match Jobs",
+        shortLabel: "AI Match",
+        icon: Sparkles,
+      },
+      {
+        key: "resume-processing",
+        href: "/admin/ai/resume-processing",
+        label: "Resume Processing",
+        shortLabel: "Processing",
+        icon: FileCheck2,
+      },
+      {
+        key: "ai-usage-costs",
+        href: "/admin/ai/usage-costs",
+        label: "AI Usage & Costs",
+        shortLabel: "AI Costs",
+        icon: Cpu,
+      },
+    ],
+  },
+  {
+    title: "REPORTING",
+    items: [
+      {
+        key: "reports-analytics",
+        href: "/admin/reports",
+        label: "Reports & Analytics",
+        shortLabel: "Reports",
+        icon: BarChart3,
+      },
+    ],
+  },
+  {
+    title: "ADMINISTRATION",
+    items: [
+      {
+        key: "support-tickets",
         href: "/admin/support",
-        label: "Support Tickets",
+        label: "Support & Tickets",
         shortLabel: "Tickets",
         icon: Headphones,
       },
       {
-        key: "staff",
+        key: "team-management",
         href: "/admin/staff",
-        label: "Team & Access",
+        label: "Team Management",
         shortLabel: "Team",
-        icon: UserCog,
+        icon: Users,
       },
       {
-        key: "audit-logs",
+        key: "roles-permissions",
+        href: "/admin/roles",
+        label: "Roles & Permissions",
+        shortLabel: "Roles",
+        icon: Shield,
+      },
+      {
+        key: "reports-moderation",
+        href: "/admin/moderation",
+        label: "Reports & Moderation",
+        shortLabel: "Moderation",
+        icon: Flag,
+      },
+      {
+        key: "activity-audit-logs",
         href: "/admin/audit-logs",
-        label: "Activity Logs",
+        label: "Activity & Audit Logs",
         shortLabel: "Logs",
-        icon: FileSearch,
+        icon: History,
+      },
+      {
+        key: "platform-settings",
+        href: "/admin/settings",
+        label: "Platform Settings",
+        shortLabel: "Settings",
+        icon: Settings,
       },
     ],
   },
 ];
 
-const ALL_LEAF_ITEMS: Array<SubMenuItem & { parentKey?: string; parentLabel?: string }> =
-  ADMIN_MENU.flatMap((group) =>
-    group.children
-      ? group.children.map((child) => ({
-          ...child,
-          parentKey: group.key,
-          parentLabel: group.label,
-        }))
-      : group.href
-        ? [
-            {
-              key: group.key,
-              href: group.href,
-              label: group.label,
-              shortLabel: group.label,
-              icon: group.icon,
-            },
-          ]
-        : []
+const ALL_NAV_ITEMS: Array<NavItem & { sectionTitle: string }> =
+  NAV_SECTIONS.flatMap((s) =>
+    s.items.map((item) => ({ ...item, sectionTitle: s.title }))
   );
 
 const MOBILE_TAB_KEYS = [
@@ -242,11 +275,11 @@ const MOBILE_TAB_KEYS = [
   "candidates",
   "company-verification",
   "manage-jobs",
-  "support",
+  "reports-analytics",
 ];
 
 const MOBILE_TAB_ITEMS = MOBILE_TAB_KEYS.map(
-  (k) => ALL_LEAF_ITEMS.find((i) => i.key === k)!
+  (k) => ALL_NAV_ITEMS.find((i) => i.key === k)!
 ).filter(Boolean);
 
 function formatRoleLabel(role?: string): string {
@@ -271,13 +304,11 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
   const [signingOut, setSigningOut] = useState(false);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Resolve ONE single active leaf item using specificity scoring (pathname + exact query params)
-  const activeLeaf = useMemo(() => {
-    let bestMatch: (typeof ALL_LEAF_ITEMS)[number] | null = null;
+  const activeItem = useMemo(() => {
+    let bestMatch: (typeof ALL_NAV_ITEMS)[number] | null = null;
     let bestScore = -1;
 
-    for (const item of ALL_LEAF_ITEMS) {
-      if (item.href.includes("#")) continue;
+    for (const item of ALL_NAV_ITEMS) {
       const [targetPath, targetQuery] = item.href.split("?");
       const pathMatches =
         pathname === targetPath || pathname.startsWith(`${targetPath}/`);
@@ -301,11 +332,12 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
           bestMatch = item;
         }
       } else {
-        // Base path with no query params: valid only if no conflicting sub-route param is active
         const hasSubFilter =
           (targetPath === "/admin/users" &&
-            (Boolean(searchParams.get("tab")) || Boolean(searchParams.get("stage")))) ||
-          (targetPath === "/admin/verifications" && Boolean(searchParams.get("type"))) ||
+            (Boolean(searchParams.get("tab")) ||
+              Boolean(searchParams.get("stage")))) ||
+          (targetPath === "/admin/verifications" &&
+            Boolean(searchParams.get("type"))) ||
           (targetPath === "/admin/jobs" && Boolean(searchParams.get("status")));
 
         if (!hasSubFilter && 50 > bestScore) {
@@ -315,43 +347,14 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
       }
     }
 
-    return bestMatch ?? ALL_LEAF_ITEMS[0];
+    return bestMatch ?? ALL_NAV_ITEMS[0];
   }, [pathname, searchParams]);
-
-  // Track which parent accordion menus are expanded
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    if (activeLeaf.parentKey) {
-      initial[activeLeaf.parentKey] = true;
-    } else {
-      initial["user-management"] = true;
-    }
-    return initial;
-  });
-
-  // Automatically expand the parent group when navigating directly to a sub-menu route
-  useEffect(() => {
-    if (activeLeaf.parentKey) {
-      setOpenGroups((prev) =>
-        prev[activeLeaf.parentKey!] ? prev : { ...prev, [activeLeaf.parentKey!]: true }
-      );
-    }
-  }, [activeLeaf.parentKey]);
 
   useEffect(() => {
     return () => {
       if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     };
   }, []);
-
-  const toggleGroup = (groupKey: string) => {
-    if (collapsed) {
-      setCollapsed(false);
-      setOpenGroups((prev) => ({ ...prev, [groupKey]: true }));
-      return;
-    }
-    setOpenGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
-  };
 
   const openMobileDrawer = () => {
     if (closeTimeoutRef.current) {
@@ -402,161 +405,81 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
 
   const roleDisplay = formatRoleLabel(adminUser?.roles?.[0]);
 
-  const renderMenuTree = (isMobile = false) => (
-    <nav className="flex flex-1 flex-col gap-1.5 overflow-y-auto px-3 py-4">
-      {ADMIN_MENU.map((group) => {
-        const GroupIcon = group.icon;
+  const renderSidebarNav = (isMobile = false) => (
+    <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+      {NAV_SECTIONS.map((section) => (
+        <div key={section.title} className="space-y-1">
+          {(isMobile || !collapsed) && (
+            <p className="truncate px-3 pb-1 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">
+              {section.title}
+            </p>
+          )}
 
-        // Standalone top-level link (Dashboard)
-        if (!group.children && group.href) {
-          const isSelected = activeLeaf.key === group.key;
-          return (
-            <Link
-              key={group.key}
-              href={group.href}
-              onClick={isMobile ? closeMobileDrawer : undefined}
-              title={!isMobile && collapsed ? group.label : undefined}
-              className={`group flex min-w-0 items-center rounded-xl text-xs font-semibold transition-all duration-150 ${
-                !isMobile && collapsed
-                  ? "mx-auto h-10 w-10 justify-center px-0"
-                  : "justify-between px-3 py-2.5"
-              } ${
-                isSelected
-                  ? "bg-[#0B2C5C] text-white shadow-[inset_3px_0_0_0_#C69749]"
-                  : "text-slate-300 hover:bg-[#072248] hover:text-white"
-              }`}
-            >
-              <span
-                className={`flex min-w-0 items-center ${
-                  !isMobile && collapsed ? "justify-center" : "gap-2.5"
-                }`}
-              >
-                <GroupIcon
-                  className={`h-4 w-4 shrink-0 ${
+          <div className="space-y-0.5">
+            {section.items.map((item) => {
+              const Icon = item.icon;
+              const isSelected = activeItem.key === item.key;
+
+              return (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  onClick={isMobile ? closeMobileDrawer : undefined}
+                  title={!isMobile && collapsed ? item.label : undefined}
+                  className={`group flex min-w-0 items-center rounded-xl text-[13px] font-medium transition-all duration-150 ${
+                    !isMobile && collapsed
+                      ? "mx-auto h-10 w-10 justify-center px-0"
+                      : "gap-3 px-3 py-2.5"
+                  } ${
                     isSelected
-                      ? "text-[#C69749]"
-                      : "text-slate-400 group-hover:text-[#C69749]"
+                      ? "bg-[#113364] font-semibold text-white shadow-[inset_0_0_0_1px_rgba(198,151,73,0.28)]"
+                      : "text-slate-300 hover:bg-[#08254D] hover:text-white"
                   }`}
-                />
-                {(isMobile || !collapsed) && (
-                  <span className="truncate">{group.label}</span>
-                )}
-              </span>
-            </Link>
-          );
-        }
-
-        // Collapsible Parent Menu with Sub-Menu Items
-        const isExpanded = Boolean(openGroups[group.key]);
-        const hasActiveChild = activeLeaf.parentKey === group.key;
-
-        return (
-          <div key={group.key} className="space-y-1">
-            <button
-              type="button"
-              onClick={() => toggleGroup(group.key)}
-              aria-expanded={isExpanded}
-              title={!isMobile && collapsed ? group.label : undefined}
-              className={`group flex w-full min-w-0 cursor-pointer items-center rounded-xl text-xs font-semibold transition-all duration-150 ${
-                !isMobile && collapsed
-                  ? "mx-auto h-10 w-10 justify-center px-0"
-                  : "justify-between px-3 py-2.5"
-              } ${
-                hasActiveChild
-                  ? "bg-[#072248] text-white"
-                  : "text-slate-300 hover:bg-[#072248]/80 hover:text-white"
-              }`}
-            >
-              <span
-                className={`flex min-w-0 items-center ${
-                  !isMobile && collapsed ? "justify-center" : "gap-2.5"
-                }`}
-              >
-                <GroupIcon
-                  className={`h-4 w-4 shrink-0 ${
-                    hasActiveChild
-                      ? "text-[#C69749]"
-                      : "text-slate-400 group-hover:text-[#C69749]"
-                  }`}
-                />
-                {(isMobile || !collapsed) && (
-                  <span className="truncate">{group.label}</span>
-                )}
-              </span>
-
-              {(isMobile || !collapsed) && (
-                <ChevronDown
-                  className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 ${
-                    isExpanded ? "rotate-180 text-[#C69749]" : ""
-                  }`}
-                />
-              )}
-            </button>
-
-            {(isMobile || !collapsed) && isExpanded && group.children && (
-              <div className="ml-3.5 space-y-0.5 border-l border-[#163B70] pl-2.5">
-                {group.children.map((sub) => {
-                  const SubIcon = sub.icon;
-                  const isSubActive = activeLeaf.key === sub.key;
-
-                  return (
-                    <Link
-                      key={sub.key}
-                      href={sub.href}
-                      onClick={isMobile ? closeMobileDrawer : undefined}
-                      className={`group flex min-w-0 items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-all duration-150 ${
-                        isSubActive
-                          ? "bg-[#0B2C5C] font-semibold text-white shadow-[inset_2.5px_0_0_0_#C69749]"
-                          : "text-slate-300/90 hover:bg-[#072248] hover:text-white"
-                      }`}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <SubIcon
-                          className={`h-3.5 w-3.5 shrink-0 ${
-                            isSubActive
-                              ? "text-[#C69749]"
-                              : "text-slate-400 group-hover:text-[#C69749]"
-                          }`}
-                        />
-                        <span className="truncate">{sub.label}</span>
-                      </span>
-                      {isSubActive && (
-                        <ChevronRight className="h-3 w-3 shrink-0 text-[#C69749]" />
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 transition-colors ${
+                      isSelected
+                        ? "text-[#C69749]"
+                        : "text-slate-400 group-hover:text-[#C69749]"
+                    }`}
+                  />
+                  {(isMobile || !collapsed) && (
+                    <span className="truncate">{item.label}</span>
+                  )}
+                </Link>
+              );
+            })}
           </div>
-        );
-      })}
+        </div>
+      ))}
     </nav>
   );
 
   return (
     <AdminGuard>
       <div className="flex min-h-dvh overflow-x-clip bg-[#F4F6FA] text-[#041E42]">
-        {/* DESKTOP COMPACT ACCORDION SIDEBAR */}
+        {/* DESKTOP 25-TAB DEEP-NAVY SIDEBAR */}
         <aside
           aria-label="Super Admin Navigation"
-          className={`relative z-20 hidden shrink-0 flex-col border-r border-[#0E2B57] bg-[#031733] text-white transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
-            collapsed ? "w-20" : "w-66"
+          className={`relative z-20 hidden shrink-0 flex-col border-r border-[#0E2B57] bg-[#04162F] text-white transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
+            collapsed ? "w-20" : "w-68"
           }`}
         >
           {/* Brand Header */}
           <div
-            className={`flex h-16 items-center border-b border-[#0E2B57] ${
+            className={`flex h-16 shrink-0 items-center border-b border-[#0E2B57] ${
               collapsed ? "justify-center px-2" : "justify-between px-4"
             }`}
           >
             <Link
               href="/admin/dashboard"
               className={`flex min-w-0 items-center rounded-xl focus:outline-none ${
-                collapsed ? "w-0 overflow-hidden opacity-0" : "gap-2.5 opacity-100"
+                collapsed
+                  ? "w-0 overflow-hidden opacity-0"
+                  : "gap-2.5 opacity-100"
               } transition-[opacity,width] duration-200 ease-out`}
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/50 bg-[#0A2752] text-[#C69749]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/60 bg-[#0A2752] text-[#C69749]">
                 <ShieldCheck className="h-4 w-4" />
               </div>
               <div className="min-w-0">
@@ -583,11 +506,11 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          {renderMenuTree(false)}
+          {renderSidebarNav(false)}
 
           {/* Operator Profile Footer */}
           {adminUser && (
-            <div className="border-t border-[#0E2B57] p-3">
+            <div className="shrink-0 border-t border-[#0E2B57] p-3">
               <div
                 className={`flex items-center rounded-xl border border-[#14376B] bg-[#072248] ${
                   collapsed ? "justify-center p-2" : "gap-2.5 p-2.5"
@@ -620,27 +543,25 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={openMobileDrawer}
                   aria-label="Open menu"
-                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#031733] text-white lg:hidden"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#04162F] text-white lg:hidden"
                 >
                   <Menu className="h-4 w-4 text-[#C69749]" />
                 </button>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-400 sm:text-[11px]">
+                  <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-400 sm:text-[11px]">
                     <span className="shrink-0">Works24 Super Admin</span>
-                    {activeLeaf.parentLabel && (
-                      <>
-                        <ChevronRight className="h-3 w-3 shrink-0" />
-                        <span className="truncate">{activeLeaf.parentLabel}</span>
-                      </>
-                    )}
-                    <ChevronRight className="h-3 w-3 shrink-0" />
+                    <span>/</span>
+                    <span className="truncate uppercase">
+                      {activeItem.sectionTitle}
+                    </span>
+                    <span>/</span>
                     <span className="truncate text-[#9A6F26]">
-                      {activeLeaf.label}
+                      {activeItem.label}
                     </span>
                   </div>
                   <h2 className="truncate text-sm font-semibold tracking-tight text-[#041E42] sm:text-base">
-                    {activeLeaf.label}
+                    {activeItem.label}
                   </h2>
                 </div>
               </div>
@@ -681,7 +602,7 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
           </main>
         </div>
 
-        {/* MOBILE DEEP-NAVY DRAWER */}
+        {/* MOBILE DRAWER */}
         {mobileDrawerOpen && (
           <div
             onClick={closeMobileDrawer}
@@ -691,13 +612,13 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`flex h-full w-76 max-w-[85vw] flex-col border-r border-[#0E2B57] bg-[#031733] text-white shadow-2xl transition-transform duration-300 ${
+              className={`flex h-full w-76 max-w-[85vw] flex-col border-r border-[#0E2B57] bg-[#04162F] text-white shadow-2xl transition-transform duration-300 ${
                 drawerVisible ? "translate-x-0" : "-translate-x-full"
               }`}
             >
               <div className="flex items-center justify-between border-b border-[#0E2B57] px-4 py-3.5">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/50 bg-[#0A2752] text-[#C69749]">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/60 bg-[#0A2752] text-[#C69749]">
                     <ShieldCheck className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
@@ -720,26 +641,26 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
 
-              {renderMenuTree(true)}
+              {renderSidebarNav(true)}
             </div>
           </div>
         )}
 
-        {/* MOBILE BOTTOM TAB BAR */}
+        {/* MOBILE BOTTOM QUICK NAV */}
         <nav
           aria-label="Quick Navigation"
           className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"
         >
           {MOBILE_TAB_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = activeLeaf.key === item.key;
+            const active = activeItem.key === item.key;
             return (
               <Link
                 key={item.key}
                 href={item.href}
                 className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition-all ${
                   active
-                    ? "bg-[#031733] text-white"
+                    ? "bg-[#04162F] text-white"
                     : "text-slate-600 hover:bg-[#F6F7F9] hover:text-[#041E42]"
                 }`}
               >

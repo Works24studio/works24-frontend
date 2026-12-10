@@ -25,6 +25,11 @@ import { JobPreviewModal } from "@/components/employer/job-preview-modal";
 import { JobEditorModal } from "@/components/employer/job-editor-modal";
 import { employerJobsApi } from "@/lib/api/employer-jobs";
 import { extractApiErrorMessage } from "@/lib/api/client";
+import {
+  clearLocalDraft,
+  loadLocalDraft,
+  saveLocalDraft,
+} from "@/lib/utils/draft-storage";
 import { useAuthStore } from "@/store/auth-store";
 import type {
   EmployerEmploymentType,
@@ -58,6 +63,32 @@ type JobPreviewData = {
   application_deadline?: string | null;
   job_description: string;
 };
+
+interface EmployerJobDraftSnapshot {
+  activeDraftId: string | null;
+  clientCompanyId: string;
+  isClientConfidential: boolean;
+  jobTitle: string;
+  department: string;
+  workforceTrack: string;
+  openings: string;
+  employmentType: EmployerEmploymentType;
+  workplaceType: EmployerWorkplaceType;
+  jobLocation: string;
+  remoteRestriction: string;
+  experienceRange: EmployerExperienceRange;
+  salaryMinLpa: string;
+  salaryMaxLpa: string;
+  skills: string[];
+  qualification: string;
+  maxNoticePeriod: string;
+  workingDays: string;
+  workShift: string;
+  travelRequired: boolean;
+  perks: string[];
+  jobDescription: string;
+  applicationDeadline: string;
+}
 
 function JobWizardSkeleton() {
   return (
@@ -100,6 +131,11 @@ export default function NewEmployerJobPage() {
     platformUser?.companies[0];
   const isAgency = activeCompany?.account_type === "RECRUITMENT_AGENCY";
   const orgName = activeCompany?.company_name ?? "Works24 Partner";
+  const companyScopeId = activeCompany?.company_id ?? activeCompanyId;
+
+  const [hydratedDraft, setHydratedDraft] = useState(false);
+  const [restoredFromExpiredSession, setRestoredFromExpiredSession] =
+    useState(false);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [stepNotice, setStepNotice] = useState<string | null>(null);
@@ -148,18 +184,123 @@ export default function NewEmployerJobPage() {
   const [jobDescription, setJobDescription] = useState("");
   const [applicationDeadline, setApplicationDeadline] = useState("");
 
+  // Hydrate any locally preserved job draft after session expiration
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const preselectClient = params.get("client_id");
-    if (preselectClient) setClientCompanyId(preselectClient);
-  }, []);
+    const localEnvelope = loadLocalDraft<EmployerJobDraftSnapshot>(
+      "employer_job",
+      companyScopeId,
+      platformUser?.email
+    );
+    if (localEnvelope && !localEnvelope.syncedToServer && localEnvelope.data) {
+      const d = localEnvelope.data;
+      setActiveDraftId(d.activeDraftId ?? null);
+      setClientCompanyId(d.clientCompanyId ?? "");
+      setIsClientConfidential(Boolean(d.isClientConfidential));
+      setJobTitle(d.jobTitle ?? "");
+      setDepartment(d.department || "IT");
+      setWorkforceTrack(d.workforceTrack || "IT");
+      setOpenings(d.openings || "1");
+      setEmploymentType(d.employmentType || "FULL_TIME");
+      setWorkplaceType(d.workplaceType || "HYBRID");
+      setJobLocation(d.jobLocation ?? "");
+      setRemoteRestriction(d.remoteRestriction ?? "");
+      setExperienceRange(d.experienceRange || "1_3");
+      setSalaryMinLpa(d.salaryMinLpa ?? "");
+      setSalaryMaxLpa(d.salaryMaxLpa ?? "");
+      setSkills(d.skills ?? []);
+      setQualification(d.qualification ?? "");
+      setMaxNoticePeriod(d.maxNoticePeriod || "UP_TO_30_DAYS");
+      setWorkingDays(d.workingDays || "FIVE_DAYS");
+      setWorkShift(d.workShift || "DAY");
+      setTravelRequired(Boolean(d.travelRequired));
+      setPerks(d.perks ?? ["Health Insurance", "PF & Gratuity"]);
+      setJobDescription(d.jobDescription ?? "");
+      setApplicationDeadline(d.applicationDeadline ?? "");
+      setRestoredFromExpiredSession(true);
+    }
 
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const preselectClient = params.get("client_id");
+      if (preselectClient) setClientCompanyId(preselectClient);
+    }
+    setHydratedDraft(true);
+  }, [companyScopeId, platformUser?.email]);
+
+  const buildSnapshot = (): EmployerJobDraftSnapshot => ({
+    activeDraftId,
+    clientCompanyId,
+    isClientConfidential,
+    jobTitle,
+    department,
+    workforceTrack,
+    openings,
+    employmentType,
+    workplaceType,
+    jobLocation,
+    remoteRestriction,
+    experienceRange,
+    salaryMinLpa,
+    salaryMaxLpa,
+    skills,
+    qualification,
+    maxNoticePeriod,
+    workingDays,
+    workShift,
+    travelRequired,
+    perks,
+    jobDescription,
+    applicationDeadline,
+  });
+
+  // Continuous debounced local autosave so session expiry never loses job draft edits
   useEffect(() => {
-    setActiveDraftId(null);
-    setClientCompanyId("");
-    setStepNotice(null);
-  }, [activeCompanyId]);
+    if (!hydratedDraft) return;
+    const hasContent =
+      jobTitle.trim().length > 0 ||
+      jobLocation.trim().length > 0 ||
+      jobDescription.trim().length > 0 ||
+      skills.length > 0;
+    if (!hasContent) return;
+
+    const timer = setTimeout(() => {
+      saveLocalDraft({
+        kind: "employer_job",
+        scopeId: companyScopeId,
+        userEmail: platformUser?.email,
+        title: jobTitle.trim() || "Untitled Job Draft",
+        syncedToServer: false,
+        data: buildSnapshot(),
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    hydratedDraft,
+    activeDraftId,
+    clientCompanyId,
+    isClientConfidential,
+    jobTitle,
+    department,
+    workforceTrack,
+    openings,
+    employmentType,
+    workplaceType,
+    jobLocation,
+    remoteRestriction,
+    experienceRange,
+    salaryMinLpa,
+    salaryMaxLpa,
+    skills,
+    qualification,
+    maxNoticePeriod,
+    workingDays,
+    workShift,
+    travelRequired,
+    perks,
+    jobDescription,
+    applicationDeadline,
+  ]);
 
   const optionsQuery = useQuery({
     queryKey: ["employer-job-form-options"],
@@ -306,6 +447,14 @@ export default function NewEmployerJobPage() {
 
   const draftMutation = useMutation({
     mutationFn: () => {
+      saveLocalDraft({
+        kind: "employer_job",
+        scopeId: companyScopeId,
+        userEmail: platformUser?.email,
+        title: jobTitle.trim() || "Untitled Job Draft",
+        syncedToServer: false,
+        data: buildSnapshot(),
+      });
       const draftPayload: Partial<EmployerJobPayload> = {
         ...buildPublishPayload(),
         job_title: jobTitle.trim() || "Untitled Draft Job",
@@ -317,21 +466,37 @@ export default function NewEmployerJobPage() {
     },
     onSuccess: (res) => {
       setActiveDraftId(res.job.id);
+      saveLocalDraft({
+        kind: "employer_job",
+        scopeId: companyScopeId,
+        userEmail: platformUser?.email,
+        title: res.job.job_title || "Saved Job Draft",
+        syncedToServer: true,
+        data: { ...buildSnapshot(), activeDraftId: res.job.id },
+      });
+      setRestoredFromExpiredSession(false);
       setStepNotice(null);
       queryClient.invalidateQueries({ queryKey: ["employer-jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["employer-drafts-jobs"] });
+      queryClient.invalidateQueries({
+        queryKey: ["shell-employer-draft-jobs"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["navbar-employer-draft-jobs"],
+      });
       setToast({
         type: "success",
         title: "Draft Saved",
         message:
           res.message ||
-          "Your draft is saved. Finish and submit whenever you are ready.",
+          "Your job draft is saved and preserved across login sessions.",
       });
     },
     onError: (err) =>
       setToast({
         type: "error",
-        title: "Could Not Save Draft",
-        message: extractApiErrorMessage(err),
+        title: "Draft Preserved Locally",
+        message: `${extractApiErrorMessage(err)} Your draft was saved in your browser so nothing is lost.`,
       }),
   });
 
@@ -345,8 +510,17 @@ export default function NewEmployerJobPage() {
         : employerJobsApi.publishNewJob(payload);
     },
     onSuccess: (res) => {
+      clearLocalDraft("employer_job", companyScopeId);
+      setRestoredFromExpiredSession(false);
       setStepNotice(null);
       queryClient.invalidateQueries({ queryKey: ["employer-jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["employer-drafts-jobs"] });
+      queryClient.invalidateQueries({
+        queryKey: ["shell-employer-draft-jobs"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["navbar-employer-draft-jobs"],
+      });
       setToast({
         type: "success",
         title: "Submitted for Review",
@@ -405,6 +579,26 @@ export default function NewEmployerJobPage() {
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
       <div className="space-y-5">
+        {/* Session-Expired Draft Recovery Banner */}
+        {restoredFromExpiredSession && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C69749] bg-[#FBF7F0] p-4 text-xs text-[#041E42] sm:text-sm">
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="h-5 w-5 shrink-0 text-[#9A6F26]" />
+              <span>
+                <strong>Job Draft Preserved:</strong> Your unsaved job details
+                from before your session expired were automatically restored.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => draftMutation.mutate()}
+              className="cursor-pointer rounded-xl bg-[#041E42] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0A2E5C]"
+            >
+              Sync Draft Now
+            </button>
+          </div>
+        )}
+
         {/* Top Adaptive Header Card */}
         <div
           style={{ perspective: "1200px" }}
@@ -518,7 +712,6 @@ export default function NewEmployerJobPage() {
               })}
             </div>
 
-            {/* Inline Validation Notice */}
             {stepNotice && (
               <div className="animate-auth-enter mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700 sm:text-sm">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
@@ -526,7 +719,7 @@ export default function NewEmployerJobPage() {
               </div>
             )}
 
-            {/* STEP 1: Role & Client Mandate */}
+            {/* STEP 1 */}
             {step === 1 && (
               <div className="animate-auth-enter mt-5 space-y-5">
                 {isAgency && (
@@ -782,7 +975,7 @@ export default function NewEmployerJobPage() {
               </div>
             )}
 
-            {/* STEP 2: Candidate Requirements & CTC */}
+            {/* STEP 2 */}
             {step === 2 && (
               <div className="animate-auth-enter mt-5 space-y-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -851,7 +1044,6 @@ export default function NewEmployerJobPage() {
                   </div>
                 </div>
 
-                {/* Target Skills */}
                 <div>
                   <label className="block text-xs font-medium text-slate-700">
                     Key Skills (Used to Rank Applicants &amp; Match Fit)
@@ -974,7 +1166,6 @@ export default function NewEmployerJobPage() {
                   <span>Role involves travel</span>
                 </label>
 
-                {/* Benefits & Perks */}
                 <div>
                   <label className="block text-xs font-medium text-slate-700">
                     Benefits &amp; Perks
@@ -1027,7 +1218,7 @@ export default function NewEmployerJobPage() {
               </div>
             )}
 
-            {/* STEP 3: Job Description, Deadline & Publish */}
+            {/* STEP 3 */}
             {step === 3 && (
               <div className="animate-auth-enter mt-5 space-y-5">
                 <div>
@@ -1059,7 +1250,8 @@ export default function NewEmployerJobPage() {
                   <div className="flex items-start gap-2.5 text-xs text-slate-600 sm:text-sm">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                     <span>
-                      Once submitted, your role goes through a quick review before appearing to job seekers.
+                      Once submitted, your role goes through a quick review
+                      before appearing to job seekers.
                     </span>
                   </div>
 
@@ -1166,6 +1358,13 @@ export default function NewEmployerJobPage() {
         onSaved={(toastPayload) => {
           setToast(toastPayload);
           queryClient.invalidateQueries({ queryKey: ["employer-jobs"] });
+          queryClient.invalidateQueries({ queryKey: ["employer-drafts-jobs"] });
+          queryClient.invalidateQueries({
+            queryKey: ["shell-employer-draft-jobs"],
+          });
+          queryClient.invalidateQueries({
+            queryKey: ["navbar-employer-draft-jobs"],
+          });
         }}
       />
     </EmployerShell>

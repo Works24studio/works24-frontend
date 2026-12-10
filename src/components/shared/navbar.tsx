@@ -8,25 +8,36 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
   ArrowRight,
+  Bookmark,
   Briefcase,
   Building2,
+  CheckCircle2,
   ChevronDown,
   CreditCard,
+  Edit3,
+  Eye,
+  FileCheck2,
   FileSpreadsheet,
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
+  PlusCircle,
   ShieldAlert,
   UserCheck,
   UserCircle2,
+  Users,
   WandSparkles,
   X,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth-store";
 import { platformAuthApi } from "@/lib/api/auth";
-import { ApiClientError } from "@/lib/api/client";
-import { apiRequest } from "@/lib/api/client";
+import { ApiClientError, apiRequest } from "@/lib/api/client";
+import {
+  hasUnsyncedLocalDraft,
+  subscribeToDraftChanges,
+} from "@/lib/utils/draft-storage";
 
 interface RoleNavItem {
   href: string;
@@ -35,9 +46,17 @@ interface RoleNavItem {
   icon?: typeof WandSparkles;
   isPrimaryCta?: boolean;
   isAiMatch?: boolean;
+  badgeCount?: number;
 }
 
-const CANDIDATE_NAV_ITEMS: RoleNavItem[] = [
+interface ShortcutItem {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  badgeCount?: number;
+}
+
+const CANDIDATE_BASE_NAV_ITEMS: RoleNavItem[] = [
   {
     href: "/candidate/home",
     label: "Dashboard",
@@ -66,6 +85,12 @@ const CANDIDATE_NAV_ITEMS: RoleNavItem[] = [
     shortLabel: "Applied",
   },
   {
+    href: "/candidate/drafts",
+    label: "Drafts",
+    shortLabel: "Drafts",
+    icon: Edit3,
+  },
+  {
     href: "/candidate/cv-tools",
     label: "CV Tools",
     shortLabel: "CV Tools",
@@ -78,7 +103,7 @@ const CANDIDATE_NAV_ITEMS: RoleNavItem[] = [
   },
 ];
 
-const EMPLOYER_NAV_ITEMS: RoleNavItem[] = [
+const EMPLOYER_BASE_NAV_ITEMS: RoleNavItem[] = [
   {
     href: "/employer/home",
     label: "Dashboard",
@@ -88,6 +113,12 @@ const EMPLOYER_NAV_ITEMS: RoleNavItem[] = [
     href: "/employer/jobs",
     label: "My Jobs",
     shortLabel: "My Jobs",
+  },
+  {
+    href: "/employer/drafts",
+    label: "Drafts",
+    shortLabel: "Drafts",
+    icon: Edit3,
   },
   {
     href: "/employer/applicants",
@@ -113,60 +144,101 @@ const EMPLOYER_NAV_ITEMS: RoleNavItem[] = [
   },
 ];
 
+const CANDIDATE_BASE_SHORTCUTS: ShortcutItem[] = [
+  { href: "/candidate/profile", label: "My Profile", icon: UserCircle2 },
+  { href: "/candidate/home", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/candidate/drafts", label: "Saved Drafts", icon: Edit3 },
+  { href: "/candidate/ai-match", label: "AI Match Jobs", icon: WandSparkles },
+  { href: "/candidate/saved-jobs", label: "Saved Jobs", icon: Bookmark },
+  { href: "/candidate/applications", label: "Applications", icon: FileText },
+  { href: "/candidate/cv-tools", label: "CV Tools", icon: FileCheck2 },
+  { href: "/candidate/visibility", label: "Privacy & Visibility", icon: Eye },
+  { href: "/candidate/reports", label: "Reports", icon: FileSpreadsheet },
+];
+
+const EMPLOYER_BASE_SHORTCUTS: ShortcutItem[] = [
+  { href: "/employer/profile", label: "Company Profile", icon: Building2 },
+  { href: "/employer/home", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/employer/drafts", label: "Saved Drafts", icon: Edit3 },
+  { href: "/employer/jobs/new", label: "Post a Job", icon: PlusCircle },
+  { href: "/employer/jobs", label: "My Jobs", icon: Briefcase },
+  { href: "/employer/applicants", label: "Candidate Search", icon: Users },
+  { href: "/employer/team", label: "Hiring Team", icon: UserCheck },
+  { href: "/employer/reports", label: "Reports", icon: FileSpreadsheet },
+];
+
+function getRingStrokeColor(percentage: number): string {
+  if (percentage >= 100) return "#16A34A";
+  if (percentage >= 70) return "#C69749";
+  if (percentage >= 40) return "#F59E0B";
+  if (percentage > 0) return "#EF4444";
+  return "#CBD5E1";
+}
+
 function ProfileCompletionRing({
   percentage,
   photoUrl,
   initials,
+  altText,
 }: {
   percentage: number;
   photoUrl?: string | null;
   initials: string;
+  altText: string;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [photoUrl]);
+
   const clamped = Math.max(0, Math.min(100, Math.round(percentage)));
   const size = 34;
   const strokeWidth = 3;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (clamped / 100) * circumference;
+  const strokeColor = getRingStrokeColor(clamped);
 
   return (
     <span className="relative inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center">
-      {/* MoM Item 7 & 16: Hide circular progress bar if progress is 0% */}
-      {clamped > 0 && (
-        <svg
-          width={size}
-          height={size}
-          viewBox={`0 0 ${size} ${size}`}
-          className="absolute inset-0 -rotate-90"
-          aria-hidden="true"
-        >
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="absolute inset-0 -rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="#E2E8F0"
+          strokeWidth={strokeWidth}
+        />
+        {clamped > 0 && (
           <circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke="#E2E8F0"
-            strokeWidth={strokeWidth}
-          />
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke="#C69749"
+            stroke={strokeColor}
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             strokeLinecap="round"
             className="transition-all duration-300"
           />
-        </svg>
-      )}
-      {photoUrl ? (
+        )}
+      </svg>
+
+      {photoUrl && !imgFailed ? (
         <img
           src={photoUrl}
-          alt="Profile"
-          className="h-6 w-6 rounded-full object-cover"
+          alt={altText}
+          onError={() => setImgFailed(true)}
+          className="h-6 w-6 rounded-full border border-slate-100 bg-white object-cover"
         />
       ) : (
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#041E42] text-[10px] font-bold text-[#C69749]">
@@ -191,6 +263,7 @@ export function Navbar() {
   const [switchingRole, setSwitchingRole] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileDrawerVisible, setMobileDrawerVisible] = useState(false);
+  const [draftTick, setDraftTick] = useState(0);
 
   const {
     platformUser,
@@ -204,12 +277,13 @@ export function Navbar() {
 
   useEffect(() => {
     setMounted(true);
+    return subscribeToDraftChanges(() => setDraftTick((t) => t + 1));
   }, []);
 
   const isCandidate = Boolean(platformUser?.global_roles?.includes("CANDIDATE"));
   const hasEmployer = Boolean(platformUser?.companies?.length);
 
-  // Live candidate profile completion & photo for Top-Bar Circular Progress Ring (MoM #7 & #16)
+  // Live candidate profile completion & draft status
   const { data: candidateSnapshot } = useQuery({
     queryKey: ["navbar-candidate-profile", platformUser?.id],
     queryFn: () =>
@@ -217,10 +291,79 @@ export function Navbar() {
         completeness_score?: number;
         photo_url?: string | null;
         full_name?: string | null;
+        profile_status?: "DRAFT" | "ACTIVE";
       }>("/platform/candidate/profile", { method: "GET" }),
     enabled: Boolean(platformUser && isCandidate),
     staleTime: 30_000,
   });
+
+  // Live employer profile & draft jobs count
+  const { data: employerSnapshot } = useQuery({
+    queryKey: ["navbar-employer-profile", platformUser?.id, activeCompanyId],
+    queryFn: () =>
+      apiRequest<{
+        organisation_name?: string | null;
+        logo_url?: string | null;
+        profile_status?: "DRAFT" | "ACTIVE";
+        city?: string | null;
+        about?: string | null;
+        website?: string | null;
+      }>("/platform/employer/profile", { method: "GET" }),
+    enabled: Boolean(platformUser && hasEmployer),
+    staleTime: 30_000,
+  });
+
+  const { data: employerDraftJobs } = useQuery({
+    queryKey: ["navbar-employer-draft-jobs", platformUser?.id, activeCompanyId],
+    queryFn: () =>
+      apiRequest<{ total: number }>("/platform/employer/jobs?status=DRAFT&limit=1", {
+        method: "GET",
+      }),
+    enabled: Boolean(platformUser && hasEmployer),
+    staleTime: 30_000,
+  });
+
+  const candidateDraftBadgeCount = useMemo(() => {
+    if (!mounted || !platformUser) return 0;
+    const serverDraft = candidateSnapshot?.profile_status === "DRAFT" ? 1 : 0;
+    const localUnsynced = hasUnsyncedLocalDraft(
+      "candidate_profile",
+      platformUser.id,
+      platformUser.email
+    )
+      ? 1
+      : 0;
+    return Math.max(serverDraft, localUnsynced);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, platformUser, candidateSnapshot?.profile_status, draftTick]);
+
+  const employerDraftBadgeCount = useMemo(() => {
+    if (!mounted || !platformUser) return 0;
+    const jobDrafts = employerDraftJobs?.total ?? 0;
+    const profileDraft = employerSnapshot?.profile_status === "DRAFT" ? 1 : 0;
+    const localUnsynced =
+      hasUnsyncedLocalDraft(
+        "employer_profile",
+        activeCompanyId,
+        platformUser.email
+      ) ||
+      hasUnsyncedLocalDraft(
+        "employer_job",
+        activeCompanyId,
+        platformUser.email
+      )
+        ? 1
+        : 0;
+    return jobDrafts + profileDraft + (jobDrafts === 0 && profileDraft === 0 ? localUnsynced : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    mounted,
+    platformUser,
+    activeCompanyId,
+    employerDraftJobs?.total,
+    employerSnapshot?.profile_status,
+    draftTick,
+  ]);
 
   const activeMode: "GUEST" | "CANDIDATE" | "EMPLOYER" = useMemo(() => {
     if (!platformUser) return "GUEST";
@@ -234,15 +377,10 @@ export function Navbar() {
     return "GUEST";
   }, [platformUser, pathname, activePortal, hasEmployer, isCandidate]);
 
-  // MoM Item 18 & 19: Determine if Role Switch button should be displayed
   const canSwitchRole = useMemo(() => {
     if (!platformUser) return false;
-    if (activeMode === "CANDIDATE") {
-      // Candidates can always click Role Switch (if not registered as Employer, opens MoM #20 modal)
-      return true;
-    }
+    if (activeMode === "CANDIDATE") return true;
     if (activeMode === "EMPLOYER") {
-      // Recruiters registered via company email are restricted unless explicitly eligible
       if (platformUser.can_switch_to_candidate !== undefined) {
         return Boolean(platformUser.can_switch_to_candidate);
       }
@@ -252,10 +390,37 @@ export function Navbar() {
   }, [platformUser, activeMode, isCandidate]);
 
   const roleNavItems = useMemo(() => {
-    if (activeMode === "CANDIDATE") return CANDIDATE_NAV_ITEMS;
-    if (activeMode === "EMPLOYER") return EMPLOYER_NAV_ITEMS;
+    if (activeMode === "CANDIDATE") {
+      return CANDIDATE_BASE_NAV_ITEMS.map((item) =>
+        item.href === "/candidate/drafts"
+          ? { ...item, badgeCount: candidateDraftBadgeCount }
+          : item
+      );
+    }
+    if (activeMode === "EMPLOYER") {
+      return EMPLOYER_BASE_NAV_ITEMS.map((item) =>
+        item.href === "/employer/drafts"
+          ? { ...item, badgeCount: employerDraftBadgeCount }
+          : item
+      );
+    }
     return [];
-  }, [activeMode]);
+  }, [activeMode, candidateDraftBadgeCount, employerDraftBadgeCount]);
+
+  const shortcuts = useMemo(() => {
+    if (activeMode === "EMPLOYER") {
+      return EMPLOYER_BASE_SHORTCUTS.map((sc) =>
+        sc.href === "/employer/drafts"
+          ? { ...sc, badgeCount: employerDraftBadgeCount }
+          : sc
+      );
+    }
+    return CANDIDATE_BASE_SHORTCUTS.map((sc) =>
+      sc.href === "/candidate/drafts"
+        ? { ...sc, badgeCount: candidateDraftBadgeCount }
+        : sc
+    );
+  }, [activeMode, candidateDraftBadgeCount, employerDraftBadgeCount]);
 
   const closeAllMenus = () => {
     setAuthMenuOpen(false);
@@ -334,7 +499,6 @@ export function Navbar() {
 
     const targetRole = activeMode === "EMPLOYER" ? "CANDIDATE" : "EMPLOYER";
 
-    // MoM Item 20: If Employee is not registered as an Employer, show exact prompt instead of redirecting
     if (targetRole === "EMPLOYER" && !hasEmployer) {
       setEmployerRegModalOpen(true);
       return;
@@ -358,7 +522,10 @@ export function Navbar() {
           (targetRole === "EMPLOYER" ? "/employer/home" : "/candidate/home")
       );
     } catch (err) {
-      if (err instanceof ApiClientError && err.code === "EMPLOYER_REGISTRATION_REQUIRED") {
+      if (
+        err instanceof ApiClientError &&
+        err.code === "EMPLOYER_REGISTRATION_REQUIRED"
+      ) {
         setEmployerRegModalOpen(true);
       } else {
         setActivePortal(targetRole);
@@ -390,24 +557,24 @@ export function Navbar() {
     isAiMatch?: boolean
   ) => {
     if (isAiMatch) {
-      return `group/aimatch relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-semibold text-white transition-[background-color,border-color,box-shadow,transform] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:from-[#6D1121] hover:to-[#4B0814] active:translate-y-0 xl:px-3.5 xl:text-[14px] ${
+      return `group/aimatch inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-2 text-[13px] font-semibold text-white transition-colors duration-200 xl:px-3 xl:text-sm ${
         active
-          ? "border-[#E5B869] bg-gradient-to-r from-[#6A1020] via-[#540B18] to-[#3E0610] shadow-[0_3px_0_0_#2A030A,0_0_0_2px_rgba(229,184,105,0.28)]"
-          : "border-[#7E182B]/80 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] shadow-[0_2px_0_0_#240208] hover:border-[#C69749]/80 hover:shadow-[0_6px_16px_-4px_rgba(88,13,26,0.55)]"
+          ? "border-[#E5B869] bg-gradient-to-r from-[#6A1020] via-[#540B18] to-[#3E0610] shadow-[0_2px_0_0_#2A030A]"
+          : "border-[#7E182B]/80 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] hover:border-[#C69749]"
       }`;
     }
 
     if (isPrimaryCta) {
-      return `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C69749] px-3.5 py-2 text-sm font-semibold transition-[color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:px-4 xl:text-[14px] ${
+      return `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C69749] px-3 py-2 text-[13px] font-semibold transition-colors duration-200 xl:px-3.5 xl:text-sm ${
         active
-          ? "bg-[#C69749] text-[#041E42] shadow-[0_2px_0_0_#9A6F26]"
-          : "bg-[#041E42] text-white shadow-[0_2px_0_0_#021126] hover:bg-[#0A2E5C]"
+          ? "bg-[#C69749] text-[#041E42]"
+          : "bg-[#041E42] text-white hover:bg-[#0A2E5C]"
       }`;
     }
 
-    return `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:px-3 xl:text-[14px] ${
+    return `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2 text-[13px] font-semibold transition-colors duration-200 xl:px-2.5 xl:text-sm ${
       active
-        ? "border border-[#C69749] bg-white text-[#9A6F26] shadow-[0_2px_0_0_rgba(198,151,73,0.45)]"
+        ? "border border-[#C69749] bg-white text-[#9A6F26] shadow-2xs"
         : "text-[#041E42] hover:bg-white/90 hover:text-[#9A6F26]"
     }`;
   };
@@ -419,21 +586,56 @@ export function Navbar() {
         ? "/employer/home"
         : "/";
 
-  const completionPct = candidateSnapshot?.completeness_score ?? 0;
-  const displayName =
-    candidateSnapshot?.full_name ||
-    platformUser?.full_name ||
-    platformUser?.email ||
-    "User";
-  const initials = displayName
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const employerCompletionPct = useMemo(() => {
+    if (!employerSnapshot) return 0;
+    if (employerSnapshot.profile_status === "ACTIVE") return 100;
+    let score = 40;
+    if (employerSnapshot.logo_url) score += 20;
+    if (employerSnapshot.city) score += 15;
+    if (employerSnapshot.about) score += 15;
+    if (employerSnapshot.website) score += 10;
+    return Math.min(95, score);
+  }, [employerSnapshot]);
 
-  const myProfileHref =
-    activeMode === "EMPLOYER" ? "/employer/profile" : "/candidate/profile";
+  const activeCompletionPct =
+    activeMode === "EMPLOYER"
+      ? employerCompletionPct
+      : (candidateSnapshot?.completeness_score ?? 0);
+
+  const activeCompanyObj = useMemo(() => {
+    if (!platformUser?.companies?.length) return null;
+    return (
+      platformUser.companies.find((c) => c.company_id === activeCompanyId) ??
+      platformUser.companies[0]
+    );
+  }, [platformUser?.companies, activeCompanyId]);
+
+  const displayName =
+    activeMode === "EMPLOYER"
+      ? employerSnapshot?.organisation_name ||
+        activeCompanyObj?.company_name ||
+        platformUser?.full_name ||
+        "Employer"
+      : candidateSnapshot?.full_name ||
+        platformUser?.full_name ||
+        platformUser?.email ||
+        "Candidate";
+
+  const avatarUrl =
+    activeMode === "EMPLOYER"
+      ? employerSnapshot?.logo_url
+      : candidateSnapshot?.photo_url;
+
+  const initials =
+    displayName
+      .split(" ")
+      .filter(Boolean)
+      .map((p) => p[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "W2";
+
+  const isFullComplete = activeCompletionPct >= 100;
 
   return (
     <>
@@ -441,30 +643,30 @@ export function Navbar() {
         ref={navRef}
         className="relative z-40 w-full bg-transparent select-none"
       >
-        <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between gap-2.5 px-4 sm:h-24 sm:px-6 lg:px-8">
-          {/* Left: Upgraded Larger & Crisper Works24 Logo (MoM #13) */}
+        <div className="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-20 sm:px-6 lg:px-8">
+          {/* Left: Works24 Brand Logo */}
           <Link
             href={homeHref}
             aria-label="Works24 Home"
-            className="group inline-flex shrink-0 items-center rounded-2xl border border-slate-200/90 bg-white px-4 py-2 shadow-[0_3px_0_0_rgba(4,30,66,0.08)] transition-[border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#C69749] active:translate-y-0 sm:px-4.5 sm:py-2.5"
+            className="inline-flex h-11 shrink-0 items-center rounded-2xl border border-slate-200/90 bg-white px-3.5 py-1.5 shadow-[0_2px_0_0_rgba(4,30,66,0.06)] transition-colors duration-200 hover:border-[#C69749] sm:h-12 sm:px-4"
           >
             <Image
               src="/images/logo.png"
               alt="Works24"
-              width={236}
-              height={66}
+              width={180}
+              height={50}
               quality={100}
-              className="h-11 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02] sm:h-12 lg:h-14"
+              className="h-8 w-auto object-contain sm:h-9"
               priority
             />
           </Link>
 
-          {/* Center: Role Navigation Links */}
+          {/* Center: Role Navigation Links (Includes Drafts with live badge) */}
           {activeMode !== "GUEST" && (
             <nav
               key={activeMode}
               aria-label="Primary Navigation"
-              className="animate-[fadeSlideUp_220ms_cubic-bezier(0.22,1,0.36,1)_both] hidden items-center gap-0.5 lg:flex xl:gap-1"
+              className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex xl:gap-1"
             >
               {roleNavItems.map((item) => {
                 const active = isNavItemActive(item.href);
@@ -482,135 +684,176 @@ export function Navbar() {
                   >
                     {Icon && (
                       <Icon
-                        className={`h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                          item.isAiMatch
-                            ? "text-white group-hover/aimatch:translate-x-0.5 group-hover/aimatch:-translate-y-0.5 group-hover/aimatch:scale-115 group-hover/aimatch:-rotate-12"
-                            : "text-[#B28336]"
+                        className={`h-3.5 w-3.5 shrink-0 xl:h-4 xl:w-4 ${
+                          item.isAiMatch ? "text-white" : "text-[#B28336]"
                         }`}
                       />
                     )}
                     <span className="hidden 2xl:inline">{item.label}</span>
                     <span className="2xl:hidden">{item.shortLabel}</span>
+                    {typeof item.badgeCount === "number" &&
+                      item.badgeCount > 0 && (
+                        <span className="rounded-full bg-[#C69749] px-1.5 py-0.2 text-[10px] font-bold text-[#041E42] tabular-nums">
+                          {item.badgeCount}
+                        </span>
+                      )}
                   </Link>
                 );
               })}
             </nav>
           )}
 
-          {/* Right: Top Profile Button + Role Switch + Account Menu / Public Pricing & Auth (Desktop) */}
-          <div className="hidden items-center gap-2 lg:flex">
+          {/* Right: Unified My Profile Dropdown Trigger OR Guest Controls */}
+          <div className="hidden shrink-0 items-center gap-2 lg:flex">
             {platformUser ? (
-              <>
-                {/* MoM #18 & #19: Direct Role Switch Button */}
-                {canSwitchRole && (
-                  <button
-                    type="button"
-                    onClick={handleRoleSwitch}
-                    disabled={switchingRole}
-                    title={
-                      activeMode === "EMPLOYER"
-                        ? "Switch to Candidate Mode"
-                        : "Switch to Employer Mode"
-                    }
-                    className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3.5 text-xs font-bold text-[#9A6F26] shadow-[0_2px_0_0_rgba(198,151,73,0.35)] transition-all hover:-translate-y-0.5 hover:bg-[#C69749] hover:text-[#041E42] disabled:opacity-60 xl:text-sm"
-                  >
-                    <ArrowLeftRight className="h-4 w-4 shrink-0" />
-                    <span>
-                      {activeMode === "EMPLOYER"
-                        ? "Employee Mode"
-                        : "Employer Mode"}
-                    </span>
-                  </button>
-                )}
-
-                {/* MoM #7 & #16: Top My Profile Button with Circular Progress Indicator (hidden at 0%) */}
-                <Link
-                  href={myProfileHref}
-                  className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3 text-xs font-bold transition-all hover:-translate-y-0.5 xl:text-sm ${
-                    isNavItemActive(myProfileHref)
-                      ? "border-[#C69749] bg-[#FBF7F0] text-[#041E42] shadow-[0_2px_0_0_rgba(198,151,73,0.45)]"
-                      : "border-slate-200 bg-white text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)] hover:border-[#C69749]"
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((prev) => !prev)}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label="My Profile and Shortcuts"
+                  className={`inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl border px-3 text-xs font-semibold transition-colors duration-200 xl:text-sm ${
+                    accountMenuOpen
+                      ? "border-[#C69749] bg-[#FBF7F0] text-[#041E42] shadow-sm"
+                      : "border-slate-200/90 bg-white text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)] hover:border-[#C69749]"
                   }`}
                 >
                   <ProfileCompletionRing
-                    percentage={activeMode === "CANDIDATE" ? completionPct : 0}
-                    photoUrl={
-                      activeMode === "CANDIDATE"
-                        ? candidateSnapshot?.photo_url
-                        : null
-                    }
+                    percentage={activeCompletionPct}
+                    photoUrl={avatarUrl}
                     initials={initials}
+                    altText={displayName}
                   />
-                  <span>My Profile</span>
-                  {activeMode === "CANDIDATE" && completionPct > 0 && (
-                    <span className="rounded-md bg-[#041E42] px-1.5 py-0.5 text-[11px] font-extrabold text-[#C69749]">
-                      {completionPct}%
+
+                  <span className="whitespace-nowrap">My Profile</span>
+
+                  {activeCompletionPct > 0 && (
+                    <span
+                      className={`rounded-lg px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                        isFullComplete
+                          ? "bg-emerald-600 text-white"
+                          : "bg-[#041E42] text-[#C69749]"
+                      }`}
+                    >
+                      {activeCompletionPct}%
                     </span>
                   )}
-                </Link>
 
-                {/* Account Dropdown */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setAccountMenuOpen((prev) => !prev)}
-                    aria-expanded={accountMenuOpen}
-                    aria-label="Account Menu"
-                    className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-[#041E42] px-3.5 text-sm font-semibold text-white shadow-[0_3px_0_0_#021126] transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0"
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                      accountMenuOpen ? "rotate-180 text-[#9A6F26]" : ""
+                    }`}
+                  />
+                </button>
+
+                {accountMenuOpen && (
+                  <div
+                    role="menu"
+                    className="animate-[fadeSlideUp_180ms_cubic-bezier(0.22,1,0.36,1)_both] absolute right-0 mt-2.5 w-84 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#C69749]/60 bg-white p-3.5 shadow-[0_18px_38px_-12px_rgba(4,30,66,0.22)]"
                   >
-                    <UserCircle2 className="h-4 w-4 shrink-0 text-[#C69749]" />
-                    <ChevronDown
-                      className={`h-4 w-4 text-[#C69749] transition-transform duration-200 ${
-                        accountMenuOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-
-                  {accountMenuOpen && (
-                    <div className="animate-[fadeSlideUp_180ms_cubic-bezier(0.22,1,0.36,1)_both] absolute right-0 mt-2.5 w-68 rounded-2xl border border-[#C69749]/60 bg-white p-2.5 shadow-[0_18px_38px_-12px_rgba(4,30,66,0.2)]">
-                      <div className="border-b border-slate-100 px-3 py-2">
-                        <p className="truncate text-sm font-semibold text-[#041E42]">
-                          {displayName}
-                        </p>
-                        <p className="truncate text-xs text-slate-500">
-                          {platformUser.email}
-                        </p>
+                    <div className="rounded-xl border border-slate-100 bg-[#F6F7F9]/90 p-3">
+                      <div className="flex items-center gap-3">
+                        <ProfileCompletionRing
+                          percentage={activeCompletionPct}
+                          photoUrl={avatarUrl}
+                          initials={initials}
+                          altText={displayName}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-[#041E42]">
+                            {displayName}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">
+                            {platformUser.email}
+                          </p>
+                        </div>
                       </div>
 
-                      <Link
-                        href={myProfileHref}
-                        onClick={closeAllMenus}
-                        className="mt-1 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-[#041E42] transition-colors hover:bg-[#F6F7F9]"
-                      >
-                        <UserCircle2 className="h-4 w-4 text-[#B28336]" />
-                        <span>My Profile</span>
-                      </Link>
+                      <div className="mt-3">
+                        <div className="flex items-center justify-between text-[11px] font-semibold">
+                          <span className="text-slate-600">
+                            {activeMode === "EMPLOYER"
+                              ? "Hiring Profile"
+                              : "Profile Completeness"}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 tabular-nums ${
+                              isFullComplete
+                                ? "text-emerald-700"
+                                : "text-[#9A6F26]"
+                            }`}
+                          >
+                            {isFullComplete && (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            )}
+                            <span>{activeCompletionPct}%</span>
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div
+                            style={{ width: `${activeCompletionPct}%` }}
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              isFullComplete ? "bg-emerald-600" : "bg-[#C69749]"
+                            }`}
+                          />
+                        </div>
+                      </div>
+                    </div>
 
-                      <Link
-                        href={
-                          activeMode === "EMPLOYER"
-                            ? "/employer/home"
-                            : "/candidate/home"
-                        }
-                        onClick={closeAllMenus}
-                        className="mt-0.5 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-[#041E42] transition-colors hover:bg-[#F6F7F9]"
-                      >
-                        <LayoutDashboard className="h-4 w-4 text-[#B28336]" />
-                        <span>Dashboard</span>
-                      </Link>
+                    <div className="mt-3">
+                      <p className="px-1 pb-1.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                        Quick Shortcuts
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {shortcuts.map((sc) => {
+                          const Icon = sc.icon;
+                          const active = isNavItemActive(sc.href);
+                          return (
+                            <Link
+                              key={sc.href}
+                              href={sc.href}
+                              onClick={closeAllMenus}
+                              className={`flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors ${
+                                active
+                                  ? "bg-[#041E42] text-white"
+                                  : "bg-[#F6F7F9]/70 text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
+                              }`}
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
+                                <Icon
+                                  className={`h-3.5 w-3.5 shrink-0 ${
+                                    active ? "text-[#C69749]" : "text-[#B28336]"
+                                  }`}
+                                />
+                                <span className="truncate">{sc.label}</span>
+                              </span>
+                              {typeof sc.badgeCount === "number" &&
+                                sc.badgeCount > 0 && (
+                                  <span className="shrink-0 rounded-full bg-[#C69749] px-1.5 py-0.2 text-[10px] font-bold text-[#041E42]">
+                                    {sc.badgeCount}
+                                  </span>
+                                )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
 
+                    <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
                       {canSwitchRole && (
                         <button
                           type="button"
                           onClick={handleRoleSwitch}
-                          className="mt-1.5 flex w-full cursor-pointer items-center gap-2.5 rounded-xl bg-[#FBF7F0] px-3 py-2.5 text-left text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42] sm:text-sm"
+                          disabled={switchingRole}
+                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-2.5 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
                         >
-                          <ArrowLeftRight className="h-4 w-4 shrink-0" />
+                          <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
                           <span>
                             Switch to{" "}
                             {activeMode === "EMPLOYER"
-                              ? "Employee View"
-                              : "Employer View"}
+                              ? "Employee Mode"
+                              : "Employer Mode"}
                           </span>
                         </button>
                       )}
@@ -618,23 +861,22 @@ export function Navbar() {
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100"
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
                       >
-                        <LogOut className="h-4 w-4" />
+                        <LogOut className="h-3.5 w-3.5 shrink-0" />
                         <span>Sign Out</span>
                       </button>
                     </div>
-                  )}
-                </div>
-              </>
+                  </div>
+                )}
+              </div>
             ) : (
               <>
-                {/* MoM #14: Public Pricing Plans Button Visible Before Login */}
                 <Link
                   href="/pricing"
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)] transition-[color,border-color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#C69749] hover:bg-[#FBF7F0] hover:text-[#9A6F26] active:translate-y-0 xl:text-[15px]"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold whitespace-nowrap text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)] transition-colors duration-200 hover:border-[#C69749] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
                 >
-                  <CreditCard className="h-4 w-4 text-[#B28336]" />
+                  <CreditCard className="h-4 w-4 shrink-0 text-[#B28336]" />
                   <span>Pricing Plans</span>
                 </Link>
 
@@ -644,11 +886,11 @@ export function Navbar() {
                     onClick={() => setAuthMenuOpen((prev) => !prev)}
                     aria-expanded={authMenuOpen}
                     aria-haspopup="menu"
-                    className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#C69749] bg-white px-4.5 text-sm font-semibold text-[#9A6F26] shadow-[0_2px_0_0_rgba(198,151,73,0.4)] transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0 xl:text-[15px]"
+                    className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 text-sm font-semibold whitespace-nowrap text-[#9A6F26] shadow-[0_2px_0_0_rgba(198,151,73,0.4)] transition-colors duration-200 hover:bg-[#FBF7F0] hover:text-[#041E42]"
                   >
                     <span>Log In / Sign Up</span>
                     <ChevronDown
-                      className={`h-4 w-4 text-[#B28336] transition-transform duration-200 ${
+                      className={`h-4 w-4 shrink-0 text-[#B28336] transition-transform duration-200 ${
                         authMenuOpen ? "rotate-180" : ""
                       }`}
                     />
@@ -725,38 +967,44 @@ export function Navbar() {
                     closeAllMenus();
                     setPostJobPromptOpen(true);
                   }}
-                  className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-[#041E42] px-5 text-sm font-semibold text-white shadow-[0_3px_0_0_#021126] transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0 xl:text-[15px]"
+                  className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-[#041E42] px-4.5 text-sm font-semibold whitespace-nowrap text-white shadow-[0_3px_0_0_#021126] transition-colors duration-200 hover:bg-[#0A2E5C]"
                 >
-                  <Briefcase className="h-4 w-4 text-[#C69749]" />
+                  <Briefcase className="h-4 w-4 shrink-0 text-[#C69749]" />
                   <span>Post a Job</span>
                 </button>
               </>
             )}
           </div>
 
-          {/* Mobile Controls: Top Profile Ring + Menu Trigger */}
-          <div className="flex items-center gap-2 lg:hidden">
+          {/* Mobile Controls */}
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
             {platformUser && (
-              <Link
-                href={myProfileHref}
-                aria-label="My Profile"
-                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)]"
+              <button
+                type="button"
+                onClick={() =>
+                  mobileOpen ? closeMobileMenu() : openMobileMenu()
+                }
+                aria-label="Open My Profile & Shortcuts"
+                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)]"
               >
                 <ProfileCompletionRing
-                  percentage={activeMode === "CANDIDATE" ? completionPct : 0}
-                  photoUrl={
-                    activeMode === "CANDIDATE"
-                      ? candidateSnapshot?.photo_url
-                      : null
-                  }
+                  percentage={activeCompletionPct}
+                  photoUrl={avatarUrl}
                   initials={initials}
+                  altText={displayName}
                 />
-                {activeMode === "CANDIDATE" && completionPct > 0 && (
-                  <span className="text-[11px] font-extrabold text-[#9A6F26]">
-                    {completionPct}%
+                {activeCompletionPct > 0 && (
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                      isFullComplete
+                        ? "bg-emerald-600 text-white"
+                        : "bg-[#FBF7F0] text-[#9A6F26]"
+                    }`}
+                  >
+                    {activeCompletionPct}%
                   </span>
                 )}
-              </Link>
+              </button>
             )}
 
             <button
@@ -775,7 +1023,7 @@ export function Navbar() {
           </div>
         </div>
 
-        {/* Mobile Drawer */}
+        {/* Mobile & Tablet Drawer */}
         {mobileOpen && (
           <div
             className={`mx-auto max-w-7xl px-4 pb-4 transition-[opacity,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden ${
@@ -784,75 +1032,101 @@ export function Navbar() {
                 : "-translate-y-2 opacity-0"
             }`}
           >
-            <div className="rounded-2xl border border-[#C69749]/60 bg-white p-4 shadow-xl shadow-[#041E42]/10">
-              {activeMode !== "GUEST" && (
-                <div className="mb-4 space-y-1.5 border-b border-slate-100 pb-4">
-                  <Link
-                    href={myProfileHref}
-                    onClick={closeMobileMenu}
-                    className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-base font-semibold transition-all duration-200 ${
-                      isNavItemActive(myProfileHref)
-                        ? "bg-[#041E42] text-white"
-                        : "text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <UserCircle2 className="h-4 w-4 text-[#B28336]" />
-                      <span>My Profile</span>
-                    </span>
-                    {activeMode === "CANDIDATE" && completionPct > 0 && (
-                      <span className="rounded-md bg-[#FBF7F0] px-2 py-0.5 text-xs font-extrabold text-[#9A6F26]">
-                        {completionPct}%
-                      </span>
-                    )}
-                  </Link>
-
-                  {roleNavItems.map((item) => {
-                    const active = isNavItemActive(item.href);
-                    const Icon = item.icon;
-                    return (
-                      <Link
-                        key={`${item.href}-${item.label}`}
-                        href={item.href}
-                        onClick={closeMobileMenu}
-                        className={`group/aimatch flex items-center justify-between rounded-xl px-3.5 py-3 text-base font-semibold transition-all duration-200 ${
-                          item.isAiMatch
-                            ? "border border-[#7E182B]/80 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] text-white shadow-[0_2px_0_0_#240208]"
-                            : item.isPrimaryCta
-                              ? "border border-[#C69749] bg-[#041E42] text-white"
-                              : active
-                                ? "bg-[#041E42] text-white"
-                                : "text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          {Icon && (
-                            <Icon
-                              className={`h-4 w-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                                item.isAiMatch
-                                  ? "text-white group-hover/aimatch:translate-x-0.5 group-hover/aimatch:-translate-y-0.5 group-hover/aimatch:scale-115 group-hover/aimatch:-rotate-12"
-                                  : "text-[#B28336]"
-                              }`}
-                            />
-                          )}
-                          <span>{item.label}</span>
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Mobile Account / Auth Footer */}
-              <div className="space-y-3">
-                {platformUser ? (
-                  <div className="space-y-2.5">
-                    <div className="px-1">
-                      <p className="truncate text-sm font-medium text-slate-600">
+            <div className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl border border-[#C69749]/60 bg-white p-4 shadow-xl shadow-[#041E42]/10">
+              {platformUser && (
+                <div className="mb-4 rounded-xl border border-slate-100 bg-[#F6F7F9] p-3">
+                  <div className="flex items-center gap-3">
+                    <ProfileCompletionRing
+                      percentage={activeCompletionPct}
+                      photoUrl={avatarUrl}
+                      initials={initials}
+                      altText={displayName}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-[#041E42]">
+                        {displayName}
+                      </p>
+                      <p className="truncate text-xs text-slate-500">
                         {platformUser.email}
                       </p>
                     </div>
+                    <span
+                      className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums ${
+                        isFullComplete
+                          ? "bg-emerald-600 text-white"
+                          : "bg-[#041E42] text-[#C69749]"
+                      }`}
+                    >
+                      {activeCompletionPct}%
+                    </span>
+                  </div>
+                </div>
+              )}
 
+              {activeMode !== "GUEST" && (
+                <>
+                  <p className="px-1 pb-1.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                    All Shortcuts
+                  </p>
+                  <div className="mb-4 grid grid-cols-2 gap-1.5 border-b border-slate-100 pb-4">
+                    {shortcuts.map((sc) => {
+                      const Icon = sc.icon;
+                      const active = isNavItemActive(sc.href);
+                      return (
+                        <Link
+                          key={sc.href}
+                          href={sc.href}
+                          onClick={closeMobileMenu}
+                          className={`flex items-center justify-between gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${
+                            active
+                              ? "bg-[#041E42] text-white"
+                              : "bg-[#F6F7F9]/80 text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <Icon
+                              className={`h-4 w-4 shrink-0 ${
+                                active ? "text-[#C69749]" : "text-[#B28336]"
+                              }`}
+                            />
+                            <span className="truncate">{sc.label}</span>
+                          </span>
+                          {typeof sc.badgeCount === "number" &&
+                            sc.badgeCount > 0 && (
+                              <span className="shrink-0 rounded-full bg-[#C69749] px-1.5 py-0.2 text-[10px] font-bold text-[#041E42]">
+                                {sc.badgeCount}
+                              </span>
+                            )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+
+                  {activeMode === "CANDIDATE" && (
+                    <div className="mb-4 border-b border-slate-100 pb-4">
+                      <Link
+                        href="/jobs"
+                        onClick={closeMobileMenu}
+                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                          isNavItemActive("/jobs")
+                            ? "bg-[#041E42] text-white"
+                            : "bg-[#FBF7F0] text-[#041E42]"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Briefcase className="h-4 w-4 text-[#B28336]" />
+                          <span>Browse All Jobs</span>
+                        </span>
+                        <ArrowRight className="h-4 w-4 text-[#B28336]" />
+                      </Link>
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div className="space-y-2.5">
+                {platformUser ? (
+                  <>
                     {canSwitchRole && (
                       <button
                         type="button"
@@ -877,7 +1151,7 @@ export function Navbar() {
                       <LogOut className="h-4 w-4" />
                       <span>Sign Out</span>
                     </button>
-                  </div>
+                  </>
                 ) : (
                   <div className="space-y-2.5">
                     <Link
@@ -988,7 +1262,7 @@ export function Navbar() {
                 <Link
                   href="/register/employer"
                   onClick={() => setPostJobPromptOpen(false)}
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] sm:text-sm"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_3px_0_0_#021126] transition-colors duration-150 hover:bg-[#0A2E5C] sm:text-sm"
                 >
                   <span>Create Employer / Agency Account</span>
                   <ArrowRight className="h-4 w-4 text-[#C69749]" />
@@ -1007,7 +1281,7 @@ export function Navbar() {
           document.body
         )}
 
-      {/* MoM Item 20: Employer Registration Validation Modal (No Auto-Redirect to Employee Page) */}
+      {/* Employer Registration Validation Modal */}
       {mounted &&
         employerRegModalOpen &&
         createPortal(
@@ -1051,7 +1325,7 @@ export function Navbar() {
                 <Link
                   href="/register/employer"
                   onClick={() => setEmployerRegModalOpen(false)}
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C]"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_3px_0_0_#021126] transition-colors duration-150 hover:bg-[#0A2E5C]"
                 >
                   <span>Complete Employer Registration</span>
                   <ArrowRight className="h-4 w-4 text-[#C69749]" />

@@ -2,8 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, Loader2, ShieldBan, Target, X } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  Loader2,
+  ShieldBan,
+  Target,
+  Trash2,
+  X,
+} from "lucide-react";
 import { CandidateShell } from "@/components/shared/candidate-shell";
+import { DeleteAccountModal } from "@/components/shared/delete-account-modal";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { candidateEngagementApi } from "@/lib/api/candidate-engagement";
 import { extractApiErrorMessage } from "@/lib/api/client";
@@ -41,6 +50,7 @@ export default function CandidateVisibilityPage() {
   const [dailyDigest, setDailyDigest] = useState(true);
   const [statusEmails, setStatusEmails] = useState(true);
   const [toast, setToast] = useState<SideToastState | null>(null);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   const visQuery = useQuery({
     queryKey: ["candidate-visibility"],
@@ -72,7 +82,9 @@ export default function CandidateVisibilityPage() {
         message: "Visibility and blocked domain preferences updated.",
       });
       queryClient.invalidateQueries({ queryKey: ["candidate-visibility"] });
-      queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+      queryClient.invalidateQueries({
+        queryKey: ["candidate-engagement-summary"],
+      });
     },
     onError: (err) =>
       setToast({
@@ -105,7 +117,8 @@ export default function CandidateVisibilityPage() {
             Profile Visibility &amp; Privacy
           </h2>
           <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-            Control how hiring teams discover your profile and block specific company domains
+            Control how hiring teams discover your profile and block specific
+            company domains
           </p>
         </div>
 
@@ -144,7 +157,9 @@ export default function CandidateVisibilityPage() {
                           active ? "text-[#C69749]" : "text-[#9A6F26]"
                         }`}
                       />
-                      <p className="mt-2.5 text-sm font-semibold">{mode.title}</p>
+                      <p className="mt-2.5 text-sm font-semibold">
+                        {mode.title}
+                      </p>
                       <p
                         className={`mt-1 text-xs leading-relaxed ${
                           active ? "text-slate-200" : "text-slate-600"
@@ -166,7 +181,8 @@ export default function CandidateVisibilityPage() {
                     2. Blocked Employer Domains
                   </h3>
                   <p className="text-xs text-slate-500 sm:text-sm">
-                    Recruiters registered under these domains cannot view your profile
+                    Recruiters registered under these domains cannot view your
+                    profile
                   </p>
                 </div>
               </div>
@@ -241,7 +257,8 @@ export default function CandidateVisibilityPage() {
                     className="mt-0.5 h-4 w-4 shrink-0 accent-[#041E42] sm:mt-0"
                   />
                   <span>
-                    Notify me immediately when a recruiter shortlists or schedules an interview
+                    Notify me immediately when a recruiter shortlists or
+                    schedules an interview
                   </span>
                 </label>
               </div>
@@ -260,9 +277,36 @@ export default function CandidateVisibilityPage() {
                 </button>
               </div>
             </section>
+
+            <section className="rounded-2xl border border-red-200/90 bg-white p-5 shadow-2xs sm:p-6">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                  <h3 className="text-base font-semibold text-red-700 sm:text-lg">
+                    4. Delete Account
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                    Permanently remove your Works24 candidate account, profile,
+                    resume, and application history.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeleteAccountOpen(true)}
+                  className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-600 hover:text-white sm:text-sm"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete My Account</span>
+                </button>
+              </div>
+            </section>
           </>
         )}
       </div>
+
+      <DeleteAccountModal
+        isOpen={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+      />
     </CandidateShell>
   );
 }

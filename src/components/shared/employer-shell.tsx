@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
   Briefcase,
   Building2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Edit3,
   FileSpreadsheet,
   Headphones,
   Home,
@@ -25,6 +27,11 @@ import {
 import { EmployerGuard } from "@/components/shared/route-guards";
 import { SupportWidgetModal } from "@/components/shared/support-widget-modal";
 import { platformAuthApi } from "@/lib/api/auth";
+import { apiRequest } from "@/lib/api/client";
+import {
+  hasUnsyncedLocalDraft,
+  subscribeToDraftChanges,
+} from "@/lib/utils/draft-storage";
 import { useAuthStore } from "@/store/auth-store";
 
 interface EmployerNavItem {
@@ -34,6 +41,7 @@ interface EmployerNavItem {
   section: "hiring" | "organization";
   agencyOnly?: boolean;
   icon: typeof LayoutDashboard;
+  badgeCount?: number;
 }
 
 const NAV_ITEMS: EmployerNavItem[] = [
@@ -52,6 +60,13 @@ const NAV_ITEMS: EmployerNavItem[] = [
     icon: Kanban,
   },
   {
+    href: "/employer/drafts",
+    label: "Saved Drafts",
+    shortLabel: "Drafts",
+    section: "hiring",
+    icon: Edit3,
+  },
+  {
     href: "/employer/jobs/new",
     label: "Post New Job",
     shortLabel: "Post Job",
@@ -65,7 +80,7 @@ const NAV_ITEMS: EmployerNavItem[] = [
     section: "hiring",
     icon: ClipboardList,
   },
-{
+  {
     href: "/employer/reports",
     label: "Reports & Analytics",
     shortLabel: "Reports",
@@ -103,11 +118,23 @@ const NAV_ITEMS: EmployerNavItem[] = [
   },
 ];
 
+function isEmployerNavActive(pathname: string, href: string): boolean {
+  if (href === "/employer/jobs") {
+    return (
+      pathname === "/employer/jobs" ||
+      (pathname.startsWith("/employer/jobs/") &&
+        !pathname.startsWith("/employer/jobs/new"))
+    );
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function EmployerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [draftTick, setDraftTick] = useState(0);
 
   const {
     platformUser,
@@ -122,18 +149,78 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
     setMobileDrawerOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    return subscribeToDraftChanges(() => setDraftTick((t) => t + 1));
+  }, []);
+
   const companies = platformUser?.companies ?? [];
   const activeCompany = getActiveCompany();
   const isAgency = activeCompany?.account_type === "RECRUITMENT_AGENCY";
 
-  const visibleNavItems = NAV_ITEMS.filter(
-    (item) => !item.agencyOnly || isAgency
-  );
+  const { data: draftJobsMeta } = useQuery({
+    queryKey: ["shell-employer-draft-jobs", activeCompany?.company_id],
+    queryFn: () =>
+      apiRequest<{ total: number }>(
+        "/platform/employer/jobs?status=DRAFT&limit=1",
+        { method: "GET" }
+      ),
+    enabled: Boolean(platformUser && activeCompany?.company_id),
+    staleTime: 30_000,
+  });
+
+  const { data: profileMeta } = useQuery({
+    queryKey: ["shell-employer-profile-status", activeCompany?.company_id],
+    queryFn: () =>
+      apiRequest<{ profile_status?: "DRAFT" | "ACTIVE" }>(
+        "/platform/employer/profile",
+        { method: "GET" }
+      ),
+    enabled: Boolean(platformUser && activeCompany?.company_id),
+    staleTime: 30_000,
+  });
+
+  const totalDraftsCount = useMemo(() => {
+    const jobCount = draftJobsMeta?.total ?? 0;
+    const profCount = profileMeta?.profile_status === "DRAFT" ? 1 : 0;
+    const localUnsynced =
+      hasUnsyncedLocalDraft(
+        "employer_profile",
+        activeCompany?.company_id,
+        platformUser?.email
+      ) ||
+      hasUnsyncedLocalDraft(
+        "employer_job",
+        activeCompany?.company_id,
+        platformUser?.email
+      )
+        ? 1
+        : 0;
+    return (
+      jobCount +
+      profCount +
+      (jobCount === 0 && profCount === 0 ? localUnsynced : 0)
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    draftJobsMeta?.total,
+    profileMeta?.profile_status,
+    activeCompany?.company_id,
+    platformUser?.email,
+    draftTick,
+  ]);
+
+  const visibleNavItems = useMemo(() => {
+    return NAV_ITEMS.filter((item) => !item.agencyOnly || isAgency).map(
+      (item) =>
+        item.href === "/employer/drafts"
+          ? { ...item, badgeCount: totalDraftsCount }
+          : item
+    );
+  }, [isAgency, totalDraftsCount]);
 
   const activeItem =
-    visibleNavItems.find(
-      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
-    ) ?? visibleNavItems[0];
+    visibleNavItems.find((item) => isEmployerNavActive(pathname, item.href)) ??
+    visibleNavItems[0];
 
   const handleLogout = async () => {
     setMobileDrawerOpen(false);
@@ -161,14 +248,13 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
         <div className="space-y-1">
           {items.map((item) => {
             const Icon = item.icon;
-            const active =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = isEmployerNavActive(pathname, item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 title={isCollapsed ? item.label : undefined}
-                className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   isCollapsed ? "justify-center" : ""
                 } ${
                   active
@@ -176,16 +262,32 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
                     : "text-slate-200 hover:translate-x-0.5 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <Icon
-                  className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                    active
-                      ? "text-[#B28336]"
-                      : "text-slate-300 group-hover:text-[#C69749]"
-                  }`}
-                />
-                {!isCollapsed && (
-                  <span className="truncate">{item.label}</span>
-                )}
+                <span className="flex min-w-0 items-center gap-3">
+                  <Icon
+                    className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                      active
+                        ? "text-[#B28336]"
+                        : "text-slate-300 group-hover:text-[#C69749]"
+                    }`}
+                  />
+                  {!isCollapsed && (
+                    <span className="truncate">{item.label}</span>
+                  )}
+                </span>
+
+                {!isCollapsed &&
+                  typeof item.badgeCount === "number" &&
+                  item.badgeCount > 0 && (
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                        active
+                          ? "bg-[#041E42] text-[#C69749]"
+                          : "bg-[#C69749] text-[#041E42]"
+                      }`}
+                    >
+                      {item.badgeCount}
+                    </span>
+                  )}
               </Link>
             );
           })}
@@ -232,11 +334,12 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
           {renderGroup("Workspace & Team", orgLinks)}
         </div>
 
-        <div className="border-t border-white/10 pt-3">
+        <div className="border-t border-white/10 pt-3 pb-12">
           {!isCollapsed && platformUser && (
             <div className="mb-2.5 rounded-xl bg-white/[0.07] px-3 py-2.5">
               <p className="truncate text-xs font-medium text-white">
-                {platformUser.full_name || "Hiring Lead"}
+                {platformUser.full_name ||
+                  (isAgency ? "Agency Lead" : "Hiring Lead")}
               </p>
               <p className="truncate text-[11px] text-slate-300">
                 {platformUser.email}
@@ -391,8 +494,21 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
               className="flex items-center gap-2"
             >
               <Link
+                href="/employer/drafts"
+                className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-1.5 text-xs font-semibold text-[#9A6F26] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#C69749] hover:text-[#041E42] sm:inline-flex"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                <span>Drafts</span>
+                {totalDraftsCount > 0 && (
+                  <span className="rounded-full bg-[#041E42] px-1.5 py-0.2 text-[10px] font-bold text-[#C69749]">
+                    {totalDraftsCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
                 href="/employer/team"
-                className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#041E42] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#C69749] sm:inline-flex"
+                className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#041E42] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#C69749] md:inline-flex"
               >
                 <UserPlus className="h-3.5 w-3.5 text-[#B28336]" />
                 <span>Invite Team</span>
@@ -421,18 +537,13 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
             [
               { href: "/employer/home", label: "Home", icon: LayoutDashboard },
               { href: "/employer/jobs", label: "ATS", icon: Kanban },
+              { href: "/employer/drafts", label: "Drafts", icon: Edit3 },
               { href: "/employer/jobs/new", label: "Post", icon: PlusCircle },
-              {
-                href: isAgency ? "/employer/clients" : "/employer/applicants",
-                label: isAgency ? "Clients" : "Pipeline",
-                icon: isAgency ? Briefcase : ClipboardList,
-              },
               { href: "/employer/reports", label: "Reports", icon: FileSpreadsheet },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
-            const active =
-              pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+            const active = isEmployerNavActive(pathname, tab.href);
             return (
               <Link
                 key={tab.href}
