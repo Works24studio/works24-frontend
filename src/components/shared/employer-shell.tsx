@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  CreditCard,
   Edit3,
   FileSpreadsheet,
   Headphones,
@@ -20,13 +21,16 @@ import {
   LogOut,
   Menu,
   PlusCircle,
+  Sparkles,
   UserPlus,
   Users,
   X,
 } from "lucide-react";
+import { TrialExpiredLockModal } from "@/components/employer/trial-expired-lock-modal";
 import { EmployerGuard } from "@/components/shared/route-guards";
 import { SupportWidgetModal } from "@/components/shared/support-widget-modal";
 import { platformAuthApi } from "@/lib/api/auth";
+import { platformBillingApi } from "@/lib/api/billing";
 import { apiRequest } from "@/lib/api/client";
 import {
   hasUnsyncedLocalDraft,
@@ -110,6 +114,20 @@ const NAV_ITEMS: EmployerNavItem[] = [
     icon: Users,
   },
   {
+    href: "/employer/billing",
+    label: "Billing & Invoices",
+    shortLabel: "Billing",
+    section: "organization",
+    icon: CreditCard,
+  },
+  {
+    href: "/pricing",
+    label: "Plans & Pricing",
+    shortLabel: "Plans",
+    section: "organization",
+    icon: Sparkles,
+  },
+  {
     href: "/platform/support",
     label: "Help & Support",
     shortLabel: "Support",
@@ -156,6 +174,20 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
   const companies = platformUser?.companies ?? [];
   const activeCompany = getActiveCompany();
   const isAgency = activeCompany?.account_type === "RECRUITMENT_AGENCY";
+
+  const billingStatusQuery = useQuery({
+    queryKey: ["platform-billing-status", activeCompany?.company_id],
+    queryFn: () => platformBillingApi.getStatus(activeCompany?.company_id),
+    enabled:
+      Boolean(platformUser && activeCompany?.company_id) &&
+      pathname !== "/employer/billing",
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const isTrialOrPlanLocked = Boolean(
+    billingStatusQuery.data?.is_locked && pathname !== "/employer/billing"
+  );
 
   const { data: draftJobsMeta } = useQuery({
     queryKey: ["shell-employer-draft-jobs", activeCompany?.company_id],
@@ -564,6 +596,17 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+
+        <TrialExpiredLockModal
+          open={isTrialOrPlanLocked}
+          message={billingStatusQuery.data?.lock_message}
+          planName={billingStatusQuery.data?.plan_name}
+          expiredAt={
+            billingStatusQuery.data?.trial_ends_at ||
+            billingStatusQuery.data?.current_period_end
+          }
+          onLogout={handleLogout}
+        />
 
         <SupportWidgetModal />
       </div>

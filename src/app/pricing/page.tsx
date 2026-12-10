@@ -12,7 +12,7 @@ export default function PricingPage() {
       <main className="flex-1">
         <PricingPlansSection />
         <PricingBrandComparison />
-        <PricingCtaBanner/>
+        <PricingCtaBanner />
       </main>
 
       <MasterFooter />

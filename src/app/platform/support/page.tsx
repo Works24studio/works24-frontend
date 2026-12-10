@@ -13,18 +13,36 @@ import {
   Star,
   Ticket,
 } from "lucide-react";
+import { CandidateShell } from "@/components/shared/candidate-shell";
+import { EmployerShell } from "@/components/shared/employer-shell";
+import { Navbar } from "@/components/shared/navbar";
+import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { platformSupportApi } from "@/lib/api/admin-support-crm";
 import { extractApiErrorMessage } from "@/lib/api/client";
-import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { useAuthStore } from "@/store/auth-store";
 import type {
   SupportTicketPriority,
   SupportTicketStatus,
 } from "@/types/admin-support-crm";
 
+function getTicketStatusBadge(status: string): string {
+  switch (status) {
+    case "RESOLVED":
+      return "border-emerald-200 bg-emerald-50 text-emerald-800";
+    case "CLOSED":
+      return "border-slate-200 bg-slate-100 text-slate-600";
+    case "WAITING_ON_USER":
+      return "border-amber-200 bg-amber-50 text-amber-800";
+    case "IN_PROGRESS":
+      return "border-sky-200 bg-sky-50 text-sky-800";
+    default:
+      return "border-[#C69749] bg-[#FBF7F0] text-[#9A6F26]";
+  }
+}
+
 export default function PlatformSupportCenterPage() {
   const queryClient = useQueryClient();
-  const { platformUser } = useAuthStore();
+  const { platformUser, activePortal, activeCompanyId } = useAuthStore();
 
   const [toast, setToast] = useState<SideToastState | null>(null);
   const [statusFilter, setStatusFilter] = useState<SupportTicketStatus | "ALL">(
@@ -44,6 +62,12 @@ export default function PlatformSupportCenterPage() {
   const [csatRating, setCsatRating] = useState<number>(5);
   const [csatFeedback, setCsatFeedback] = useState("");
   const [showCsatBox, setShowCsatBox] = useState(false);
+
+  const isEmployerWorkspace =
+    activePortal === "EMPLOYER" && Boolean(platformUser?.companies?.length);
+  const isCandidateWorkspace = Boolean(
+    platformUser?.global_roles?.includes("CANDIDATE")
+  );
 
   const optionsQuery = useQuery({
     queryKey: ["platform-support-options"],
@@ -72,6 +96,7 @@ export default function PlatformSupportCenterPage() {
         priority,
         subject: subject.trim(),
         message: message.trim(),
+        company_id: isEmployerWorkspace ? activeCompanyId || undefined : undefined,
       }),
     onSuccess: (res) => {
       setSubject("");
@@ -167,22 +192,26 @@ export default function PlatformSupportCenterPage() {
   const tickets = ticketsQuery.data?.items ?? [];
   const activeThread = threadQuery.data;
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 pb-24 sm:px-6 lg:pb-10">
+  const content = (
+    <div className="space-y-5">
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
-      {/* Top Glass Header Banner */}
-      <div className="flex flex-col justify-between gap-4 rounded-3xl border border-white/80 bg-white/95 p-5 shadow-sm backdrop-blur-xl sm:flex-row sm:items-center sm:p-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#041E42] text-[#C69749]">
+      {/* Top Executive Brand Header */}
+      <section className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] sm:flex-row sm:items-center sm:p-6">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#C69749]/60 bg-[#041E42] text-[#C69749]">
             <Headphones className="h-5 w-5" />
           </div>
-          <div>
-            <h1 className="text-lg font-extrabold text-[#041E42] sm:text-xl">
+          <div className="min-w-0">
+            <span className="inline-flex items-center rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
+              Works24 Specialist Desk
+            </span>
+            <h1 className="mt-1 text-lg font-semibold text-[#041E42] sm:text-xl">
               Help &amp; Support Center
             </h1>
-            <p className="text-xs text-slate-500">
-              {platformUser?.email} • Track tickets &amp; chat with Works24 specialists
+            <p className="truncate text-xs text-slate-500 sm:text-sm">
+              {platformUser?.email} · Track tickets &amp; chat with Works24
+              specialists
             </p>
           </div>
         </div>
@@ -193,35 +222,41 @@ export default function PlatformSupportCenterPage() {
             setShowNewForm((s) => !s);
             setSelectedCode(null);
           }}
-          className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#0A2E5C]"
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 text-xs font-semibold text-white shadow-[0_2px_0_0_#021126] transition-colors hover:bg-[#0A2E5C] sm:text-sm"
         >
           <MessageSquarePlus className="h-4 w-4 text-[#C69749]" />
           <span>{showNewForm ? "Back to Tickets" : "New Support Ticket"}</span>
         </button>
-      </div>
+      </section>
 
-      {/* NEW TICKET COMPOSER CARD */}
+      {/* NEW TICKET COMPOSER */}
       {showNewForm && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             createMutation.mutate();
           }}
-          className="space-y-4 rounded-3xl border border-white/80 bg-white p-5 shadow-sm sm:p-6"
+          className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] sm:p-6"
         >
-          <h2 className="text-base font-extrabold text-[#041E42]">
-            Raise a New Support Request
-          </h2>
+          <div className="border-b border-slate-100 pb-3.5">
+            <h2 className="text-base font-semibold text-[#041E42] sm:text-lg">
+              Raise a New Support Request
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Our support specialists respond within your selected priority SLA
+              window.
+            </p>
+          </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-extrabold text-[#041E42]">
-                Category
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                Category *
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-[#041E42]"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-[#F6F7F9] px-3.5 text-xs font-medium text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none sm:text-sm"
               >
                 {(
                   optionsQuery.data?.categories ?? [
@@ -243,15 +278,15 @@ export default function PlatformSupportCenterPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-extrabold text-[#041E42]">
-                Priority &amp; Response SLA
+              <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                Priority &amp; Response SLA *
               </label>
               <select
                 value={priority}
                 onChange={(e) =>
                   setPriority(e.target.value as SupportTicketPriority)
                 }
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-[#041E42]"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-[#F6F7F9] px-3.5 text-xs font-medium text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none sm:text-sm"
               >
                 <option value="LOW">Low (48 Hours)</option>
                 <option value="MEDIUM">Medium (24 Hours)</option>
@@ -262,8 +297,8 @@ export default function PlatformSupportCenterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-extrabold text-[#041E42]">
-              Subject
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              Subject *
             </label>
             <input
               type="text"
@@ -272,13 +307,13 @@ export default function PlatformSupportCenterPage() {
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Summarize your issue..."
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-[#041E42] sm:text-sm"
+              className="h-10 w-full rounded-xl border border-slate-300 bg-[#F6F7F9] px-3.5 text-xs text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-extrabold text-[#041E42]">
-              Detailed Description
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              Detailed Description *
             </label>
             <textarea
               rows={4}
@@ -286,26 +321,26 @@ export default function PlatformSupportCenterPage() {
               minLength={10}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Include job IDs, email addresses, or steps so we can help right away..."
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-xs text-[#041E42] sm:text-sm"
+              placeholder="Include job titles, email addresses, or steps so we can help right away..."
+              className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9] p-3.5 text-xs leading-relaxed text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2.5 border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={() => setShowNewForm(false)}
-              className="cursor-pointer rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-slate-700"
+              className="h-10 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:text-sm"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={createMutation.isPending}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#041E42] px-5 text-xs font-semibold text-white shadow-[0_2px_0_0_#021126] transition-colors hover:bg-[#0A2E5C] disabled:opacity-50 sm:text-sm"
             >
               {createMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin text-[#C69749]" />
               ) : (
                 <Send className="h-3.5 w-3.5 text-[#C69749]" />
               )}
@@ -318,15 +353,15 @@ export default function PlatformSupportCenterPage() {
       {/* SPLIT WORKSPACE: TICKET LIST + CONVERSATION THREAD */}
       {!showNewForm && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left Column: Ticket List (Hidden on mobile when a thread is open) */}
+          {/* Left Column: Ticket List */}
           <div
             className={`space-y-3 lg:col-span-5 ${
               selectedCode ? "hidden lg:block" : "block"
             }`}
           >
-            <div className="flex items-center justify-between rounded-2xl border border-white/80 bg-white p-3">
-              <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#041E42]">
-                <Ticket className="h-4 w-4 text-[#C69749]" />
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
+              <span className="flex items-center gap-2 text-xs font-semibold text-[#041E42]">
+                <Ticket className="h-4 w-4 text-[#B28336]" />
                 <span>My Tickets ({tickets.length})</span>
               </span>
 
@@ -335,7 +370,7 @@ export default function PlatformSupportCenterPage() {
                 onChange={(e) =>
                   setStatusFilter(e.target.value as SupportTicketStatus | "ALL")
                 }
-                className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#041E42]"
+                className="h-9 rounded-xl border border-slate-300 bg-[#F6F7F9] px-3 text-xs font-medium text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="OPEN">Open</option>
@@ -351,13 +386,13 @@ export default function PlatformSupportCenterPage() {
                 {[1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="h-20 animate-pulse rounded-2xl bg-white"
+                    className="h-20 animate-pulse rounded-2xl border border-slate-200 bg-white"
                   />
                 ))}
               </div>
             ) : tickets.length === 0 ? (
-              <div className="rounded-2xl border border-white/80 bg-white p-8 text-center">
-                <p className="text-sm font-extrabold text-[#041E42]">
+              <div className="rounded-2xl border border-slate-200/90 bg-white p-8 text-center shadow-2xs">
+                <p className="text-sm font-semibold text-[#041E42]">
                   No tickets found
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -377,33 +412,35 @@ export default function PlatformSupportCenterPage() {
                         setSelectedCode(t.ticket_code);
                         setShowCsatBox(false);
                       }}
-                      className={`w-full cursor-pointer rounded-2xl border p-4 text-left transition ${
+                      className={`w-full cursor-pointer rounded-2xl border p-4 text-left transition-all duration-150 ${
                         active
-                          ? "border-[#041E42] bg-[#041E42] text-white shadow-md"
-                          : "border-white/80 bg-white text-[#041E42] hover:border-slate-300"
+                          ? "border-[#041E42] bg-[#041E42] text-white shadow-[0_3px_0_0_#021126]"
+                          : "border-slate-200/90 bg-white text-[#041E42] shadow-2xs hover:border-[#C69749] hover:bg-[#FBF7F0]/35"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-[#C69749]">
+                        <span
+                          className={`text-xs font-semibold ${
+                            active ? "text-[#C69749]" : "text-[#9A6F26]"
+                          }`}
+                        >
                           {t.ticket_code}
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
                             active
-                              ? "bg-white/15 text-white"
-                              : t.status === "RESOLVED" || t.status === "CLOSED"
-                                ? "bg-emerald-600 text-white"
-                                : "bg-[#041E42] text-white"
+                              ? "border-[#C69749]/50 bg-white/10 text-white"
+                              : getTicketStatusBadge(t.status)
                           }`}
                         >
                           {t.status.replaceAll("_", " ")}
                         </span>
                       </div>
-                      <p className="mt-1 truncate text-sm font-extrabold">
+                      <p className="mt-1.5 truncate text-sm font-semibold">
                         {t.subject}
                       </p>
                       <p
-                        className={`mt-1 text-[11px] ${
+                        className={`mt-1 text-xs ${
                           active ? "text-slate-300" : "text-slate-500"
                         }`}
                       >
@@ -423,9 +460,11 @@ export default function PlatformSupportCenterPage() {
             }`}
           >
             {!selectedCode ? (
-              <div className="flex h-80 flex-col items-center justify-center rounded-3xl border border-white/80 bg-white p-8 text-center">
-                <Headphones className="h-8 w-8 text-[#C69749]" />
-                <p className="mt-3 text-sm font-extrabold text-[#041E42]">
+              <div className="flex h-84 flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white p-8 text-center shadow-2xs">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#C69749]/60 bg-[#FBF7F0] text-[#9A6F26]">
+                  <Headphones className="h-6 w-6" />
+                </div>
+                <p className="mt-3 text-sm font-semibold text-[#041E42]">
                   Select a ticket to view conversation
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -433,47 +472,57 @@ export default function PlatformSupportCenterPage() {
                 </p>
               </div>
             ) : threadQuery.isLoading || !activeThread ? (
-              <div className="h-80 animate-pulse rounded-3xl bg-white" />
+              <div className="h-84 animate-pulse rounded-2xl border border-slate-200 bg-white" />
             ) : (
-              <div className="flex flex-col rounded-3xl border border-white/80 bg-white p-5 shadow-sm">
+              <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] sm:p-6">
                 <button
                   type="button"
                   onClick={() => setSelectedCode(null)}
-                  className="mb-3 inline-flex w-fit cursor-pointer items-center gap-1.5 text-xs font-extrabold text-[#041E42] lg:hidden"
+                  className="mb-3 inline-flex w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#041E42] hover:text-[#9A6F26] lg:hidden"
                 >
-                  <ArrowLeft className="h-4 w-4" />
+                  <ArrowLeft className="h-4 w-4 text-[#B28336]" />
                   <span>Back to My Tickets</span>
                 </button>
 
-                <div className="border-b border-slate-100 pb-3.5">
+                <div className="border-b border-slate-100 pb-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-[#C69749]">
-                      {activeThread.ticket_code} •{" "}
+                    <span className="text-xs font-semibold text-[#9A6F26]">
+                      {activeThread.ticket_code} ·{" "}
                       {activeThread.category.replaceAll("_", " ")}
                     </span>
-                    <span className="rounded-full bg-[#041E42] px-3 py-0.5 text-[11px] font-extrabold text-white">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getTicketStatusBadge(
+                        activeThread.status
+                      )}`}
+                    >
                       {activeThread.status.replaceAll("_", " ")}
                     </span>
                   </div>
-                  <h2 className="mt-1 text-base font-extrabold text-[#041E42]">
+                  <h2 className="mt-1.5 text-base font-semibold text-[#041E42] sm:text-lg">
                     {activeThread.subject}
                   </h2>
                 </div>
 
                 {/* Messages */}
-                <div className="my-4 max-h-80 space-y-3 overflow-y-auto pr-1">
+                <div className="my-4 max-h-96 space-y-3 overflow-y-auto pr-1">
                   {activeThread.messages.map((m) => (
                     <div
                       key={m.message_id}
-                      className={`rounded-2xl p-3.5 text-xs ${
+                      className={`rounded-2xl p-4 text-xs sm:text-sm ${
                         m.sender_type === "USER"
-                          ? "ml-8 bg-[#041E42] text-white"
-                          : "mr-8 border border-slate-200 bg-[#F6F7F9] text-slate-800"
+                          ? "ml-6 bg-[#041E42] text-white sm:ml-10"
+                          : "mr-6 border border-slate-200 bg-[#F6F7F9] text-slate-800 sm:mr-10"
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] font-extrabold opacity-75">
+                      <div
+                        className={`flex items-center justify-between gap-2 text-[11px] font-semibold ${
+                          m.sender_type === "USER"
+                            ? "text-[#E8D5B5]"
+                            : "text-slate-500"
+                        }`}
+                      >
                         <span>{m.sender_label}</span>
-                        <span>
+                        <span className="tabular-nums">
                           {new Date(m.created_at).toLocaleString("en-IN")}
                         </span>
                       </div>
@@ -486,14 +535,24 @@ export default function PlatformSupportCenterPage() {
 
                 {/* Reply / Reopen / Close Footer */}
                 {activeThread.status !== "CLOSED" ? (
-                  <div className="space-y-3 border-t border-slate-100 pt-3.5">
+                  <div className="space-y-3 border-t border-slate-100 pt-4">
                     <div className="flex gap-2">
                       <input
                         type="text"
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (
+                            e.key === "Enter" &&
+                            !replyMutation.isPending &&
+                            replyText.trim().length >= 2
+                          ) {
+                            e.preventDefault();
+                            replyMutation.mutate();
+                          }
+                        }}
                         placeholder="Write a message to Works24 Support..."
-                        className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-[#041E42]"
+                        className="h-10 flex-1 rounded-xl border border-slate-300 bg-[#F6F7F9] px-3.5 text-xs text-[#041E42] focus:border-[#041E42] focus:bg-white focus:outline-none sm:text-sm"
                       />
                       <button
                         type="button"
@@ -501,7 +560,7 @@ export default function PlatformSupportCenterPage() {
                           replyMutation.isPending || replyText.trim().length < 2
                         }
                         onClick={() => replyMutation.mutate()}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
+                        className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#041E42] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-50 sm:text-sm"
                       >
                         <Send className="h-3.5 w-3.5 text-[#C69749]" />
                         <span>Send</span>
@@ -509,11 +568,11 @@ export default function PlatformSupportCenterPage() {
                     </div>
 
                     {activeThread.status === "RESOLVED" && (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <button
                           type="button"
                           onClick={() => setShowCsatBox((s) => !s)}
-                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 text-xs font-extrabold text-white"
+                          className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>Accept Resolution &amp; Close</span>
@@ -521,7 +580,7 @@ export default function PlatformSupportCenterPage() {
                         <button
                           type="button"
                           onClick={() => reopenMutation.mutate()}
-                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-slate-800 py-2 text-xs font-extrabold text-white"
+                          className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-4 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           <span>Reopen Ticket</span>
@@ -530,8 +589,8 @@ export default function PlatformSupportCenterPage() {
                     )}
 
                     {showCsatBox && (
-                      <div className="space-y-2.5 rounded-2xl border border-[#E8D5B5] bg-[#FBF7F0] p-3.5">
-                        <p className="text-xs font-extrabold text-[#041E42]">
+                      <div className="space-y-3 rounded-2xl border border-[#C69749] bg-[#FBF7F0] p-4">
+                        <p className="text-xs font-semibold text-[#041E42]">
                           Rate your support experience:
                         </p>
                         <div className="flex gap-1.5">
@@ -540,10 +599,10 @@ export default function PlatformSupportCenterPage() {
                               key={star}
                               type="button"
                               onClick={() => setCsatRating(star)}
-                              className={`cursor-pointer rounded-xl p-2 ${
+                              className={`cursor-pointer rounded-xl p-2 transition-colors ${
                                 csatRating >= star
                                   ? "bg-[#C69749] text-[#041E42]"
-                                  : "bg-white text-slate-400"
+                                  : "border border-slate-200 bg-white text-slate-400"
                               }`}
                             >
                               <Star className="h-4 w-4" />
@@ -555,13 +614,13 @@ export default function PlatformSupportCenterPage() {
                           value={csatFeedback}
                           onChange={(e) => setCsatFeedback(e.target.value)}
                           placeholder="Optional feedback..."
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-[#041E42]"
+                          className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-xs text-[#041E42] focus:border-[#041E42] focus:outline-none"
                         />
                         <button
                           type="button"
                           disabled={closeMutation.isPending}
                           onClick={() => closeMutation.mutate()}
-                          className="w-full cursor-pointer rounded-xl bg-emerald-600 py-2 text-xs font-extrabold text-white"
+                          className="h-10 w-full cursor-pointer rounded-xl bg-emerald-600 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
                         >
                           Submit Rating &amp; Close Ticket
                         </button>
@@ -572,7 +631,7 @@ export default function PlatformSupportCenterPage() {
                   <button
                     type="button"
                     onClick={() => reopenMutation.mutate()}
-                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-slate-800 py-2.5 text-xs font-extrabold text-white"
+                    className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-[#FBF7F0] text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Reopen Closed Ticket</span>
@@ -583,6 +642,21 @@ export default function PlatformSupportCenterPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+
+  if (isEmployerWorkspace) {
+    return <EmployerShell>{content}</EmployerShell>;
+  }
+
+  if (isCandidateWorkspace) {
+    return <CandidateShell>{content}</CandidateShell>;
+  }
+
+  return (
+    <div className="min-h-dvh bg-[#F4F6FA] pb-16 text-[#041E42]">
+      <Navbar />
+      <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">{content}</main>
     </div>
   );
 }

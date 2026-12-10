@@ -2,10 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Sparkles, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Check, Sparkles, X } from "lucide-react";
+import { platformBillingApi } from "@/lib/api/billing";
 import { useAuthStore } from "@/store/auth-store";
+import type { BillingCycle, BillingPlanItem } from "@/types/billing";
 
-export type BillingCycle = "MONTHLY" | "ANNUAL";
+export type PricingCycleToggle = "MONTHLY" | "ANNUAL";
 
 export type PlanTierId = "free" | "starter" | "growth" | "pro";
 
@@ -16,6 +19,7 @@ export interface PlanFeatureItem {
 
 export interface PricingTier {
   id: PlanTierId;
+  backendCode: string;
   name: string;
   eyebrow: string;
   monthlyPriceInr: number;
@@ -30,10 +34,7 @@ export interface PricingTier {
   features: PlanFeatureItem[];
 }
 
-const ALL_PLAN_FEATURES: Record<
-  PlanTierId,
-  Array<{ label: string; included: boolean }>
-> = {
+const ALL_PLAN_FEATURES: Record<PlanTierId, PlanFeatureItem[]> = {
   free: [
     { label: "1 job posting per month", included: true },
     { label: "3-day validity per job", included: true },
@@ -116,9 +117,10 @@ const ALL_PLAN_FEATURES: Record<
   ],
 };
 
-const PRICING_TIERS: PricingTier[] = [
+const DEFAULT_PRICING_TIERS: PricingTier[] = [
   {
     id: "free",
+    backendCode: "FREE",
     name: "Free",
     eyebrow: "WORKS24 EMPLOYER PLAN",
     monthlyPriceInr: 0,
@@ -133,6 +135,7 @@ const PRICING_TIERS: PricingTier[] = [
   },
   {
     id: "starter",
+    backendCode: "STARTER",
     name: "Starter",
     eyebrow: "WORKS24 EMPLOYER PLAN",
     monthlyPriceInr: 499,
@@ -147,6 +150,7 @@ const PRICING_TIERS: PricingTier[] = [
   },
   {
     id: "growth",
+    backendCode: "GROWTH",
     name: "Growth",
     eyebrow: "WORKS24 EMPLOYER PLAN",
     monthlyPriceInr: 1299,
@@ -162,6 +166,7 @@ const PRICING_TIERS: PricingTier[] = [
   },
   {
     id: "pro",
+    backendCode: "PRO",
     name: "Pro",
     eyebrow: "WORKS24 EMPLOYER PLAN",
     monthlyPriceInr: 2999,
@@ -176,20 +181,130 @@ const PRICING_TIERS: PricingTier[] = [
   },
 ];
 
+function resolveTierVisualMeta(plan: BillingPlanItem): {
+  id: PlanTierId;
+  ctaVariant: PricingTier["ctaVariant"];
+  popular: boolean;
+} {
+  const code = plan.code.toUpperCase();
+  if (code.includes("PRO") || code.includes("SCALE") || code.includes("ENTERPRISE")) {
+    return {
+      id: "pro",
+      ctaVariant: "navy",
+      popular: plan.is_popular,
+    };
+  }
+  if (code.includes("GROWTH")) {
+    return {
+      id: "growth",
+      ctaVariant: "gold",
+      popular: plan.is_popular || true,
+    };
+  }
+  if (Number(plan.price_monthly_inr) <= 0 || code === "FREE") {
+    return {
+      id: "free",
+      ctaVariant: "outline",
+      popular: plan.is_popular,
+    };
+  }
+  return {
+    id: "starter",
+    ctaVariant: "outline",
+    popular: plan.is_popular,
+  };
+}
+
+function mapLivePlanToTier(plan: BillingPlanItem): PricingTier | null {
+  const code = plan.code.toUpperCase();
+  if (code === "TRIAL_1" || plan.trial_days > 0) return null;
+
+  const meta = resolveTierVisualMeta(plan);
+  const monthlyPrice = Number(plan.price_monthly_inr) || 0;
+  const annualTotal = Number(plan.price_annual_inr) || 0;
+  const annualMonthly =
+    monthlyPrice <= 0
+      ? 0
+      : annualTotal > 0
+        ? Math.round((annualTotal / 12) * 100) / 100
+        : monthlyPrice;
+
+  const posts = Math.max(1, Number(plan.job_post_credits) || 1);
+  const monthlyCostPerJob = (monthlyPrice / posts).toFixed(2);
+  const annualCostPerJob = (annualMonthly / posts).toFixed(2);
+
+  const features: PlanFeatureItem[] =
+    Array.isArray(plan.features_json) && plan.features_json.length > 0
+      ? plan.features_json.map((label) => ({ label, included: true }))
+      : ALL_PLAN_FEATURES[meta.id];
+
+  return {
+    id: meta.id,
+    backendCode: code,
+    name: plan.name,
+    eyebrow: "WORKS24 EMPLOYER PLAN",
+    monthlyPriceInr: monthlyPrice,
+    annualMonthlyPriceInr: annualMonthly,
+    monthlySubtitle:
+      monthlyPrice <= 0
+        ? plan.tagline || `Free forever • ${posts} job`
+        : `₹${monthlyCostPerJob} effective cost per job`,
+    annualSubtitle:
+      annualMonthly <= 0
+        ? plan.tagline || `Free forever • ${posts} job`
+        : `₹${annualCostPerJob} effective cost per job`,
+    monthlyPosts: posts,
+    annualPosts: posts,
+    ctaLabel: monthlyPrice <= 0 ? "Start Free" : `Select ${plan.name}`,
+    popular: meta.popular,
+    ctaVariant: meta.ctaVariant,
+    features,
+  };
+}
+
 function formatInr(amount: number): string {
-  return `₹${amount.toLocaleString("en-IN")}`;
+  return `₹${amount.toLocaleString("en-IN", {
+    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
+  })}`;
 }
 
 export function PricingPlansSection() {
   const router = useRouter();
-  const { platformUser } = useAuthStore();
+  const { platformUser, activeCompanyId, getActiveCompany } = useAuthStore();
 
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>("MONTHLY");
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [billingCycle, setBillingCycle] = useState<PricingCycleToggle>("MONTHLY");
+  const [selectedPlanCode, setSelectedPlanCode] = useState<string | null>(null);
+
+  const resolvedCompanyId =
+    activeCompanyId ??
+    getActiveCompany()?.company_id ??
+    platformUser?.active_company_id ??
+    platformUser?.companies?.[0]?.company_id ??
+    null;
+
+  const plansQuery = useQuery({
+    queryKey: ["platform-billing-plans", resolvedCompanyId],
+    queryFn: () => platformBillingApi.getPlans(resolvedCompanyId),
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  const pricingTiers = useMemo(() => {
+    const livePlans = plansQuery.data?.plans ?? [];
+    if (livePlans.length === 0) return DEFAULT_PRICING_TIERS;
+    const mapped = livePlans
+      .map(mapLivePlanToTier)
+      .filter((item): item is PricingTier => item !== null);
+    return mapped.length > 0 ? mapped : DEFAULT_PRICING_TIERS;
+  }, [plansQuery.data?.plans]);
+
+  const trialPlan = plansQuery.data?.trial_plan ?? null;
+  const eligibleForTrial = plansQuery.data?.eligible_for_trial ?? false;
 
   const lowestPaidCost = useMemo(() => {
-    const paidRates = PRICING_TIERS.filter((t) => t.monthlyPriceInr > 0).map(
-      (tier) => {
+    const paidRates = pricingTiers
+      .filter((t) => t.monthlyPriceInr > 0)
+      .map((tier) => {
         const price =
           billingCycle === "ANNUAL"
             ? tier.annualMonthlyPriceInr
@@ -197,22 +312,46 @@ export function PricingPlansSection() {
         const posts =
           billingCycle === "ANNUAL" ? tier.annualPosts : tier.monthlyPosts;
         return posts > 0 ? price / posts : price;
-      }
-    );
+      });
+    if (paidRates.length === 0) return "74.98";
     return Math.min(...paidRates).toFixed(2);
-  }, [billingCycle]);
+  }, [billingCycle, pricingTiers]);
 
-  const handleSelectPlan = (tier: PricingTier) => {
-    setSelectedPlanId(tier.id);
+  const handleSelectPlan = (planCode: string, cycle: BillingCycle) => {
+    const cleanCode = planCode.trim().toUpperCase();
+    setSelectedPlanCode(cleanCode);
     const hasEmployer = Boolean(platformUser?.companies?.length);
-    const query = `?plan=${tier.id}&billing=${billingCycle.toLowerCase()}`;
+    const checkoutUrl = `/employer/checkout?plan=${encodeURIComponent(
+      cleanCode
+    )}&cycle=${encodeURIComponent(cycle)}`;
+    const registerTrialUrl = `/register/employer?plan=${encodeURIComponent(
+      cleanCode
+    )}&cycle=${encodeURIComponent(cycle)}&redirect=${encodeURIComponent(
+      checkoutUrl
+    )}`;
 
-    if (platformUser && hasEmployer) {
-      router.push(`/employer/jobs/new${query}`);
+    if (cycle === "TRIAL" || cleanCode === "TRIAL_1") {
+      if (!platformUser || !hasEmployer) {
+        router.push(registerTrialUrl);
+        return;
+      }
+      router.push(checkoutUrl);
       return;
     }
 
-    router.push(`/register/employer${query}`);
+    if (!platformUser) {
+      router.push(`/login?redirect=${encodeURIComponent(checkoutUrl)}`);
+      return;
+    }
+
+    if (!hasEmployer) {
+      router.push(
+        `/register/employer?redirect=${encodeURIComponent(checkoutUrl)}`
+      );
+      return;
+    }
+
+    router.push(checkoutUrl);
   };
 
   return (
@@ -221,7 +360,6 @@ export function PricingPlansSection() {
       aria-labelledby="pricing-hero-heading"
       className="mx-auto w-full max-w-[1380px] px-4 pt-6 pb-14 sm:px-6 sm:pt-10 sm:pb-16 lg:px-8"
     >
-      {/* Hero Title & Subtitle */}
       <div className="mx-auto max-w-2xl text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C69749]/70 bg-[#FBF7F0] px-3.5 py-1 text-xs font-semibold tracking-wider text-[#9A6F26] uppercase">
           <span>Works24 Employer Plans</span>
@@ -241,15 +379,14 @@ export function PricingPlansSection() {
           effective cost per job.
         </p>
 
-        {/* Monthly / Annual Toggle Switch */}
-        <div className="mt-6 inline-flex items-center rounded-full border border-slate-200/90 bg-[#F6F7F9] p-1 shadow-2xs">
+        <div className="mt-6 inline-flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
           <button
             type="button"
             onClick={() => setBillingCycle("MONTHLY")}
             aria-pressed={billingCycle === "MONTHLY"}
-            className={`cursor-pointer rounded-full px-5 py-2 text-xs font-semibold transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-sm ${
+            className={`cursor-pointer rounded-lg px-5 py-2 text-xs font-semibold transition-all duration-200 sm:text-sm ${
               billingCycle === "MONTHLY"
-                ? "bg-[#041E42] text-white shadow-xs"
+                ? "bg-[#041E42] text-white shadow-2xs"
                 : "text-slate-600 hover:text-[#041E42]"
             }`}
           >
@@ -260,25 +397,45 @@ export function PricingPlansSection() {
             type="button"
             onClick={() => setBillingCycle("ANNUAL")}
             aria-pressed={billingCycle === "ANNUAL"}
-            className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-5 sm:text-sm ${
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all duration-200 sm:px-5 sm:text-sm ${
               billingCycle === "ANNUAL"
-                ? "bg-[#041E42] text-white shadow-xs"
+                ? "bg-[#041E42] text-white shadow-2xs"
                 : "text-slate-600 hover:text-[#041E42]"
             }`}
           >
             <span>Annual</span>
-            <span className="rounded-full border border-[#C69749]/70 bg-[#FBF7F0] px-2 py-0.5 text-[11px] font-semibold text-[#9A6F26]">
+            <span className="rounded-md border border-[#C69749]/70 bg-[#FBF7F0] px-2 py-0.5 text-[11px] font-semibold text-[#9A6F26]">
               Save 25%
             </span>
           </button>
         </div>
       </div>
 
-      {/* 4-Column Pricing Cards Grid */}
+      {trialPlan && trialPlan.is_active && eligibleForTrial && (
+        <div className="mt-8 flex flex-col justify-between gap-3 rounded-2xl border border-[#C69749] bg-[#FBF7F0] px-5 py-3.5 shadow-2xs sm:flex-row sm:items-center">
+          <p className="text-xs text-[#041E42] sm:text-sm">
+            <strong className="font-semibold">{trialPlan.name}</strong> —{" "}
+            <span className="font-bold tabular-nums">
+              {formatInr(Number(trialPlan.price_monthly_inr) || 1)}
+            </span>{" "}
+            for {trialPlan.trial_days || 7} days ({trialPlan.job_post_credits}{" "}
+            job credits, {trialPlan.resume_unlock_credits} resume unlocks)
+          </p>
+          <button
+            type="button"
+            onClick={() => handleSelectPlan(trialPlan.code, "TRIAL")}
+            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0A2E5C]"
+          >
+            <span>Try for {formatInr(Number(trialPlan.price_monthly_inr) || 1)}</span>
+            <ArrowRight className="h-3.5 w-3.5 text-[#C69749]" />
+          </button>
+        </div>
+      )}
+
       <div className="mt-10 grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {PRICING_TIERS.map((tier) => {
+        {pricingTiers.map((tier) => {
           const isPopular = Boolean(tier.popular);
-          const isSelected = selectedPlanId === tier.id;
+          const isSelected = selectedPlanCode === tier.backendCode;
           const displayPrice =
             billingCycle === "ANNUAL"
               ? tier.annualMonthlyPriceInr
@@ -290,15 +447,15 @@ export function PricingPlansSection() {
 
           return (
             <article
-              key={tier.id}
-              className={`relative flex h-full flex-col justify-between rounded-3xl bg-white p-5 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 sm:p-6 ${
+              key={tier.backendCode}
+              className={`relative flex h-full flex-col justify-between rounded-2xl bg-white p-5 transition-all duration-200 sm:p-6 ${
                 isPopular
-                  ? "border-2 border-[#C69749] shadow-[0_14px_34px_-12px_rgba(4,30,66,0.16)]"
-                  : "border border-slate-200/90 shadow-[0_6px_24px_-12px_rgba(4,30,66,0.08)] hover:border-[#C69749]"
+                  ? "border-2 border-[#C69749] shadow-[0_12px_28px_-10px_rgba(4,30,66,0.18)]"
+                  : "border border-slate-200/90 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] hover:border-[#C69749]"
               } ${isSelected ? "ring-2 ring-[#041E42]/20" : ""}`}
             >
               {isPopular && (
-                <div className="absolute -top-3.5 right-5 inline-flex items-center gap-1 rounded-full bg-[#041E42] px-3 py-1 text-[11px] font-semibold tracking-wider text-[#C69749] uppercase shadow-xs">
+                <div className="absolute -top-3.5 right-5 inline-flex items-center gap-1 rounded-full bg-[#041E42] px-3 py-1 text-[10px] font-bold tracking-wider text-[#C69749] uppercase shadow-xs">
                   <Sparkles className="h-3 w-3" />
                   <span>Popular</span>
                 </div>
@@ -313,12 +470,12 @@ export function PricingPlansSection() {
                   {tier.eyebrow}
                 </p>
 
-                <h2 className="mt-1.5 text-2xl font-semibold text-[#041E42]">
+                <h2 className="mt-1 text-2xl font-bold text-[#041E42]">
                   {tier.name}
                 </h2>
 
                 <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
-                  <span className="text-4xl font-semibold tracking-tight text-[#041E42]">
+                  <span className="text-4xl font-bold tracking-tight text-[#041E42]">
                     {formatInr(displayPrice)}
                   </span>
                   <span className="text-sm font-medium text-slate-500">
@@ -340,11 +497,10 @@ export function PricingPlansSection() {
 
                 <hr className="my-4 border-slate-100" />
 
-                {/* Green Check for Included, Red X for Not Included */}
                 <ul className="space-y-2.5 text-xs sm:text-[13px]">
                   {tier.features.map((feat) => (
                     <li
-                      key={`${tier.id}-${feat.label}`}
+                      key={`${tier.backendCode}-${feat.label}`}
                       className="flex items-start gap-2.5 leading-snug"
                     >
                       {feat.included ? (
@@ -373,13 +529,13 @@ export function PricingPlansSection() {
               <div className="mt-6 pt-2">
                 <button
                   type="button"
-                  onClick={() => handleSelectPlan(tier)}
-                  className={`flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] ${
+                  onClick={() => handleSelectPlan(tier.backendCode, billingCycle)}
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold transition-all duration-200 active:scale-[0.99] ${
                     tier.ctaVariant === "gold"
-                      ? "bg-[#C69749] text-[#041E42] shadow-[0_3px_0_0_#9A6F26] hover:-translate-y-0.5 hover:bg-[#B28336] hover:text-white"
+                      ? "bg-[#C69749] text-[#041E42] shadow-[0_3px_0_0_#9A6F26] hover:bg-[#B28336] hover:text-white"
                       : tier.ctaVariant === "navy"
-                        ? "bg-[#041E42] text-white shadow-[0_3px_0_0_#021126] hover:-translate-y-0.5 hover:bg-[#0A2E5C]"
-                        : "border border-[#C69749] bg-white text-[#041E42] hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
+                        ? "bg-[#041E42] text-white shadow-[0_3px_0_0_#021126] hover:bg-[#0A2E5C]"
+                        : "border border-[#041E42] bg-white text-[#041E42] hover:border-[#C69749] hover:bg-[#FBF7F0]"
                   }`}
                 >
                   {tier.ctaLabel}
