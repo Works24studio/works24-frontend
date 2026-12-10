@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -30,6 +30,7 @@ import type { AdminApplicationListItem } from "@/types/admin-applications";
 type AtsSubView = "table" | "company" | "candidate" | "analytics";
 
 interface AtsApplicationTrackerTabProps {
+  initialStatusFilter?: string;
   onOpenCandidateDossier: (profileId: string) => void;
   onNotify: (toast: SideToastState) => void;
 }
@@ -47,12 +48,13 @@ const STAGE_OPTIONS = [
 ];
 
 export function AtsApplicationTrackerTab({
+  initialStatusFilter = "",
   onOpenCandidateDossier,
   onNotify,
 }: AtsApplicationTrackerTabProps) {
   const [subView, setSubView] = useState<AtsSubView>("table");
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
   const [minMatchFilter, setMinMatchFilter] = useState<number | undefined>(
     undefined
   );
@@ -64,6 +66,10 @@ export function AtsApplicationTrackerTab({
     string | null
   >(null);
   const [tableStageGuideOpen, setTableStageGuideOpen] = useState(false);
+
+  useEffect(() => {
+    setStatusFilter(initialStatusFilter);
+  }, [initialStatusFilter]);
 
   // Real-time Telemetry KPIs
   const telemetryQuery = useQuery({

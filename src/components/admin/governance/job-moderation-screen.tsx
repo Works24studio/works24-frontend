@@ -33,6 +33,7 @@ import type {
 } from "@/types/admin-governance";
 
 interface JobModerationScreenProps {
+  initialQueueFilter?: AdminJobStatusFilter;
   initialInspectJobId?: string | null;
   onToast: (t: SideToastState) => void;
 }
@@ -47,13 +48,18 @@ const LIFECYCLE_STEPS = [
 ] as const;
 
 export function JobModerationScreen({
+  initialQueueFilter = "PENDING_REVIEW",
   initialInspectJobId,
   onToast,
 }: JobModerationScreenProps) {
   const queryClient = useQueryClient();
   const [mounted, setMounted] = useState(false);
   const [queueFilter, setQueueFilter] =
-    useState<AdminJobStatusFilter>("PENDING_REVIEW");
+    useState<AdminJobStatusFilter>(initialQueueFilter);
+
+  useEffect(() => {
+    setQueueFilter(initialQueueFilter);
+  }, [initialQueueFilter]);
   const [layoutMode, setLayoutMode] = useState<"cards" | "table">("cards");
   const [search, setSearch] = useState("");
   const [inspectJobId, setInspectJobId] = useState<string | null>(

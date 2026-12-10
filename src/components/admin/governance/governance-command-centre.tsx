@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AdminShell } from "@/components/shared/admin-shell";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
@@ -15,13 +16,46 @@ import {
   type CandidateDossierTabKey,
 } from "@/components/admin/users/candidate-dossier-modal";
 import { adminGovernanceApi } from "@/lib/api/admin-governance";
-import type { GovernanceSubScreenKey } from "@/types/admin-governance";
+import type {
+  AdminJobStatusFilter,
+  GovernanceSubScreenKey,
+} from "@/types/admin-governance";
 
-export function GovernanceCommandCentre({
+function resolveOrgTypeFilter(
+  rawType: string | null
+): "ALL" | "DIRECT_EMPLOYER" | "RECRUITMENT_AGENCY" {
+  if (rawType === "DIRECT_EMPLOYER" || rawType === "RECRUITMENT_AGENCY") {
+    return rawType;
+  }
+  return "ALL";
+}
+
+function resolveJobQueueFilter(rawStatus: string | null): AdminJobStatusFilter {
+  const validStatuses: AdminJobStatusFilter[] = [
+    "ALL",
+    "PENDING_REVIEW",
+    "PUBLISHED",
+    "DRAFT",
+    "REJECTED",
+    "PAUSED",
+    "CLOSED",
+    "SUSPENDED",
+  ];
+  if (rawStatus && validStatuses.includes(rawStatus as AdminJobStatusFilter)) {
+    return rawStatus as AdminJobStatusFilter;
+  }
+  return "PENDING_REVIEW";
+}
+
+function GovernanceCommandCentreInner({
   defaultScreen = "organizations",
 }: {
   defaultScreen?: GovernanceSubScreenKey;
 }) {
+  const searchParams = useSearchParams();
+  const typeParam = searchParams.get("type");
+  const statusParam = searchParams.get("status");
+
   const [activeTab, setActiveTab] =
     useState<GovernanceSubScreenKey>(defaultScreen);
   const [toast, setToast] = useState<SideToastState | null>(null);
@@ -34,6 +68,10 @@ export function GovernanceCommandCentre({
   const [candidateModalId, setCandidateModalId] = useState<string | null>(null);
   const [candidateModalTab, setCandidateModalTab] =
     useState<CandidateDossierTabKey>("overview");
+
+  useEffect(() => {
+    setActiveTab(defaultScreen);
+  }, [defaultScreen]);
 
   const pendingOrgsQuery = useQuery({
     queryKey: ["admin-pending-orgs-badge"],
@@ -58,6 +96,9 @@ export function GovernanceCommandCentre({
     setCandidateModalId(profileId);
     setCandidateModalTab(tab);
   };
+
+  const initialOrgType = resolveOrgTypeFilter(typeParam);
+  const initialJobQueue = resolveJobQueueFilter(statusParam);
 
   return (
     <AdminShell>
@@ -122,6 +163,7 @@ export function GovernanceCommandCentre({
         >
           {activeTab === "organizations" && (
             <OrgDirectoryScreen
+              initialTypeFilter={initialOrgType}
               onToast={setToast}
               onJumpToCompanyJobs={(companyId) => {
                 setCompanyJobsFilterId(companyId);
@@ -148,6 +190,7 @@ export function GovernanceCommandCentre({
 
           {activeTab === "job-moderation" && (
             <JobModerationScreen
+              initialQueueFilter={initialJobQueue}
               initialInspectJobId={moderationInspectJobId}
               onToast={setToast}
             />
@@ -172,5 +215,26 @@ export function GovernanceCommandCentre({
         onNotify={setToast}
       />
     </AdminShell>
+  );
+}
+
+export function GovernanceCommandCentre({
+  defaultScreen = "organizations",
+}: {
+  defaultScreen?: GovernanceSubScreenKey;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <AdminShell>
+          <div className="space-y-4">
+            <div className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+            <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+          </div>
+        </AdminShell>
+      }
+    >
+      <GovernanceCommandCentreInner defaultScreen={defaultScreen} />
+    </Suspense>
   );
 }

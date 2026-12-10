@@ -2,54 +2,84 @@
 
 import Link from "next/link";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  FileCheck2,
-  Headphones,
-  ShieldCheck,
+  Activity,
+  Briefcase,
+  Building2,
+  ClipboardCheck,
+  CreditCard,
+  FileDown,
+  FileText,
+  IndianRupee,
+  Network,
+  Sparkles,
+  UserCheck,
   Users,
 } from "lucide-react";
 
-export interface CommandKpiMetric {
+export interface BusinessOverviewCard {
   id: string;
   label: string;
   value: string | number;
   sublabel: string;
   href: string;
-  accentClass: string;
-  icon: "users" | "support" | "sla" | "cv" | "resolved" | "audit";
+  icon:
+    | "candidates"
+    | "employers"
+    | "consultancies"
+    | "jobs"
+    | "applications"
+    | "hiring"
+    | "subscribers"
+    | "revenue"
+    | "downloads"
+    | "ai_matches"
+    | "approvals"
+    | "active_users";
 }
 
 interface CommandKpiGridProps {
-  metrics: CommandKpiMetric[];
+  metrics: BusinessOverviewCard[];
   isLoading?: boolean;
 }
 
 export function CommandKpiGrid({ metrics, isLoading }: CommandKpiGridProps) {
-  const renderIcon = (icon: CommandKpiMetric["icon"]) => {
+  const renderIcon = (icon: BusinessOverviewCard["icon"]) => {
+    const cls = "h-4 w-4 text-[#B28336] group-hover:text-[#C69749]";
     switch (icon) {
-      case "users":
-        return <Users className="h-4 w-4 text-[#B28336] group-hover:text-[#C69749]" />;
-      case "support":
-        return <Headphones className="h-4 w-4 text-[#B28336] group-hover:text-[#C69749]" />;
-      case "sla":
-        return <AlertTriangle className="h-4 w-4 text-red-600 group-hover:text-red-400" />;
-      case "cv":
-        return <FileCheck2 className="h-4 w-4 text-[#B28336] group-hover:text-[#C69749]" />;
-      case "resolved":
-        return <CheckCircle2 className="h-4 w-4 text-emerald-600 group-hover:text-emerald-400" />;
-      case "audit":
-        return <ShieldCheck className="h-4 w-4 text-[#B28336] group-hover:text-[#C69749]" />;
+      case "candidates":
+        return <Users className={cls} />;
+      case "employers":
+        return <Building2 className={cls} />;
+      case "consultancies":
+        return <Network className={cls} />;
+      case "jobs":
+        return <Briefcase className={cls} />;
+      case "applications":
+        return <FileText className={cls} />;
+      case "hiring":
+        return <UserCheck className={cls} />;
+      case "subscribers":
+        return <CreditCard className={cls} />;
+      case "revenue":
+        return <IndianRupee className={cls} />;
+      case "downloads":
+        return <FileDown className={cls} />;
+      case "ai_matches":
+        return <Sparkles className={cls} />;
+      case "approvals":
+        return <ClipboardCheck className={cls} />;
+      case "active_users":
+        return <Activity className={cls} />;
     }
   };
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-3.5">
-        {Array.from({ length: 6 }).map((_, idx) => (
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 12 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white p-4"
+            className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
           />
         ))}
       </div>
@@ -57,31 +87,30 @@ export function CommandKpiGrid({ metrics, isLoading }: CommandKpiGridProps) {
   }
 
   return (
-    <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-3.5">
+    <section
+      aria-label="Business Overview"
+      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
+    >
       {metrics.map((m) => (
         <Link
           key={m.id}
           href={m.href}
-          className="group flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#C69749] active:scale-[0.99] sm:p-4"
+          className="group flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_3px_0_0_rgba(4,30,66,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749] sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+            <span className="truncate text-xs font-medium text-slate-500">
               {m.label}
             </span>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F6F7F9] transition-colors duration-200 group-hover:bg-[#041E42]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FBF7F0] transition-colors group-hover:bg-[#041E42]">
               {renderIcon(m.icon)}
             </span>
           </div>
 
-          <div className="mt-2.5 min-w-0">
-            <p
-              className={`truncate text-xl font-semibold tabular-nums sm:text-2xl ${m.accentClass}`}
-            >
+          <div className="mt-3 min-w-0">
+            <p className="truncate text-2xl font-semibold text-[#041E42] tabular-nums sm:text-[26px]">
               {m.value}
             </p>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">
-              {m.sublabel}
-            </p>
+            <p className="mt-1 truncate text-xs text-slate-500">{m.sublabel}</p>
           </div>
         </Link>
       ))}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Briefcase, FileCheck2, UserCheck, Users } from "lucide-react";
 import type { SideToastState } from "@/components/shared/side-toast";
 import { CandidatesDirectoryTab } from "@/components/admin/users/candidates-directory.tab";
@@ -22,13 +23,36 @@ interface UsersCommandCentreProps {
   onNotify: (toast: SideToastState) => void;
 }
 
-export function UsersCommandCentre({ onNotify }: UsersCommandCentreProps) {
-  const [activeTab, setActiveTab] = useState<UsersSubScreenKey>("candidates");
+function resolveTabFromQuery(tabParam: string | null): UsersSubScreenKey {
+  if (tabParam === "applications" || tabParam === "ats-tracker") {
+    return "ats-tracker";
+  }
+  if (tabParam === "resumes" || tabParam === "cv-intelligence") {
+    return "cv-intelligence";
+  }
+  if (tabParam === "all-users") {
+    return "all-users";
+  }
+  return "candidates";
+}
+
+function UsersCommandCentreInner({ onNotify }: UsersCommandCentreProps) {
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const stageParam = searchParams.get("stage") ?? "";
+
+  const [activeTab, setActiveTab] = useState<UsersSubScreenKey>(() =>
+    resolveTabFromQuery(tabParam)
+  );
   const [dossierProfileId, setDossierProfileId] = useState<string | null>(
     null
   );
   const [dossierTab, setDossierTab] =
     useState<CandidateDossierTabKey>("overview");
+
+  useEffect(() => {
+    setActiveTab(resolveTabFromQuery(tabParam));
+  }, [tabParam]);
 
   const openDossier = (
     profileId: string,
@@ -52,14 +76,14 @@ export function UsersCommandCentre({ onNotify }: UsersCommandCentreProps) {
             },
             {
               key: "ats-tracker" as const,
-              label: "ATS Application Tracker",
-              shortLabel: "ATS Tracker",
+              label: "Applications & Interviews",
+              shortLabel: "Applications",
               icon: Briefcase,
             },
             {
               key: "cv-intelligence" as const,
-              label: "Resume & CV Scores",
-              shortLabel: "CV Scores",
+              label: "Resume Database",
+              shortLabel: "Resumes",
               icon: FileCheck2,
             },
             {
@@ -109,6 +133,7 @@ export function UsersCommandCentre({ onNotify }: UsersCommandCentreProps) {
 
         {activeTab === "ats-tracker" && (
           <AtsApplicationTrackerTab
+            initialStatusFilter={stageParam}
             onOpenCandidateDossier={(pid) => openDossier(pid, "ats_governance")}
             onNotify={onNotify}
           />
@@ -124,7 +149,7 @@ export function UsersCommandCentre({ onNotify }: UsersCommandCentreProps) {
         {activeTab === "all-users" && <AllUsersDirectoryTab onToast={onNotify} />}
       </div>
 
-      {/* Candidate Full Profile & Governance Pop-Up */}
+      {/* Candidate Full Profile Pop-Up */}
       <CandidateDossierModal
         profileId={dossierProfileId}
         initialTab={dossierTab}
@@ -132,5 +157,20 @@ export function UsersCommandCentre({ onNotify }: UsersCommandCentreProps) {
         onNotify={onNotify}
       />
     </div>
+  );
+}
+
+export function UsersCommandCentre(props: UsersCommandCentreProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-4">
+          <div className="h-14 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+          <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+        </div>
+      }
+    >
+      <UsersCommandCentreInner {...props} />
+    </Suspense>
   );
 }

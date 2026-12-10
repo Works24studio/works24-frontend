@@ -38,6 +38,7 @@ import type { SideToastState } from "@/components/shared/side-toast";
 import type { VerificationStatusFilter } from "@/types/admin-governance";
 
 interface OrgDirectoryScreenProps {
+  initialTypeFilter?: "ALL" | "DIRECT_EMPLOYER" | "RECRUITMENT_AGENCY";
   onToast: (t: SideToastState) => void;
   onJumpToCompanyJobs: (companyId: string) => void;
 }
@@ -54,6 +55,7 @@ function getVerificationBadge(status: string): string {
 }
 
 export function OrgDirectoryScreen({
+  initialTypeFilter = "ALL",
   onToast,
   onJumpToCompanyJobs,
 }: OrgDirectoryScreenProps) {
@@ -64,7 +66,11 @@ export function OrgDirectoryScreen({
     useState<VerificationStatusFilter>("ALL");
   const [typeFilter, setTypeFilter] = useState<
     "ALL" | "DIRECT_EMPLOYER" | "RECRUITMENT_AGENCY"
-  >("ALL");
+  >(initialTypeFilter);
+
+  useEffect(() => {
+    setTypeFilter(initialTypeFilter);
+  }, [initialTypeFilter]);
   const [profileFilter, setProfileFilter] = useState<"ALL" | "ACTIVE" | "DRAFT">(
     "ALL"
   );

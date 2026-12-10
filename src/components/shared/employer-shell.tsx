@@ -65,9 +65,9 @@ const NAV_ITEMS: EmployerNavItem[] = [
     section: "hiring",
     icon: ClipboardList,
   },
-  {
+{
     href: "/employer/reports",
-    label: "Report Generation",
+    label: "Reports & Analytics",
     shortLabel: "Reports",
     section: "hiring",
     icon: FileSpreadsheet,

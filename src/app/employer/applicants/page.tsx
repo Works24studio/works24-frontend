@@ -398,7 +398,7 @@ export default function EmployerApplicantsHubPage() {
                   }
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-[#F6F7F9] px-3 py-2 text-xs font-medium text-[#041E42] focus:border-[#C69749] focus:outline-none"
                 >
-                  <option value="ai_match_score">Best AI Fit</option>
+                  <option value="ai_match_score">Best AI Match Score</option>
                   <option value="applied_at">Latest Applied</option>
                 </select>
               </div>
@@ -486,7 +486,7 @@ export default function EmployerApplicantsHubPage() {
                         Role Applied
                       </th>
                       <th className="px-3 py-3.5 align-middle">
-                        AI Fit &amp; Skills
+                        AI Match Score &amp; Skills
                       </th>
                       <th className="px-3 py-3.5 align-middle">
                         Exp, CTC &amp; Notice
@@ -563,7 +563,7 @@ export default function EmployerApplicantsHubPage() {
                             <div className="flex flex-col items-start gap-1">
                               {item.ai_match_score != null ? (
                                 <span className="inline-flex whitespace-nowrap rounded-full bg-[#041E42] px-2.5 py-0.5 text-xs font-semibold text-[#C69749] tabular-nums">
-                                  {item.ai_match_score}% Fit
+                                  {item.ai_match_score}% Match
                                 </span>
                               ) : (
                                 <span className="text-xs text-slate-400">—</span>

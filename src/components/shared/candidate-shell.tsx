@@ -65,9 +65,9 @@ const NAV_ITEMS: CandidateNavItem[] = [
     section: "workspace",
     icon: Briefcase,
   },
-  {
+{
     href: "/candidate/reports",
-    label: "Report Generation",
+    label: "Reports & Analytics",
     shortLabel: "Reports",
     section: "workspace",
     icon: FileSpreadsheet,
