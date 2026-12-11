@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
+  Coins,
   Edit3,
   Eye,
   Loader2,
@@ -17,14 +18,19 @@ import {
   Save,
   Send,
   ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
 import { EmployerShell } from "@/components/shared/employer-shell";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { JobPreviewModal } from "@/components/employer/job-preview-modal";
 import { JobEditorModal } from "@/components/employer/job-editor-modal";
+import { platformBillingApi } from "@/lib/api/billing";
 import { employerJobsApi } from "@/lib/api/employer-jobs";
-import { extractApiErrorMessage } from "@/lib/api/client";
+import {
+  extractApiErrorMessage,
+  isBillingPaymentRequiredError,
+} from "@/lib/api/client";
 import {
   clearLocalDraft,
   loadLocalDraft,
@@ -139,6 +145,7 @@ export default function NewEmployerJobPage() {
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [stepNotice, setStepNotice] = useState<string | null>(null);
+  const [billingGateError, setBillingGateError] = useState<string | null>(null);
   const [toast, setToast] = useState<SideToastState | null>(null);
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
   const [previewData, setPreviewData] = useState<JobPreviewData | null>(null);
@@ -307,10 +314,38 @@ export default function NewEmployerJobPage() {
     queryFn: employerJobsApi.getFormOptions,
   });
 
+  const billingStatusQuery = useQuery({
+    queryKey: ["platform-billing-status", companyScopeId],
+    queryFn: () => platformBillingApi.getStatus(companyScopeId),
+    enabled: Boolean(companyScopeId),
+    staleTime: 30_000,
+    retry: false,
+  });
+
   const clientsQuery = useQuery({
     queryKey: ["employer-clients-list", activeCompanyId],
     queryFn: employerJobsApi.listClientCompanies,
     enabled: Boolean(isAgency),
+  });
+
+  const activateFreeMutation = useMutation({
+    mutationFn: () => platformBillingApi.activateFreePlan(companyScopeId),
+    onSuccess: (res) => {
+      setBillingGateError(null);
+      queryClient.invalidateQueries({ queryKey: ["platform-billing-status"] });
+      queryClient.invalidateQueries({ queryKey: ["platform-billing-plans"] });
+      setToast({
+        type: "success",
+        title: "Free Plan Activated",
+        message: res.message,
+      });
+    },
+    onError: (err) =>
+      setToast({
+        type: "error",
+        title: "Could Not Activate Free Plan",
+        message: extractApiErrorMessage(err),
+      }),
   });
 
   const addClientMutation = useMutation({
@@ -513,6 +548,8 @@ export default function NewEmployerJobPage() {
       clearLocalDraft("employer_job", companyScopeId);
       setRestoredFromExpiredSession(false);
       setStepNotice(null);
+      setBillingGateError(null);
+      queryClient.invalidateQueries({ queryKey: ["platform-billing-status"] });
       queryClient.invalidateQueries({ queryKey: ["employer-jobs"] });
       queryClient.invalidateQueries({ queryKey: ["employer-drafts-jobs"] });
       queryClient.invalidateQueries({
@@ -532,12 +569,31 @@ export default function NewEmployerJobPage() {
         router.push("/employer/jobs");
       }, 650);
     },
-    onError: (err) =>
+    onError: (err) => {
+      if (isBillingPaymentRequiredError(err)) {
+        saveLocalDraft({
+          kind: "employer_job",
+          scopeId: companyScopeId,
+          userEmail: platformUser?.email,
+          title: jobTitle.trim() || "Untitled Job Draft",
+          syncedToServer: false,
+          data: buildSnapshot(),
+        });
+        setBillingGateError(err.message);
+        queryClient.invalidateQueries({ queryKey: ["platform-billing-status"] });
+        setToast({
+          type: "error",
+          title: "Plan or Job Credit Required",
+          message: err.message,
+        });
+        return;
+      }
       setToast({
         type: "error",
         title: "Submission Failed",
         message: extractApiErrorMessage(err),
-      }),
+      });
+    },
   });
 
   const addSkill = () => {
@@ -572,7 +628,8 @@ export default function NewEmployerJobPage() {
     previewMutation.isPending ||
     draftMutation.isPending ||
     publishMutation.isPending ||
-    addClientMutation.isPending;
+    addClientMutation.isPending ||
+    activateFreeMutation.isPending;
 
   return (
     <EmployerShell>
@@ -653,6 +710,69 @@ export default function NewEmployerJobPage() {
             </button>
           </div>
         </div>
+
+        {/* Live Job Credits & 402 Entitlement Bar */}
+        {billingStatusQuery.data && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:px-5 ${
+              billingGateError ||
+              billingStatusQuery.data.entitlement_state === "NO_PLAN" ||
+              billingStatusQuery.data.job_credits_balance <= 0
+                ? "border-[#C69749] bg-[#FBF7F0] text-[#041E42]"
+                : "border-slate-200/90 bg-white text-slate-700"
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <Coins className="h-4 w-4 shrink-0 text-[#C69749]" />
+              <div>
+                <p className="font-semibold text-[#041E42]">
+                  {billingGateError
+                    ? billingGateError
+                    : billingStatusQuery.data.entitlement_state === "NO_PLAN"
+                      ? "No active plan yet — saving drafts is free; activate a plan to publish."
+                      : `${billingStatusQuery.data.plan_name || "Active Plan"} · ${billingStatusQuery.data.job_credits_balance} Job Credit${billingStatusQuery.data.job_credits_balance === 1 ? "" : "s"} Available`}
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  1 job credit is deducted only when you submit a role for
+                  publishing.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {billingStatusQuery.data.entitlement_state === "NO_PLAN" && (
+                <button
+                  type="button"
+                  disabled={activateFreeMutation.isPending}
+                  onClick={() => activateFreeMutation.mutate()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-3 py-1.5 text-xs font-semibold text-[#9A6F26] hover:bg-[#FBF7F0] disabled:opacity-50"
+                >
+                  {activateFreeMutation.isPending && (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  )}
+                  <span>Activate Free (1 Credit)</span>
+                </button>
+              )}
+
+              {billingStatusQuery.data.eligible_for_trial && (
+                <Link
+                  href="/employer/checkout?plan=TRIAL_1&cycle=TRIAL"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#041E42] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0A2E5C]"
+                >
+                  <Sparkles className="h-3 w-3 text-[#C69749]" />
+                  <span>Try 7 Days for ₹1</span>
+                </Link>
+              )}
+
+              <Link
+                href="/pricing"
+                className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#041E42] hover:border-[#C69749]"
+              >
+                Upgrade Plan
+              </Link>
+            </div>
+          </div>
+        )}
 
         {optionsQuery.isLoading ? (
           <JobWizardSkeleton />

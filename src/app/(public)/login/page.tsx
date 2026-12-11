@@ -69,6 +69,12 @@ function LoginFormContent() {
 
   const isEmployerIntent = searchParams.get("role") === "employer";
 
+  const rawRedirect = searchParams.get("redirect");
+  const safeRedirect =
+    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : null;
+
   const {
     register,
     handleSubmit,
@@ -77,17 +83,7 @@ function LoginFormContent() {
     resolver: zodResolver(loginSchema),
   });
 
-  const resolveDestination = (): string => {
-    const redirectParam = searchParams.get("redirect");
-    if (
-      redirectParam &&
-      redirectParam.startsWith("/") &&
-      !redirectParam.startsWith("//")
-    ) {
-      return redirectParam;
-    }
-    return "/";
-  };
+  const resolveDestination = (): string => safeRedirect ?? "/";
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
@@ -128,7 +124,18 @@ function LoginFormContent() {
     router.push(pendingNextRoute);
   };
 
-  const togglePortalHref = isEmployerIntent ? "/login" : "/login?role=employer";
+  const togglePortalHref = isEmployerIntent
+    ? safeRedirect
+      ? `/login?redirect=${encodeURIComponent(safeRedirect)}`
+      : "/login"
+    : safeRedirect
+      ? `/login?role=employer&redirect=${encodeURIComponent(safeRedirect)}`
+      : "/login?role=employer";
+
+  const employerRegisterHref = safeRedirect
+    ? `/register/employer?redirect=${encodeURIComponent(safeRedirect)}`
+    : "/register/employer";
+
   const graphicSrc = isEmployerIntent
     ? "/images/employer-signin-preview.png"
     : "/images/candidate-signin-preview.png";
@@ -428,7 +435,7 @@ function LoginFormContent() {
                     </Link>
 
                     <Link
-                      href="/register/employer"
+                      href={employerRegisterHref}
                       className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[#C69749] bg-[#FBF7F0] px-2.5 py-1.5 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-white"
                     >
                       <Building2 className="h-3.5 w-3.5" />

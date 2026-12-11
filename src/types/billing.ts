@@ -197,3 +197,13 @@ export interface BillingHistoryResponse {
   total: number;
   items: BillingHistoryItem[];
 }
+
+export interface ActivateFreePlanResponse {
+  activated: boolean;
+  plan_code: string;
+  plan_name: string;
+  current_period_end: string;
+  job_credits_balance: number;
+  resume_credits_balance: number;
+  message: string;
+}

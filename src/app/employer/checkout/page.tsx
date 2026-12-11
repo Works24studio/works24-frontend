@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Building2,
@@ -92,7 +92,9 @@ function loadCashfreeSdk(): Promise<boolean> {
       resolve(true);
       return;
     }
-    const existing = document.getElementById("cashfree-pg-sdk") as HTMLScriptElement | null;
+    const existing = document.getElementById(
+      "cashfree-pg-sdk"
+    ) as HTMLScriptElement | null;
     if (existing) {
       existing.addEventListener("load", () => resolve(true), { once: true });
       existing.addEventListener("error", () => resolve(false), { once: true });
@@ -111,6 +113,7 @@ function loadCashfreeSdk(): Promise<boolean> {
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
   const { platformUser, activeCompanyId, getActiveCompany } = useAuthStore();
 
   const activeCompany = getActiveCompany();
@@ -141,7 +144,9 @@ function CheckoutContent() {
   const [pincode, setPincode] = useState<string>("");
 
   const [couponInput, setCouponInput] = useState<string>("");
-  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(
+    null
+  );
   const [couponBanner, setCouponBanner] = useState<{
     type: "success" | "error";
     text: string;
@@ -210,6 +215,7 @@ function CheckoutContent() {
     return list;
   }, [plansQuery.data]);
 
+  const isFreePlan = planCode.toUpperCase() === "FREE";
   const isTrialOrder =
     planCode.toUpperCase() === "TRIAL_1" || billingCycle === "TRIAL";
 
@@ -221,7 +227,7 @@ function CheckoutContent() {
         billing_cycle: isTrialOrder ? "TRIAL" : billingCycle,
         companyId,
       }),
-    enabled: Boolean(companyId) && !isTrialOrder,
+    enabled: Boolean(companyId) && !isTrialOrder && !isFreePlan,
     retry: false,
   });
 
@@ -240,7 +246,7 @@ function CheckoutContent() {
         {
           plan_code: planCode,
           billing_cycle: isTrialOrder ? "TRIAL" : billingCycle,
-          coupon_code: isTrialOrder ? null : appliedCouponCode,
+          coupon_code: isTrialOrder || isFreePlan ? null : appliedCouponCode,
           buyer_state_code: stateCode,
           has_gst: hasGst,
         },
@@ -326,13 +332,31 @@ function CheckoutContent() {
       if (!companyId) {
         throw new Error("Please select or complete an employer workspace first.");
       }
+
+      // Direct ₹0 Free plan activation — never send ₹0 orders to Cashfree PG
+      if (isFreePlan) {
+        const freeRes = await platformBillingApi.activateFreePlan(companyId);
+        queryClient.invalidateQueries({ queryKey: ["platform-billing-status"] });
+        queryClient.invalidateQueries({ queryKey: ["platform-billing-plans"] });
+        queryClient.invalidateQueries({ queryKey: ["platform-billing-history"] });
+        setToast({
+          type: "success",
+          title: "Free Plan Activated",
+          message: freeRes.message,
+        });
+        router.push("/employer/billing");
+        return null;
+      }
+
       if (!addressLine1.trim() || !city.trim() || !pincode.trim()) {
         throw new Error(
           "Please fill in your billing address line 1, city, and pincode."
         );
       }
       if (hasGst && gstin.trim().length !== 15) {
-        throw new Error("Please enter a valid 15-character GSTIN for B2B billing.");
+        throw new Error(
+          "Please enter a valid 15-character GSTIN for B2B billing."
+        );
       }
 
       const selectedStateObj = INDIAN_STATES.find((s) => s.code === stateCode);
@@ -345,8 +369,11 @@ function CheckoutContent() {
           gst_details: {
             has_gst: hasGst,
             gstin: hasGst ? gstin.trim().toUpperCase() : null,
-            legal_business_name:
-              (legalBusinessName || activeCompany?.company_name || "Works24 Customer").trim(),
+            legal_business_name: (
+              legalBusinessName ||
+              activeCompany?.company_name ||
+              "Works24 Customer"
+            ).trim(),
             address_line_1: addressLine1.trim(),
             address_line_2: addressLine2.trim() || null,
             city: city.trim(),
@@ -360,7 +387,9 @@ function CheckoutContent() {
 
       await loadCashfreeSdk();
       const cfMode =
-        orderRes.cashfree_env.toUpperCase() === "SANDBOX" ? "sandbox" : "production";
+        orderRes.cashfree_env.toUpperCase() === "SANDBOX"
+          ? "sandbox"
+          : "production";
 
       if (window.Cashfree && orderRes.payment_session_id) {
         const cashfree = window.Cashfree({ mode: cfMode });
@@ -368,7 +397,12 @@ function CheckoutContent() {
           paymentSessionId: orderRes.payment_session_id,
           redirectTarget: "_self",
         });
-        if (result && typeof result === "object" && "error" in result && result.error?.message) {
+        if (
+          result &&
+          typeof result === "object" &&
+          "error" in result &&
+          result.error?.message
+        ) {
           throw new Error(result.error.message);
         }
       } else {
@@ -382,7 +416,9 @@ function CheckoutContent() {
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Checkout Could Not Start",
+        title: isFreePlan
+          ? "Free Plan Activation Failed"
+          : "Checkout Could Not Start",
         message: extractApiErrorMessage(err),
       });
     },
@@ -410,7 +446,8 @@ function CheckoutContent() {
               Sign In to Continue Checkout
             </h1>
             <p className="mt-2 text-xs text-slate-600 sm:text-sm">
-              Log in with your employer or agency account to configure GST details, apply promo coupons, and pay via Cashfree.
+              Log in with your employer or agency account to configure GST
+              details, apply promo coupons, and pay via Cashfree.
             </p>
             <Link
               href={`/login?redirect=${encodeURIComponent(returnPath)}`}
@@ -449,7 +486,11 @@ function CheckoutContent() {
 
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D5B5] bg-[#FBF7F0] px-3 py-1 text-xs font-semibold text-[#9A6F26]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Cashfree Production Checkout · 18% GST Ready</span>
+            <span>
+              {isFreePlan
+                ? "Direct Free Plan Activation · No Payment Required"
+                : "Cashfree Production Checkout · 18% GST Ready"}
+            </span>
           </span>
         </div>
 
@@ -460,7 +501,10 @@ function CheckoutContent() {
                 1. Confirm Plan &amp; Billing Cycle
               </h1>
               <p className="mt-1 text-xs text-slate-500">
-                Workspace: <strong>{activeCompany?.company_name || "Selected Employer Account"}</strong>
+                Workspace:{" "}
+                <strong>
+                  {activeCompany?.company_name || "Selected Employer Account"}
+                </strong>
               </p>
 
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -475,6 +519,9 @@ function CheckoutContent() {
                       setPlanCode(nextCode);
                       if (nextCode === "TRIAL_1") {
                         setBillingCycle("TRIAL");
+                        handleRemoveCoupon();
+                      } else if (nextCode === "FREE") {
+                        setBillingCycle("MONTHLY");
                         handleRemoveCoupon();
                       } else if (billingCycle === "TRIAL") {
                         setBillingCycle("MONTHLY");
@@ -495,7 +542,7 @@ function CheckoutContent() {
                     Billing Cycle
                   </label>
                   <select
-                    disabled={isTrialOrder}
+                    disabled={isTrialOrder || isFreePlan}
                     value={isTrialOrder ? "TRIAL" : billingCycle}
                     onChange={(e) =>
                       setBillingCycle(e.target.value as "MONTHLY" | "ANNUAL")
@@ -510,145 +557,176 @@ function CheckoutContent() {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-[#C69749]" />
-                  <h2 className="text-lg font-bold text-[#041E42]">
-                    2. GST &amp; Billing Address
-                  </h2>
+            {isFreePlan ? (
+              <section className="rounded-2xl border border-[#E8D5B5] bg-[#FBF7F0]/75 p-5 shadow-2xs sm:p-6">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                  <div>
+                    <h2 className="text-base font-bold text-[#041E42]">
+                      No Payment or GST Details Needed for Free Tier
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                      Activating the Free plan immediately credits your workspace
+                      with <strong>1 Job Posting Credit</strong> (3-day job
+                      validity) with zero payment gateway charge. You can upgrade
+                      to a paid plan or ₹1 trial at any time.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Building2 className="h-5 w-5 text-[#C69749]" />
+                    <h2 className="text-lg font-bold text-[#041E42]">
+                      2. GST &amp; Billing Address
+                    </h2>
+                  </div>
+
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E8D5B5] bg-[#FBF7F0] px-3 py-1.5 text-xs font-semibold text-[#9A6F26]">
+                    <input
+                      type="checkbox"
+                      checked={hasGst}
+                      onChange={(e) => setHasGst(e.target.checked)}
+                      className="h-4 w-4 accent-[#041E42]"
+                    />
+                    <span>Claim B2B Input Tax Credit (GSTIN)</span>
+                  </label>
                 </div>
 
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E8D5B5] bg-[#FBF7F0] px-3 py-1.5 text-xs font-semibold text-[#9A6F26]">
-                  <input
-                    type="checkbox"
-                    checked={hasGst}
-                    onChange={(e) => setHasGst(e.target.checked)}
-                    className="h-4 w-4 accent-[#041E42]"
-                  />
-                  <span>Claim B2B Input Tax Credit (GSTIN)</span>
-                </label>
-              </div>
+                {hasGst && (
+                  <div className="mt-4 rounded-xl border border-[#E8D5B5] bg-[#FBF7F0]/70 p-4">
+                    <label className="text-xs font-semibold text-[#041E42]">
+                      15-Character GSTIN *
+                    </label>
+                    <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        type="text"
+                        maxLength={15}
+                        value={gstin}
+                        onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                        placeholder="e.g. 07AABCU9603R1ZM"
+                        className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs uppercase tracking-wider text-[#041E42]"
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          gstin.trim().length !== 15 ||
+                          gstinLookupMutation.isPending
+                        }
+                        onClick={() => gstinLookupMutation.mutate()}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A2E5C] disabled:opacity-50"
+                      >
+                        {gstinLookupMutation.isPending ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <SearchCheck className="h-3.5 w-3.5 text-[#C69749]" />
+                        )}
+                        <span>Verify / Fill State</span>
+                      </button>
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-slate-600">
+                      B2B GSTINs undergo compliance review; if a GSTIN is
+                      rejected, associated paid B2B orders can be auto-refunded
+                      via Cashfree.
+                    </p>
+                  </div>
+                )}
 
-              {hasGst && (
-                <div className="mt-4 rounded-xl border border-[#E8D5B5] bg-[#FBF7F0]/70 p-4">
-                  <label className="text-xs font-semibold text-[#041E42]">
-                    15-Character GSTIN *
-                  </label>
-                  <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                <div className="mt-4 grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <label className="font-semibold text-[#041E42]">
+                      {hasGst
+                        ? "Legal Business Name (as on GST)"
+                        : "Billing / Recipient Name"}{" "}
+                      *
+                    </label>
                     <input
                       type="text"
-                      maxLength={15}
-                      value={gstin}
-                      onChange={(e) => setGstin(e.target.value.toUpperCase())}
-                      placeholder="e.g. 07AABCU9603R1ZM"
-                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs uppercase tracking-wider text-[#041E42]"
+                      value={legalBusinessName}
+                      onChange={(e) => setLegalBusinessName(e.target.value)}
+                      placeholder="Company or Recipient Legal Name"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-[#041E42]"
                     />
-                    <button
-                      type="button"
-                      disabled={gstin.trim().length !== 15 || gstinLookupMutation.isPending}
-                      onClick={() => gstinLookupMutation.mutate()}
-                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A2E5C] disabled:opacity-50"
-                    >
-                      {gstinLookupMutation.isPending ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <SearchCheck className="h-3.5 w-3.5 text-[#C69749]" />
-                      )}
-                      <span>Verify / Fill State</span>
-                    </button>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-slate-600">
-                    B2B GSTINs undergo compliance review; if a GSTIN is rejected, associated paid B2B orders can be auto-refunded via Cashfree.
-                  </p>
-                </div>
-              )}
 
-              <div className="mt-4 grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className="font-semibold text-[#041E42]">
-                    {hasGst ? "Legal Business Name (as on GST)" : "Billing / Recipient Name"} *
-                  </label>
-                  <input
-                    type="text"
-                    value={legalBusinessName}
-                    onChange={(e) => setLegalBusinessName(e.target.value)}
-                    placeholder="Company or Recipient Legal Name"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-[#041E42]"
-                  />
-                </div>
+                  <div className="sm:col-span-2">
+                    <label className="font-semibold text-[#041E42]">
+                      Address Line 1 *
+                    </label>
+                    <input
+                      type="text"
+                      value={addressLine1}
+                      onChange={(e) => setAddressLine1(e.target.value)}
+                      placeholder="Building, Street / Locality"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-[#041E42]"
+                    />
+                  </div>
 
-                <div className="sm:col-span-2">
-                  <label className="font-semibold text-[#041E42]">
-                    Address Line 1 *
-                  </label>
-                  <input
-                    type="text"
-                    value={addressLine1}
-                    onChange={(e) => setAddressLine1(e.target.value)}
-                    placeholder="Building, Street / Locality"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-[#041E42]"
-                  />
-                </div>
+                  <div className="sm:col-span-2">
+                    <label className="font-semibold text-[#041E42]">
+                      Address Line 2 (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={addressLine2}
+                      onChange={(e) => setAddressLine2(e.target.value)}
+                      placeholder="Landmark / Floor / Suite"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-[#041E42]"
+                    />
+                  </div>
 
-                <div className="sm:col-span-2">
-                  <label className="font-semibold text-[#041E42]">
-                    Address Line 2 (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={addressLine2}
-                    onChange={(e) => setAddressLine2(e.target.value)}
-                    placeholder="Landmark / Floor / Suite"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-[#041E42]"
-                  />
-                </div>
+                  <div>
+                    <label className="font-semibold text-[#041E42]">
+                      City *
+                    </label>
+                    <input
+                      type="text"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="e.g. New Delhi"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-[#041E42]"
+                    />
+                  </div>
 
-                <div>
-                  <label className="font-semibold text-[#041E42]">City *</label>
-                  <input
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="e.g. New Delhi"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-[#041E42]"
-                  />
-                </div>
+                  <div>
+                    <label className="font-semibold text-[#041E42]">
+                      State / Place of Supply *
+                    </label>
+                    <select
+                      value={stateCode}
+                      onChange={(e) => setStateCode(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-[#041E42]"
+                    >
+                      {INDIAN_STATES.map((st) => (
+                        <option key={st.code} value={st.code}>
+                          {st.name} ({st.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div>
-                  <label className="font-semibold text-[#041E42]">
-                    State / Place of Supply *
-                  </label>
-                  <select
-                    value={stateCode}
-                    onChange={(e) => setStateCode(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-[#041E42]"
-                  >
-                    {INDIAN_STATES.map((st) => (
-                      <option key={st.code} value={st.code}>
-                        {st.name} ({st.code})
-                      </option>
-                    ))}
-                  </select>
+                  <div>
+                    <label className="font-semibold text-[#041E42]">
+                      Pincode *
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={10}
+                      value={pincode}
+                      onChange={(e) => setPincode(e.target.value)}
+                      placeholder="110001"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 tabular-nums text-[#041E42]"
+                    />
+                  </div>
                 </div>
-
-                <div>
-                  <label className="font-semibold text-[#041E42]">Pincode *</label>
-                  <input
-                    type="text"
-                    maxLength={10}
-                    value={pincode}
-                    onChange={(e) => setPincode(e.target.value)}
-                    placeholder="110001"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 tabular-nums text-[#041E42]"
-                  />
-                </div>
-              </div>
-            </section>
+              </section>
+            )}
           </div>
 
           <div className="space-y-5 lg:col-span-5">
-            {!isTrialOrder && (
+            {!isTrialOrder && !isFreePlan && (
               <section className="rounded-2xl border border-[#E8D5B5] bg-white p-5 shadow-2xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -690,12 +768,13 @@ function CheckoutContent() {
                                 <span className="rounded bg-[#041E42] px-2 py-0.5 font-mono text-[11px] font-bold text-[#C69749]">
                                   {cp.code}
                                 </span>
-                                {cp.meets_min_order && cp.estimated_savings_inr > 0 && (
-                                  <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                                    <Sparkles className="h-2.5 w-2.5" />
-                                    Save {formatInr(cp.estimated_savings_inr)}
-                                  </span>
-                                )}
+                                {cp.meets_min_order &&
+                                  cp.estimated_savings_inr > 0 && (
+                                    <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                      <Sparkles className="h-2.5 w-2.5" />
+                                      Save {formatInr(cp.estimated_savings_inr)}
+                                    </span>
+                                  )}
                               </div>
                               <p className="mt-1 text-[11px] text-slate-600">
                                 {cp.description}
@@ -709,7 +788,11 @@ function CheckoutContent() {
 
                             <button
                               type="button"
-                              disabled={!cp.meets_min_order || isApplied || applyCouponMutation.isPending}
+                              disabled={
+                                !cp.meets_min_order ||
+                                isApplied ||
+                                applyCouponMutation.isPending
+                              }
                               onClick={() => handlePromptApply(cp)}
                               className={`shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                                 isApplied
@@ -770,16 +853,24 @@ function CheckoutContent() {
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
                 <div className="flex items-center gap-2">
                   <Receipt className="h-5 w-5 text-[#041E42]" />
-                  <h2 className="text-base font-bold text-[#041E42]">Order Summary</h2>
+                  <h2 className="text-base font-bold text-[#041E42]">
+                    Order Summary
+                  </h2>
                 </div>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                    hasGst
-                      ? "border border-[#C69749] bg-[#FBF7F0] text-[#9A6F26]"
-                      : "bg-slate-100 text-slate-600"
+                    isFreePlan
+                      ? "bg-emerald-50 text-emerald-700"
+                      : hasGst
+                        ? "border border-[#C69749] bg-[#FBF7F0] text-[#9A6F26]"
+                        : "bg-slate-100 text-slate-600"
                   }`}
                 >
-                  {hasGst ? "B2B TAX INVOICE" : "B2C TAX INVOICE"}
+                  {isFreePlan
+                    ? "FREE STARTER TIER"
+                    : hasGst
+                      ? "B2B TAX INVOICE"
+                      : "B2C TAX INVOICE"}
                 </span>
               </div>
 
@@ -807,29 +898,33 @@ function CheckoutContent() {
                     </div>
                   )}
 
-                  <div className="flex justify-between border-t border-slate-100 pt-2 text-slate-700">
-                    <span>Taxable Value</span>
-                    <span className="font-semibold text-[#041E42]">
-                      {formatInr(quote.taxable_amount_inr)}
-                    </span>
-                  </div>
-
-                  {quote.is_intra_state ? (
+                  {!isFreePlan && (
                     <>
-                      <div className="flex justify-between text-slate-600">
-                        <span>CGST (9% — Intra-State)</span>
-                        <span>{formatInr(quote.cgst_amount_inr)}</span>
+                      <div className="flex justify-between border-t border-slate-100 pt-2 text-slate-700">
+                        <span>Taxable Value</span>
+                        <span className="font-semibold text-[#041E42]">
+                          {formatInr(quote.taxable_amount_inr)}
+                        </span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
-                        <span>SGST (9% — Intra-State)</span>
-                        <span>{formatInr(quote.sgst_amount_inr)}</span>
-                      </div>
+
+                      {quote.is_intra_state ? (
+                        <>
+                          <div className="flex justify-between text-slate-600">
+                            <span>CGST (9% — Intra-State)</span>
+                            <span>{formatInr(quote.cgst_amount_inr)}</span>
+                          </div>
+                          <div className="flex justify-between text-slate-600">
+                            <span>SGST (9% — Intra-State)</span>
+                            <span>{formatInr(quote.sgst_amount_inr)}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex justify-between text-slate-600">
+                          <span>IGST (18% — Inter-State Supply)</span>
+                          <span>{formatInr(quote.igst_amount_inr)}</span>
+                        </div>
+                      )}
                     </>
-                  ) : (
-                    <div className="flex justify-between text-slate-600">
-                      <span>IGST (18% — Inter-State Supply)</span>
-                      <span>{formatInr(quote.igst_amount_inr)}</span>
-                    </div>
                   )}
 
                   <div className="flex items-baseline justify-between border-t border-slate-200 pt-3 text-sm font-bold text-[#041E42]">
@@ -858,16 +953,24 @@ function CheckoutContent() {
                 )}
                 <span>
                   {createOrderAndPayMutation.isPending
-                    ? "Connecting to Cashfree..."
-                    : quote
-                      ? `Pay ${formatInr(quote.total_amount_inr)} via Cashfree`
-                      : "Proceed to Cashfree Payment"}
+                    ? isFreePlan
+                      ? "Activating Free Plan..."
+                      : "Connecting to Cashfree..."
+                    : isFreePlan
+                      ? "Activate Free Plan (₹0)"
+                      : quote
+                        ? `Pay ${formatInr(quote.total_amount_inr)} via Cashfree`
+                        : "Proceed to Cashfree Payment"}
                 </span>
               </button>
 
               <div className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
                 <FileCheck2 className="h-3.5 w-3.5 text-[#9A6F26]" />
-                <span>PDF Tax Invoice auto-generated &amp; emailed upon payment</span>
+                <span>
+                  {isFreePlan
+                    ? "Instant activation with 1 Job Posting Credit"
+                    : "PDF Tax Invoice auto-generated & emailed upon payment"}
+                </span>
               </div>
             </section>
           </div>

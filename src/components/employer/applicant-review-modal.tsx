@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  ArrowRight,
   Briefcase,
   Calendar,
   CheckCircle2,
@@ -12,16 +14,21 @@ import {
   FileText,
   GraduationCap,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   MessageSquareText,
   Phone,
   Send,
+  Sparkles,
   X,
   XCircle,
 } from "lucide-react";
 import { employerAtsApi } from "@/lib/api/ats";
-import { extractApiErrorMessage } from "@/lib/api/client";
+import {
+  extractApiErrorMessage,
+  isBillingPaymentRequiredError,
+} from "@/lib/api/client";
 import type { SideToastState } from "@/components/shared/side-toast";
 import type { AtsStageTransitionPayload } from "@/types/ats";
 
@@ -58,6 +65,7 @@ export function ApplicantReviewModal({
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [transitionNeedsPlan, setTransitionNeedsPlan] = useState(false);
 
   const [newStatus, setNewStatus] =
     useState<AtsStageTransitionPayload["new_status"]>(
@@ -81,6 +89,7 @@ export function ApplicantReviewModal({
     queryKey: ["employer-applicant-detail", applicationId],
     queryFn: () => employerAtsApi.openApplicantDetail(applicationId!),
     enabled: Boolean(applicationId),
+    retry: false,
   });
 
   const handleAnimatedClose = () => {
@@ -95,6 +104,7 @@ export function ApplicantReviewModal({
     }
 
     setLocalError(null);
+    setTransitionNeedsPlan(false);
     if (initialStage) setNewStatus(initialStage);
     setScheduledFor("");
     setMeetingLinkOrAddress("");
@@ -164,6 +174,7 @@ export function ApplicantReviewModal({
     },
     onSuccess: (updated) => {
       setLocalError(null);
+      setTransitionNeedsPlan(false);
       queryClient.invalidateQueries({
         queryKey: ["employer-applicant-detail", applicationId],
       });
@@ -179,13 +190,23 @@ export function ApplicantReviewModal({
         message: `${updated.candidate.full_name} moved to ${updated.status.replaceAll("_", " ")}.`,
       });
     },
-    onError: (err) => setLocalError(extractApiErrorMessage(err)),
+    onError: (err) => {
+      if (isBillingPaymentRequiredError(err)) {
+        setTransitionNeedsPlan(true);
+        queryClient.invalidateQueries({
+          queryKey: ["platform-billing-status"],
+        });
+      }
+      setLocalError(extractApiErrorMessage(err));
+    },
   });
 
   if (!applicationId || !mounted) return null;
 
   const app = detailQuery.data;
   const cand = app?.candidate;
+  const detailIs402 =
+    detailQuery.isError && isBillingPaymentRequiredError(detailQuery.error);
 
   return createPortal(
     <div
@@ -234,6 +255,19 @@ export function ApplicantReviewModal({
                   {cand.total_experience_label}
                 </p>
               </>
+            ) : detailIs402 ? (
+              <div>
+                <h2 className="text-lg font-semibold text-[#041E42]">
+                  Active Plan Required
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Unlock full candidate profiles, contacts, and resumes.
+                </p>
+              </div>
+            ) : detailQuery.isError ? (
+              <h2 className="text-lg font-semibold text-[#041E42]">
+                Unable to Load Applicant
+              </h2>
             ) : (
               <div className="space-y-2">
                 <div className="h-6 w-56 animate-pulse rounded-lg bg-slate-200" />
@@ -254,7 +288,7 @@ export function ApplicantReviewModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-7">
-          {detailQuery.isLoading || !cand || !app ? (
+          {detailQuery.isLoading ? (
             <div className="space-y-4">
               {[1, 2, 3].map((n) => (
                 <div
@@ -262,6 +296,50 @@ export function ApplicantReviewModal({
                   className="h-28 animate-pulse rounded-2xl bg-slate-100"
                 />
               ))}
+            </div>
+          ) : detailIs402 ? (
+            <div className="rounded-2xl border border-[#C69749] bg-[#FBF7F0] p-6 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#041E42] text-[#C69749]">
+                <Lock className="h-5 w-5" />
+              </div>
+              <h3 className="mt-3 text-base font-bold text-[#041E42] sm:text-lg">
+                Activate a Plan to View Candidate Contact &amp; CV
+              </h3>
+              <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-600 sm:text-sm">
+                {extractApiErrorMessage(detailQuery.error)}
+              </p>
+              <div className="mt-5 flex flex-col justify-center gap-2.5 sm:flex-row">
+                <Link
+                  href="/employer/checkout?plan=TRIAL_1&cycle=TRIAL"
+                  onClick={handleAnimatedClose}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0A2E5C] sm:text-sm"
+                >
+                  <Sparkles className="h-4 w-4 text-[#C69749]" />
+                  <span>Try 7 Days for ₹1</span>
+                </Link>
+                <Link
+                  href="/pricing"
+                  onClick={handleAnimatedClose}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-5 py-2.5 text-xs font-semibold text-[#9A6F26] hover:bg-white/80 sm:text-sm"
+                >
+                  <span>View All Plans</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          ) : detailQuery.isError || !cand || !app ? (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
+              <AlertCircle className="mx-auto h-8 w-8 text-red-600" />
+              <p className="mt-2 text-sm font-semibold text-red-900">
+                {extractApiErrorMessage(detailQuery.error)}
+              </p>
+              <button
+                type="button"
+                onClick={() => detailQuery.refetch()}
+                className="mt-4 cursor-pointer rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A2E5C]"
+              >
+                Try Again
+              </button>
             </div>
           ) : (
             <>
@@ -369,10 +447,21 @@ export function ApplicantReviewModal({
                 {localError && (
                   <div
                     role="alert"
-                    className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+                    className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
                   >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-                    <span>{localError}</span>
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                      <span>{localError}</span>
+                    </div>
+                    {transitionNeedsPlan && (
+                      <Link
+                        href="/pricing"
+                        onClick={handleAnimatedClose}
+                        className="rounded-lg bg-[#041E42] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#0A2E5C]"
+                      >
+                        Choose Plan
+                      </Link>
+                    )}
                   </div>
                 )}
 

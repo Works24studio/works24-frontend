@@ -12,6 +12,7 @@ import type {
   GstinLookupResponse,
   ValidateCouponResponse,
   VerifyOrderResponse,
+  ActivateFreePlanResponse
 } from "@/types/billing";
 
 const API_BASE_URL =
@@ -47,6 +48,19 @@ export const platformBillingApi = {
       skipAuth: true,
       headers,
     });
+  },
+
+  activateFreePlan(
+    companyId?: string | null
+  ): Promise<ActivateFreePlanResponse> {
+    return apiRequest<ActivateFreePlanResponse>(
+      "/platform/billing/free/activate",
+      {
+        method: "POST",
+        realm: "platform",
+        companyIdOverride: companyId ?? undefined,
+      }
+    );
   },
 
   lookupGstin(params: {

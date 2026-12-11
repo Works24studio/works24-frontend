@@ -26,6 +26,12 @@ export class ApiClientError extends Error {
   }
 }
 
+export function isBillingPaymentRequiredError(
+  error: unknown
+): error is ApiClientError {
+  return error instanceof ApiClientError && error.status === 402;
+}
+
 export function extractApiErrorMessage(error: unknown): string {
   if (error instanceof ApiClientError) return error.message;
   if (error instanceof Error) return error.message;
@@ -244,7 +250,6 @@ export async function apiRequest<T>(
   const buildHeaders = (overrideAccessToken?: string): Headers => {
     const headers = new Headers(customHeaders);
 
-    // Never force Content-Type on FormData so the browser sets the multipart boundary
     if (body instanceof FormData) {
       headers.delete("Content-Type");
     } else if (!headers.has("Content-Type")) {
@@ -258,9 +263,14 @@ export async function apiRequest<T>(
       }
     }
 
-    if (realm === "platform" && endpoint.startsWith("/platform/employer")) {
+    if (
+      realm === "platform" &&
+      (endpoint.startsWith("/platform/employer") ||
+        endpoint.startsWith("/platform/billing") ||
+        Boolean(companyIdOverride))
+    ) {
       const companyId = companyIdOverride ?? resolvePersistedCompanyId();
-      if (companyId) {
+      if (companyId && !headers.has("X-Company-ID")) {
         headers.set("X-Company-ID", companyId);
       }
     }

@@ -189,6 +189,11 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
     billingStatusQuery.data?.is_locked && pathname !== "/employer/billing"
   );
 
+  const showNoPlanBanner = Boolean(
+    billingStatusQuery.data?.entitlement_state === "NO_PLAN" &&
+      pathname !== "/employer/billing"
+  );
+
   const { data: draftJobsMeta } = useQuery({
     queryKey: ["shell-employer-draft-jobs", activeCompany?.company_id],
     queryFn: () =>
@@ -557,6 +562,32 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
           </header>
 
           <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+            {showNoPlanBanner && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C69749] bg-[#FBF7F0] px-4 py-3 text-xs text-[#041E42]">
+                <span>
+                  <strong>Activate your workspace:</strong> Start your 7-day ₹1
+                  trial or choose a plan to publish jobs and unlock candidate
+                  profiles.
+                </span>
+                <div className="flex items-center gap-2">
+                  {billingStatusQuery.data?.eligible_for_trial && (
+                    <Link
+                      href="/employer/checkout?plan=TRIAL_1&cycle=TRIAL"
+                      className="rounded-lg bg-[#041E42] px-3 py-1.5 font-semibold text-white hover:bg-[#0A2E5C]"
+                    >
+                      Try for ₹1
+                    </Link>
+                  )}
+                  <Link
+                    href="/pricing"
+                    className="rounded-lg border border-[#C69749] bg-white px-3 py-1.5 font-semibold text-[#9A6F26] hover:bg-white/80"
+                  >
+                    View Plans
+                  </Link>
+                </div>
+              </div>
+            )}
+
             {children}
           </main>
         </div>
@@ -571,7 +602,11 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
               { href: "/employer/jobs", label: "ATS", icon: Kanban },
               { href: "/employer/drafts", label: "Drafts", icon: Edit3 },
               { href: "/employer/jobs/new", label: "Post", icon: PlusCircle },
-              { href: "/employer/reports", label: "Reports", icon: FileSpreadsheet },
+              {
+                href: "/employer/reports",
+                label: "Reports",
+                icon: FileSpreadsheet,
+              },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;

@@ -25,7 +25,10 @@ import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { ApplicantReviewModal } from "@/components/employer/applicant-review-modal";
 import { employerAtsApi } from "@/lib/api/ats";
 import { employerJobsApi } from "@/lib/api/employer-jobs";
-import { extractApiErrorMessage } from "@/lib/api/client";
+import {
+  extractApiErrorMessage,
+  isBillingPaymentRequiredError,
+} from "@/lib/api/client";
 import {
   downloadFormattedAtsExcel,
   type AtsExportRow,
@@ -87,6 +90,9 @@ export default function EmployerApplicantsHubPage() {
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
+  const [billingLockMessage, setBillingLockMessage] = useState<string | null>(
+    null
+  );
 
   const [reviewTarget, setReviewTarget] = useState<{
     applicationId: string;
@@ -193,6 +199,7 @@ export default function EmployerApplicantsHubPage() {
         })
         .then((res) => ({ res, candidateName })),
     onSuccess: ({ res, candidateName }) => {
+      setBillingLockMessage(null);
       queryClient.invalidateQueries({
         queryKey: ["employer-all-applicants-hub"],
       });
@@ -205,12 +212,21 @@ export default function EmployerApplicantsHubPage() {
         message: `${candidateName} moved to ${res.status.replaceAll("_", " ")}.`,
       });
     },
-    onError: (err) =>
+    onError: (err) => {
+      if (isBillingPaymentRequiredError(err)) {
+        setBillingLockMessage(err.message);
+        queryClient.invalidateQueries({
+          queryKey: ["platform-billing-status"],
+        });
+      }
       setToast({
         type: "error",
-        title: "Update Failed",
+        title: isBillingPaymentRequiredError(err)
+          ? "Active Plan Required"
+          : "Update Failed",
         message: extractApiErrorMessage(err),
-      }),
+      });
+    },
   });
 
   const handleExcelDownload = () => {
@@ -263,6 +279,20 @@ export default function EmployerApplicantsHubPage() {
       <SideToast toast={toast} onClose={() => setToast(null)} />
 
       <div className="space-y-5">
+        {billingLockMessage && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C69749] bg-[#FBF7F0] px-5 py-3.5 text-xs text-[#041E42] sm:text-sm">
+            <span>
+              <strong>Plan Required:</strong> {billingLockMessage}
+            </span>
+            <Link
+              href="/pricing"
+              className="inline-flex shrink-0 items-center rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0A2E5C]"
+            >
+              Choose Plan
+            </Link>
+          </div>
+        )}
+
         <div className="animate-auth-enter flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] sm:p-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <span className="inline-flex items-center rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
@@ -272,7 +302,8 @@ export default function EmployerApplicantsHubPage() {
               Applicants Pipeline &amp; Responses
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Screen ranked applicants across your roles, send responses or interview invites, and download clean Excel sheets.
+              Screen ranked applicants across your roles, send responses or
+              interview invites, and download clean Excel sheets.
             </p>
           </div>
 
@@ -469,7 +500,8 @@ export default function EmployerApplicantsHubPage() {
               No applicants match this filter
             </h2>
             <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              Try selecting &ldquo;All Open Roles&rdquo; or resetting the ATS stage filter.
+              Try selecting &ldquo;All Open Roles&rdquo; or resetting the ATS
+              stage filter.
             </p>
           </div>
         ) : (
@@ -531,9 +563,7 @@ export default function EmployerApplicantsHubPage() {
                               {cand.full_name}
                             </p>
                             <p className="mt-0.5 truncate text-xs text-slate-600">
-                              {cand.headline ||
-                                cand.latest_role ||
-                                cand.email}
+                              {cand.headline || cand.latest_role || cand.email}
                             </p>
                             {cand.current_city && (
                               <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">

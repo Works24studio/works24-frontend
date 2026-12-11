@@ -1,27 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
   ArrowRight,
   Building2,
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
   MailCheck,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { AuthChrome } from "@/components/shared/auth-chrome";
 import { OtpVerificationModal } from "@/components/shared/otp-verification-modal";
 import { platformAuthApi } from "@/lib/api/auth";
+import { platformBillingApi } from "@/lib/api/billing";
 import { extractApiErrorMessage } from "@/lib/api/client";
 import { useAuthStore } from "@/store/auth-store";
 import type { HiringAccountType } from "@/types/auth";
+import type { BillingCycle } from "@/types/billing";
 
 const PERSONAL_EMAIL_DOMAINS = new Set([
   "gmail.com",
@@ -50,6 +55,12 @@ function isOfficialWorkEmail(email: string): boolean {
   const parts = email.trim().toLowerCase().split("@");
   if (parts.length !== 2 || !parts[1]) return false;
   return !PERSONAL_EMAIL_DOMAINS.has(parts[1]);
+}
+
+function getSafeRelativeRedirect(raw: string | null): string | null {
+  if (!raw) return null;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  return null;
 }
 
 const employerRegisterSchema = z.object({
@@ -85,14 +96,39 @@ const employerRegisterSchema = z.object({
 
 type EmployerRegisterValues = z.infer<typeof employerRegisterSchema>;
 
-export default function EmployerRegisterPage() {
+function EmployerRegisterContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
   const setPlatformSession = useAuthStore((s) => s.setPlatformSession);
+
+  const safeRedirect = getSafeRelativeRedirect(searchParams.get("redirect"));
+  const incomingPlan = searchParams.get("plan")?.trim().toUpperCase() || null;
+  const rawCycle = searchParams.get("cycle")?.trim().toUpperCase();
+  const incomingCycle: BillingCycle =
+    rawCycle === "ANNUAL" || rawCycle === "TRIAL" ? rawCycle : "MONTHLY";
 
   const [showPassword, setShowPassword] = useState(false);
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+
+  // Post-registration onboarding plan prompt state (for direct signups)
+  const [registeredCompanyId, setRegisteredCompanyId] = useState<string | null>(
+    null
+  );
+  const [onboardingCycle, setOnboardingCycle] = useState<"MONTHLY" | "ANNUAL">(
+    "MONTHLY"
+  );
+  const [activatingFree, setActivatingFree] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+
+  const plansQuery = useQuery({
+    queryKey: ["platform-billing-plans", registeredCompanyId],
+    queryFn: () => platformBillingApi.getPlans(registeredCompanyId),
+    enabled: Boolean(registeredCompanyId),
+    staleTime: 60_000,
+  });
 
   const {
     register,
@@ -133,6 +169,20 @@ export default function EmployerRegisterPage() {
     setOtpModalOpen(true);
   };
 
+  const handleActivateFreeAndContinue = async (companyId: string | null) => {
+    setPlanError(null);
+    setActivatingFree(true);
+    try {
+      await platformBillingApi.activateFreePlan(companyId);
+      queryClient.invalidateQueries({ queryKey: ["platform-billing-status"] });
+      queryClient.invalidateQueries({ queryKey: ["platform-billing-plans"] });
+      router.push("/employer/home");
+    } catch (err) {
+      setPlanError(extractApiErrorMessage(err));
+      setActivatingFree(false);
+    }
+  };
+
   const onSubmit = async (values: EmployerRegisterValues) => {
     if (!isWorkEmailVerified) {
       setServerError(
@@ -152,24 +202,244 @@ export default function EmployerRegisterPage() {
         organisation_name: values.organisation_name.trim(),
         is_authorized: values.is_authorized,
       });
+
+      const createdCompanyId =
+        response.active_company_id ??
+        response.user.active_company_id ??
+        response.user.companies?.[0]?.company_id ??
+        null;
+
       setPlatformSession({
         accessToken: response.access_token,
         refreshToken: response.refresh_token,
         user: response.user,
         primaryPortal: "EMPLOYER",
-        activeCompanyId: response.active_company_id,
+        activeCompanyId: createdCompanyId,
       });
-      router.push(response.next_route || "/employer/jobs");
+
+      // Branch A: User arrived from /pricing with FREE plan -> activate directly without Cashfree
+      if (incomingPlan === "FREE") {
+        await handleActivateFreeAndContinue(createdCompanyId);
+        return;
+      }
+
+      // Branch A2: User arrived from /pricing with paid/trial plan or safe redirect -> chain directly
+      if (safeRedirect) {
+        router.push(safeRedirect);
+        return;
+      }
+      if (incomingPlan) {
+        const targetCycle =
+          incomingPlan === "TRIAL_1" ? "TRIAL" : incomingCycle;
+        router.push(
+          `/employer/checkout?plan=${encodeURIComponent(incomingPlan)}&cycle=${encodeURIComponent(targetCycle)}`
+        );
+        return;
+      }
+
+      // Branch B: Direct signup -> show Plan & 7-Day ₹1 Trial onboarding prompt
+      setRegisteredCompanyId(createdCompanyId);
     } catch (err) {
       setServerError(extractApiErrorMessage(err));
     }
   };
 
+  const loginHref = safeRedirect
+    ? `/login?role=employer&redirect=${encodeURIComponent(safeRedirect)}`
+    : "/login?role=employer";
+
+  // Step 2: Post-Registration Plan & Trial Prompt Screen
+  if (registeredCompanyId) {
+    const trialPlan = plansQuery.data?.trial_plan ?? null;
+    const paidPlans = (plansQuery.data?.plans ?? []).filter(
+      (p) => p.code !== "FREE" && p.code !== "TRIAL_1"
+    );
+
+    return (
+      <AuthChrome
+        badge="Step 2 of 2 · Choose Hiring Plan"
+        title="Activate Your Workspace"
+        subtitle="Your employer account is ready. Start your 7-day ₹1 trial, pick a plan, or begin with 1 free job post."
+        maxWidthClass="max-w-[680px]"
+      >
+        {planError && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+            {planError}
+          </div>
+        )}
+
+        {/* Recommended ₹1 Trial Card */}
+        <div className="rounded-2xl border-2 border-[#C69749] bg-[#FBF7F0] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#041E42] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#C69749] uppercase">
+              <Sparkles className="h-3 w-3" />
+              <span>Recommended for New Teams</span>
+            </span>
+            <span className="text-lg font-bold text-[#041E42] tabular-nums">
+              ₹{Number(trialPlan?.price_monthly_inr ?? 1)} / 7 Days
+            </span>
+          </div>
+          <h2 className="mt-2 text-base font-bold text-[#041E42]">
+            {trialPlan?.name || "7-Day Full Platform Trial"}
+          </h2>
+          <p className="mt-1 text-xs text-slate-600">
+            Includes {trialPlan?.job_post_credits ?? 3} job posting credits,{" "}
+            {trialPlan?.resume_unlock_credits ?? 25} resume unlocks, and full AI
+            Match Score ATS access.
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              router.push("/employer/checkout?plan=TRIAL_1&cycle=TRIAL")
+            }
+            className="mt-3.5 inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0A2E5C] sm:text-sm"
+          >
+            <span>Start 7-Day Trial for ₹1</span>
+            <ArrowRight className="h-4 w-4 text-[#C69749]" />
+          </button>
+        </div>
+
+        {/* Paid Plans Strip */}
+        <div className="mt-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#041E42] uppercase">
+              Or Select a Full Plan
+            </p>
+            <div className="inline-flex rounded-lg border border-slate-200 bg-[#F6F7F9] p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setOnboardingCycle("MONTHLY")}
+                className={`cursor-pointer rounded-md px-2.5 py-1 ${
+                  onboardingCycle === "MONTHLY"
+                    ? "bg-[#041E42] text-white"
+                    : "text-slate-600"
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setOnboardingCycle("ANNUAL")}
+                className={`cursor-pointer rounded-md px-2.5 py-1 ${
+                  onboardingCycle === "ANNUAL"
+                    ? "bg-[#041E42] text-white"
+                    : "text-slate-600"
+                }`}
+              >
+                Annual (Save 25%)
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {(paidPlans.length > 0
+              ? paidPlans
+              : [
+                  {
+                    code: "STARTER",
+                    name: "Starter",
+                    price_monthly_inr: 499,
+                    price_annual_inr: 4488,
+                    job_post_credits: 5,
+                    resume_unlock_credits: 50,
+                  },
+                  {
+                    code: "GROWTH",
+                    name: "Growth",
+                    price_monthly_inr: 1299,
+                    price_annual_inr: 11688,
+                    job_post_credits: 15,
+                    resume_unlock_credits: 150,
+                  },
+                  {
+                    code: "PRO",
+                    name: "Pro",
+                    price_monthly_inr: 2999,
+                    price_annual_inr: 26988,
+                    job_post_credits: 40,
+                    resume_unlock_credits: 300,
+                  },
+                ]
+            ).map((p) => {
+              const displayAmt =
+                onboardingCycle === "ANNUAL"
+                  ? Math.round(Number(p.price_annual_inr) / 12)
+                  : Number(p.price_monthly_inr);
+              return (
+                <div
+                  key={p.code}
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5"
+                >
+                  <div>
+                    <p className="text-sm font-bold text-[#041E42]">{p.name}</p>
+                    <p className="mt-1 text-lg font-bold text-[#041E42] tabular-nums">
+                      ₹{displayAmt.toLocaleString("en-IN")}
+                      <span className="text-[11px] font-normal text-slate-500">
+                        /mo
+                      </span>
+                    </p>
+                    <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+                      <li className="flex items-center gap-1.5">
+                        <Check className="h-3 w-3 text-emerald-600" />
+                        <span>{p.job_post_credits} job credits</span>
+                      </li>
+                      <li className="flex items-center gap-1.5">
+                        <Check className="h-3 w-3 text-emerald-600" />
+                        <span>{p.resume_unlock_credits} resume unlocks</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      router.push(
+                        `/employer/checkout?plan=${encodeURIComponent(p.code)}&cycle=${onboardingCycle}`
+                      )
+                    }
+                    className="mt-3 w-full cursor-pointer rounded-lg border border-[#041E42] bg-white px-3 py-1.5 text-xs font-semibold text-[#041E42] transition-colors hover:bg-[#041E42] hover:text-white"
+                  >
+                    Select {p.name}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Free Plan Activation + Explore Later */}
+        <div className="mt-5 flex flex-col gap-2.5 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <button
+            type="button"
+            disabled={activatingFree}
+            onClick={() => handleActivateFreeAndContinue(registeredCompanyId)}
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] disabled:opacity-50"
+          >
+            {activatingFree && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            <span>Activate Free Plan (₹0 · 1 Job Credit)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => router.push("/employer/home")}
+            className="cursor-pointer text-xs font-medium text-slate-500 hover:text-[#041E42] hover:underline"
+          >
+            Skip for now &amp; explore dashboard
+          </button>
+        </div>
+      </AuthChrome>
+    );
+  }
+
   return (
     <AuthChrome
       badge="Employer & Agency Sign-Up"
       title="Create Hiring Account"
-      subtitle="Verify your official work email via OTP for instant employer access."
+      subtitle={
+        incomingPlan
+          ? `Verify your work email to continue with ${incomingPlan === "TRIAL_1" ? "your 7-day ₹1 trial" : `the ${incomingPlan} plan`}.`
+          : "Verify your official work email via OTP for instant employer access."
+      }
       maxWidthClass="max-w-[560px]"
     >
       {serverError && (
@@ -261,7 +531,7 @@ export default function EmployerRegisterPage() {
                   : "Company Pvt Ltd"
               }
               {...register("organisation_name")}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:ring-2 focus:ring-[#041E42]/15 focus:outline-none"
             />
             {errors.organisation_name && (
               <p className="mt-1 text-xs text-red-600">
@@ -278,7 +548,7 @@ export default function EmployerRegisterPage() {
               type="text"
               placeholder="Full Name"
               {...register("full_name")}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:ring-2 focus:ring-[#041E42]/15 focus:outline-none"
             />
             {errors.full_name && (
               <p className="mt-1 text-xs text-red-600">
@@ -297,7 +567,7 @@ export default function EmployerRegisterPage() {
               type="email"
               placeholder="name@yourcompany.com"
               {...register("work_email")}
-              className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+              className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:ring-2 focus:ring-[#041E42]/15 focus:outline-none"
             />
             {isWorkEmailVerified ? (
               <span className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-800">
@@ -331,7 +601,7 @@ export default function EmployerRegisterPage() {
               type="tel"
               placeholder="+919811122233"
               {...register("phone")}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:ring-2 focus:ring-[#041E42]/15 focus:outline-none"
             />
             {errors.phone && (
               <p className="mt-1 text-xs text-red-600">{errors.phone.message}</p>
@@ -347,7 +617,7 @@ export default function EmployerRegisterPage() {
                 type={showPassword ? "text" : "password"}
                 placeholder="8+ chars, upper, lower, number & symbol"
                 {...register("password")}
-                className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 pr-10 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
+                className="w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 pr-10 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:ring-2 focus:ring-[#041E42]/15 focus:outline-none"
               />
               <button
                 type="button"
@@ -392,10 +662,12 @@ export default function EmployerRegisterPage() {
 
         <button
           type="submit"
-          disabled={isSubmitting || !isWorkEmailVerified}
+          disabled={isSubmitting || activatingFree || !isWorkEmailVerified}
           className="group flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0A2E5C] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+          {(isSubmitting || activatingFree) && (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          )}
           <span>
             {isWorkEmailVerified
               ? "Create Employer Account"
@@ -410,7 +682,7 @@ export default function EmployerRegisterPage() {
       <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-slate-100 pt-5 text-xs sm:flex-row">
         <span className="text-slate-500">Already have an account?</span>
         <Link
-          href="/login?role=employer"
+          href={loginHref}
           className="inline-flex items-center gap-1 rounded-xl border border-[#C69749] bg-white px-3.5 py-1.5 font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42]"
         >
           Log In
@@ -431,5 +703,19 @@ export default function EmployerRegisterPage() {
         }}
       />
     </AuthChrome>
+  );
+}
+
+export default function EmployerRegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh items-center justify-center bg-[#F6F7F9]">
+          <Loader2 className="h-7 w-7 animate-spin text-[#041E42]" />
+        </div>
+      }
+    >
+      <EmployerRegisterContent />
+    </Suspense>
   );
 }
