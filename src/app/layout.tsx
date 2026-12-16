@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Rubik, JetBrains_Mono } from "next/font/google";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { CookieConsentProvider } from "@/components/shared/cookie-consent-provider";
 import "./globals.css";
 
 const rubik = Rubik({
@@ -43,7 +44,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${rubik.variable} ${jetbrainsMono.variable}`}>
       <body className="min-h-dvh bg-[#F6F7F9] font-sans text-[#041E42] antialiased selection:bg-[#C69749]/15 selection:text-[#041E42]">
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          <CookieConsentProvider>{children}</CookieConsentProvider>
+        </QueryProvider>
       </body>
     </html>
   );

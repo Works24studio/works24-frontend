@@ -27,6 +27,8 @@ const LEGAL_NAV_TABS = [
   { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Terms & Conditions", href: "/terms" },
   { label: "Children's Policy", href: "/children-policy" },
+  { label: "Cookie Policy", href: "/cookie-policy" },
+  { label: "GST Policy", href: "/gst-policy" },
 ] as const;
 
 export function LegalPageLayout({
