@@ -195,10 +195,15 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
   companyIdOverride?: string;
 }
 
-export async function apiRequest<T>(
+export interface BlobResponse {
+  blob: Blob;
+  headers: Headers;
+}
+
+async function executeAuthenticatedFetch(
   endpoint: string,
   options: RequestOptions = {}
-): Promise<T> {
+): Promise<Response> {
   const {
     body,
     realm = endpoint.startsWith("/admin") ? "admin" : "platform",
@@ -341,6 +346,23 @@ export async function apiRequest<T>(
     );
   }
 
+  return response;
+}
+
+export async function apiRequest<T>(
+  endpoint: string,
+  options: RequestOptions = {}
+): Promise<T> {
+  const response = await executeAuthenticatedFetch(endpoint, options);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+export async function apiBlobRequest(
+  endpoint: string,
+  options: RequestOptions = {}
+): Promise<BlobResponse> {
+  const response = await executeAuthenticatedFetch(endpoint, options);
+  const blob = await response.blob();
+  return { blob, headers: response.headers };
 }

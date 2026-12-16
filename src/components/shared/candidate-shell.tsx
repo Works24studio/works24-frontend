@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Edit3,
   Eye,
+  FilePenLine,
   FileCheck2,
   FileSpreadsheet,
   Headphones,
@@ -42,6 +43,7 @@ interface CandidateNavItem {
   section: "workspace" | "discovery";
   icon: typeof LayoutDashboard;
   badgeCount?: number;
+  badgeLabel?: string;
 }
 
 const BASE_NAV_ITEMS: CandidateNavItem[] = [
@@ -72,6 +74,14 @@ const BASE_NAV_ITEMS: CandidateNavItem[] = [
     shortLabel: "CV Sync",
     section: "workspace",
     icon: FileCheck2,
+  },
+  {
+    href: "/candidate/cv-builder",
+    label: "ATS CV Builder",
+    shortLabel: "CV Builder",
+    section: "workspace",
+    icon: FilePenLine,
+    badgeLabel: "BETA",
   },
   {
     href: "/candidate/applications",
