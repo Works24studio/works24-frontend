@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Suspense,
   createContext,
   useCallback,
   useContext,
@@ -120,9 +119,7 @@ export function CookieConsentProvider({
   return (
     <CookieConsentContext.Provider value={value}>
       {children}
-      <Suspense fallback={null}>
-        <CookieConsentBanner />
-      </Suspense>
+      <CookieConsentBanner />
       <CookiePreferencesModal />
     </CookieConsentContext.Provider>
   );

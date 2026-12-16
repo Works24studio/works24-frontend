@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Cookie, SlidersHorizontal } from "lucide-react";
 import { useCookieConsent } from "@/components/shared/cookie-consent-provider";
 
 export function CookieConsentBanner() {
-  const pathname = usePathname();
   const {
     hydrated,
     hasDecided,
@@ -17,34 +16,27 @@ export function CookieConsentBanner() {
     openPreferences,
   } = useCookieConsent();
 
-  const [entered, setEntered] = useState(false);
-
-  const shouldShow =
-    hydrated &&
-    !hasDecided &&
-    !isModalOpen &&
-    !pathname?.startsWith("/admin");
+  const [mounted, setMounted] = useState(false);
+  const [isAdminRoute, setIsAdminRoute] = useState(false);
 
   useEffect(() => {
-    if (!shouldShow) {
-      setEntered(false);
-      return;
+    setMounted(true);
+    if (typeof window !== "undefined") {
+      setIsAdminRoute(window.location.pathname.startsWith("/admin"));
     }
-    const raf = requestAnimationFrame(() => setEntered(true));
-    return () => cancelAnimationFrame(raf);
-  }, [shouldShow]);
+  }, []);
 
-  if (!shouldShow) return null;
+  if (!mounted || !hydrated || hasDecided || isModalOpen || isAdminRoute) {
+    return null;
+  }
 
-  return (
+  return createPortal(
     <aside
       role="region"
       aria-label="Cookie consent"
-      className={`fixed inset-x-0 bottom-0 z-[95] w-full border-t-2 border-[#C69749] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_40px_rgba(4,30,66,0.16)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        entered ? "translate-y-0" : "translate-y-full"
-      }`}
+      className="fixed inset-x-0 bottom-0 z-[95] w-full border-t-2 border-[#C69749] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_40px_rgba(4,30,66,0.18)]"
     >
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-8 lg:py-4">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-8">
         {/* Left: Message & Policy Links */}
         <div className="flex items-start gap-3.5 lg:items-center">
           <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FBF7F0] text-[#9A6F26] ring-1 ring-[#C69749]/40 lg:mt-0">
@@ -107,6 +99,7 @@ export function CookieConsentBanner() {
           </div>
         </div>
       </div>
-    </aside>
+    </aside>,
+    document.body
   );
 }
