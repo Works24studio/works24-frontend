@@ -1,64 +1,99 @@
-import type { TourStateMap } from "@/types/auth";
+import { apiRequest } from "@/lib/api/client";
+import type {
+  AdminForgotPasswordRequest,
+  AdminForgotPasswordVerifyOtpRequest,
+  AdminLoginRequest,
+  AdminLogoutRequest,
+  AdminProfileSummary,
+  AdminRefreshRequest,
+  AdminResetPasswordRequest,
+  AdminResetPasswordVerifyResponse,
+  AdminStatusMessageResponse,
+  AdminTokenResponse,
+} from "@/types/admin-auth";
+import type {
+  TourPreferencesUpdatePayload,
+  TourStateMap,
+  TourStateUpdatePayload,
+} from "@/types/auth";
 
-export type AdminPrimaryPortal = "ADMIN";
-
-export interface AdminLoginRequest {
-  email: string;
-  password: string;
+export interface AdminTourStateResponse {
+  tours_enabled: boolean;
+  onboarding_tours: TourStateMap;
 }
 
-export interface AdminRefreshRequest {
-  refresh_token: string;
-}
+export const adminAuthApi = {
+  login: (payload: AdminLoginRequest) =>
+    apiRequest<AdminTokenResponse>("/admin/auth/login", {
+      method: "POST",
+      body: payload,
+      realm: "admin",
+      skipAuth: true,
+    }),
 
-export interface AdminLogoutRequest {
-  refresh_token: string;
-}
+  refresh: (refreshToken: string) =>
+    apiRequest<AdminTokenResponse>("/admin/auth/refresh", {
+      method: "POST",
+      body: { refresh_token: refreshToken } satisfies AdminRefreshRequest,
+      realm: "admin",
+      skipAuth: true,
+    }),
 
-export interface AdminProfileSummary {
-  id: string;
-  email: string;
-  account_status: string;
-  primary_portal: AdminPrimaryPortal;
-  next_route: string;
-  roles: string[];
-  permissions: string[];
-  tours_enabled?: boolean;
-  onboarding_tours?: TourStateMap;
-  created_at: string;
-}
+  logout: (refreshToken: string) =>
+    apiRequest<void>("/admin/auth/logout", {
+      method: "POST",
+      body: { refresh_token: refreshToken } satisfies AdminLogoutRequest,
+      realm: "admin",
+    }),
 
-export interface AdminTokenResponse {
-  access_token: string;
-  refresh_token: string;
-  token_type: string;
-  expires_in: number;
-  primary_portal: AdminPrimaryPortal;
-  next_route: string;
-  admin: AdminProfileSummary;
-}
+  getMe: () =>
+    apiRequest<AdminProfileSummary>("/admin/auth/me", {
+      method: "GET",
+      realm: "admin",
+      redirectGuestOn401: true,
+    }),
 
-export interface AdminForgotPasswordRequest {
-  email: string;
-}
+  forgotPassword: (payload: AdminForgotPasswordRequest) =>
+    apiRequest<AdminStatusMessageResponse>("/admin/auth/forgot-password", {
+      method: "POST",
+      body: payload,
+      realm: "admin",
+      skipAuth: true,
+    }),
 
-export interface AdminForgotPasswordVerifyOtpRequest {
-  email: string;
-  code: string;
-}
+  verifyForgotPasswordOtp: (payload: AdminForgotPasswordVerifyOtpRequest) =>
+    apiRequest<AdminResetPasswordVerifyResponse>(
+      "/admin/auth/forgot-password/verify-otp",
+      {
+        method: "POST",
+        body: payload,
+        realm: "admin",
+        skipAuth: true,
+      }
+    ),
 
-export interface AdminResetPasswordVerifyResponse {
-  reset_token: string;
-  expires_in_seconds: number;
-  message: string;
-}
+  resetPassword: (payload: AdminResetPasswordRequest) =>
+    apiRequest<AdminStatusMessageResponse>("/admin/auth/reset-password", {
+      method: "POST",
+      body: payload,
+      realm: "admin",
+      skipAuth: true,
+    }),
 
-export interface AdminResetPasswordRequest {
-  reset_token: string;
-  new_password: string;
-  confirm_password: string;
-}
+  updateTourState: (tourId: string, payload: TourStateUpdatePayload) =>
+    apiRequest<AdminTourStateResponse>(
+      `/admin/auth/tours/${encodeURIComponent(tourId)}`,
+      {
+        method: "PATCH",
+        body: payload,
+        realm: "admin",
+      }
+    ),
 
-export interface AdminStatusMessageResponse {
-  message: string;
-}
+  updateTourPreferences: (payload: TourPreferencesUpdatePayload) =>
+    apiRequest<AdminTourStateResponse>("/admin/auth/tours-preferences", {
+      method: "PATCH",
+      body: payload,
+      realm: "admin",
+    }),
+};

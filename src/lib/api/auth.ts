@@ -6,6 +6,9 @@ import type {
   PlatformPortal,
   PlatformTokenResponse,
   PlatformUserSummary,
+  TourPreferencesUpdatePayload,
+  TourStateMap,
+  TourStateUpdatePayload,
 } from "@/types/auth";
 
 export interface SendOtpPayload {
@@ -58,6 +61,11 @@ export interface ResetPasswordPayload {
   confirm_password: string;
 }
 
+export interface TourStateResponse {
+  tours_enabled: boolean;
+  onboarding_tours: TourStateMap;
+}
+
 export const platformAuthApi = {
   sendOtp: (payload: SendOtpPayload) =>
     apiRequest<{ message: string }>("/platform/auth/otp/send", {
@@ -72,12 +80,15 @@ export const platformAuthApi = {
     }),
 
   verifyOtp: (payload: VerifyOtpPayload) =>
-    apiRequest<{ verified: boolean; message: string }>("/platform/auth/otp/verify", {
-      method: "POST",
-      body: payload,
-      realm: "platform",
-      skipAuth: true,
-    }),
+    apiRequest<{ verified: boolean; message: string }>(
+      "/platform/auth/otp/verify",
+      {
+        method: "POST",
+        body: payload,
+        realm: "platform",
+        skipAuth: true,
+      }
+    ),
 
   registerCandidate: (payload: CandidateRegisterPayload) =>
     apiRequest<PlatformTokenResponse>("/platform/auth/register/candidate", {
@@ -158,6 +169,23 @@ export const platformAuthApi = {
       realm: "platform",
       skipAuth: true,
     }),
+
+  updateTourState: (tourId: string, payload: TourStateUpdatePayload) =>
+    apiRequest<TourStateResponse>(
+      `/platform/auth/tours/${encodeURIComponent(tourId)}`,
+      {
+        method: "PATCH",
+        body: payload,
+        realm: "platform",
+      }
+    ),
+
+  updateTourPreferences: (payload: TourPreferencesUpdatePayload) =>
+    apiRequest<TourStateResponse>("/platform/auth/tours-preferences", {
+      method: "PATCH",
+      body: payload,
+      realm: "platform",
+    }),
 };
 
 export const adminAuthApi = {
@@ -216,5 +244,22 @@ export const adminAuthApi = {
       body: payload,
       realm: "admin",
       skipAuth: true,
+    }),
+
+  updateTourState: (tourId: string, payload: TourStateUpdatePayload) =>
+    apiRequest<TourStateResponse>(
+      `/admin/auth/tours/${encodeURIComponent(tourId)}`,
+      {
+        method: "PATCH",
+        body: payload,
+        realm: "admin",
+      }
+    ),
+
+  updateTourPreferences: (payload: TourPreferencesUpdatePayload) =>
+    apiRequest<TourStateResponse>("/admin/auth/tours-preferences", {
+      method: "PATCH",
+      body: payload,
+      realm: "admin",
     }),
 };
