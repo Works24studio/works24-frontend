@@ -36,7 +36,7 @@ export interface PricingTier {
 
 const ALL_PLAN_FEATURES: Record<PlanTierId, PlanFeatureItem[]> = {
   free: [
-    { label: "3 job posting per month", included: true },
+    { label: "3 job postings per month", included: true },
     { label: "3-day validity per job", included: true },
     { label: "Up to 25 incoming applications", included: true },
     { label: "Employer dashboard access", included: true },
@@ -125,10 +125,10 @@ const DEFAULT_PRICING_TIERS: PricingTier[] = [
     eyebrow: "WORKS24 EMPLOYER PLAN",
     monthlyPriceInr: 0,
     annualMonthlyPriceInr: 0,
-    monthlySubtitle: "Free forever • 3 job",
-    annualSubtitle: "Free forever • 3 job",
-    monthlyPosts: 1,
-    annualPosts: 1,
+    monthlySubtitle: "Free forever • 3 jobs",
+    annualSubtitle: "Free forever • 3 jobs",
+    monthlyPosts: 3,
+    annualPosts: 3,
     ctaLabel: "Start Free",
     ctaVariant: "outline",
     features: ALL_PLAN_FEATURES.free,
@@ -187,7 +187,11 @@ function resolveTierVisualMeta(plan: BillingPlanItem): {
   popular: boolean;
 } {
   const code = plan.code.toUpperCase();
-  if (code.includes("PRO") || code.includes("SCALE") || code.includes("ENTERPRISE")) {
+  if (
+    code.includes("PRO") ||
+    code.includes("SCALE") ||
+    code.includes("ENTERPRISE")
+  ) {
     return {
       id: "pro",
       ctaVariant: "navy",
@@ -232,6 +236,7 @@ function mapLivePlanToTier(plan: BillingPlanItem): PricingTier | null {
   const posts = Math.max(1, Number(plan.job_post_credits) || 1);
   const monthlyCostPerJob = (monthlyPrice / posts).toFixed(2);
   const annualCostPerJob = (annualMonthly / posts).toFixed(2);
+  const freeLabel = `Free forever • ${posts} ${posts === 1 ? "job" : "jobs"}`;
 
   const features: PlanFeatureItem[] =
     Array.isArray(plan.features_json) && plan.features_json.length > 0
@@ -247,11 +252,11 @@ function mapLivePlanToTier(plan: BillingPlanItem): PricingTier | null {
     annualMonthlyPriceInr: annualMonthly,
     monthlySubtitle:
       monthlyPrice <= 0
-        ? plan.tagline || `Free forever • ${posts} job`
+        ? plan.tagline || freeLabel
         : `₹${monthlyCostPerJob} effective cost per job`,
     annualSubtitle:
       annualMonthly <= 0
-        ? plan.tagline || `Free forever • ${posts} job`
+        ? plan.tagline || freeLabel
         : `₹${annualCostPerJob} effective cost per job`,
     monthlyPosts: posts,
     annualPosts: posts,
@@ -272,7 +277,8 @@ export function PricingPlansSection() {
   const router = useRouter();
   const { platformUser, activeCompanyId, getActiveCompany } = useAuthStore();
 
-  const [billingCycle, setBillingCycle] = useState<PricingCycleToggle>("MONTHLY");
+  const [billingCycle, setBillingCycle] =
+    useState<PricingCycleToggle>("MONTHLY");
   const [selectedPlanCode, setSelectedPlanCode] = useState<string | null>(null);
 
   const resolvedCompanyId =
@@ -300,6 +306,16 @@ export function PricingPlansSection() {
 
   const trialPlan = plansQuery.data?.trial_plan ?? null;
   const eligibleForTrial = plansQuery.data?.eligible_for_trial ?? false;
+
+  const freePlanPosts = useMemo(() => {
+    const freeTier = pricingTiers.find(
+      (t) => t.backendCode === "FREE" || t.monthlyPriceInr <= 0
+    );
+    if (!freeTier) return null;
+    return billingCycle === "ANNUAL"
+      ? freeTier.annualPosts
+      : freeTier.monthlyPosts;
+  }, [billingCycle, pricingTiers]);
 
   const lowestPaidCost = useMemo(() => {
     const paidRates = pricingTiers
@@ -371,8 +387,19 @@ export function PricingPlansSection() {
         >
           Simple Hiring Plans
         </h1>
+
         <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-          Start free with 1 job post or scale with paid plans from{" "}
+          {freePlanPosts ? (
+            <>
+              Start free with{" "}
+              <span className="font-semibold text-[#041E42] tabular-nums">
+                {freePlanPosts} job {freePlanPosts === 1 ? "post" : "posts"}
+              </span>{" "}
+              or scale with paid plans from{" "}
+            </>
+          ) : (
+            <>Scale with paid plans from </>
+          )}
           <span className="font-semibold text-[#9A6F26] tabular-nums">
             ₹{lowestPaidCost}
           </span>{" "}
@@ -426,7 +453,9 @@ export function PricingPlansSection() {
             onClick={() => handleSelectPlan(trialPlan.code, "TRIAL")}
             className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0A2E5C]"
           >
-            <span>Try for {formatInr(Number(trialPlan.price_monthly_inr) || 1)}</span>
+            <span>
+              Try for {formatInr(Number(trialPlan.price_monthly_inr) || 1)}
+            </span>
             <ArrowRight className="h-3.5 w-3.5 text-[#C69749]" />
           </button>
         </div>
@@ -529,7 +558,9 @@ export function PricingPlansSection() {
               <div className="mt-6 pt-2">
                 <button
                   type="button"
-                  onClick={() => handleSelectPlan(tier.backendCode, billingCycle)}
+                  onClick={() =>
+                    handleSelectPlan(tier.backendCode, billingCycle)
+                  }
                   className={`flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold transition-all duration-200 active:scale-[0.99] ${
                     tier.ctaVariant === "gold"
                       ? "bg-[#C69749] text-[#041E42] shadow-[0_3px_0_0_#9A6F26] hover:bg-[#B28336] hover:text-white"

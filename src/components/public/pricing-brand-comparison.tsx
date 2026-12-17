@@ -1,7 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Award, Check, Sparkles, X } from "lucide-react";
+import { platformBillingApi } from "@/lib/api/billing";
+import { useAuthStore } from "@/store/auth-store";
+import type { BillingPlanItem } from "@/types/billing";
 
 type BrandFilterKey = "ALL" | "WORKS24" | "OTHERS";
 
@@ -18,14 +22,14 @@ interface BrandComparisonRow {
   highlighted?: boolean;
 }
 
-const COMPARISON_ROWS: BrandComparisonRow[] = [
+const DEFAULT_WORKS24_ROWS: BrandComparisonRow[] = [
   {
     id: "works24-free",
     platform: "Works24 (Free)",
     badge: "Best Value",
     startingPlan: "₹0 / mo",
-    jobPosts: "3 post",
-    validity: "3 days",
+    jobPosts: "3 posts",
+    validity: "30 days",
     costPerJob: "₹0.00",
     aiMatching: "Up to 25 apps (Core)",
     aiIncluded: true,
@@ -37,9 +41,9 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     badge: "Best Value",
     startingPlan: "₹499 / mo",
     jobPosts: "5 posts",
-    validity: "7 days",
+    validity: "30 days",
     costPerJob: "₹99.80",
-    aiMatching: "Basic AI + Shortlisting",
+    aiMatching: "Basic AI + 50 Unlocks",
     aiIncluded: true,
     highlighted: true,
   },
@@ -49,9 +53,9 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     badge: "Popular",
     startingPlan: "₹1,299 / mo",
     jobPosts: "15 posts",
-    validity: "15 days",
+    validity: "30 days",
     costPerJob: "₹86.60",
-    aiMatching: "100-Pt AI + 100 Unlocks",
+    aiMatching: "100-Pt AI + 150 Unlocks",
     aiIncluded: true,
     highlighted: true,
   },
@@ -67,6 +71,9 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     aiIncluded: true,
     highlighted: true,
   },
+];
+
+const COMPETITOR_ROWS: BrandComparisonRow[] = [
   {
     id: "naukri",
     platform: "Naukri",
@@ -119,10 +126,83 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
   },
 ];
 
+function formatInr(amount: number): string {
+  return `₹${amount.toLocaleString("en-IN", {
+    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
+  })}`;
+}
+
+function mapPlanToComparisonRow(
+  plan: BillingPlanItem
+): BrandComparisonRow | null {
+  const code = plan.code.toUpperCase();
+  if (code === "TRIAL_1" || plan.trial_days > 0) return null;
+
+  const monthlyPrice = Number(plan.price_monthly_inr) || 0;
+  const posts = Math.max(1, Number(plan.job_post_credits) || 1);
+  const unlocks = Number(plan.resume_unlock_credits) || 0;
+  const validity = Math.max(1, Number(plan.validity_days) || 30);
+  const costPerJob =
+    monthlyPrice <= 0 ? "₹0.00" : formatInr(monthlyPrice / posts);
+
+  let aiMatching = "Core Hiring Tools";
+  if (code.includes("PRO") || unlocks >= 250) {
+    aiMatching = `${unlocks} Unlocks + Auto-Invite`;
+  } else if (code.includes("GROWTH") || unlocks >= 100) {
+    aiMatching = `100-Pt AI + ${unlocks} Unlocks`;
+  } else if (code.includes("STARTER") || unlocks > 0) {
+    aiMatching = `Basic AI + ${unlocks} Unlocks`;
+  } else if (monthlyPrice <= 0) {
+    aiMatching = "Up to 25 apps (Core)";
+  }
+
+  return {
+    id: `works24-${code.toLowerCase()}`,
+    platform: `Works24 (${plan.name})`,
+    badge: plan.is_popular ? "Popular" : "Best Value",
+    startingPlan: `${formatInr(monthlyPrice)} / mo`,
+    jobPosts: `${posts} ${posts === 1 ? "post" : "posts"}`,
+    validity: `${validity} ${validity === 1 ? "day" : "days"}`,
+    costPerJob,
+    aiMatching,
+    aiIncluded: true,
+    highlighted: true,
+  };
+}
+
 export function PricingBrandComparison() {
   const [filter, setFilter] = useState<BrandFilterKey>("ALL");
+  const { platformUser, activeCompanyId, getActiveCompany } = useAuthStore();
 
-  const visibleRows = COMPARISON_ROWS.filter((row) => {
+  const resolvedCompanyId =
+    activeCompanyId ??
+    getActiveCompany()?.company_id ??
+    platformUser?.active_company_id ??
+    platformUser?.companies?.[0]?.company_id ??
+    null;
+
+  const plansQuery = useQuery({
+    queryKey: ["platform-billing-plans", resolvedCompanyId],
+    queryFn: () => platformBillingApi.getPlans(resolvedCompanyId),
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  const works24Rows = useMemo(() => {
+    const livePlans = plansQuery.data?.plans ?? [];
+    if (livePlans.length === 0) return DEFAULT_WORKS24_ROWS;
+    const mapped = livePlans
+      .map(mapPlanToComparisonRow)
+      .filter((row): row is BrandComparisonRow => row !== null);
+    return mapped.length > 0 ? mapped : DEFAULT_WORKS24_ROWS;
+  }, [plansQuery.data?.plans]);
+
+  const allRows = useMemo(
+    () => [...works24Rows, ...COMPETITOR_ROWS],
+    [works24Rows]
+  );
+
+  const visibleRows = allRows.filter((row) => {
     if (filter === "WORKS24") return Boolean(row.highlighted);
     if (filter === "OTHERS") return !row.highlighted;
     return true;
@@ -134,7 +214,6 @@ export function PricingBrandComparison() {
       aria-labelledby="compare-brands-heading"
       className="mx-auto w-full max-w-[1380px] px-4 pt-2 pb-16 sm:px-6 lg:px-8"
     >
-      {/* Section Header & Filter Pills */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D5B5] bg-[#FBF7F0] px-3 py-1 text-xs font-semibold tracking-wider text-[#9A6F26] uppercase">
@@ -153,7 +232,6 @@ export function PricingBrandComparison() {
           </p>
         </div>
 
-        {/* Interactive Filter Switcher */}
         <div className="inline-flex self-start rounded-xl border border-slate-200 bg-[#F6F7F9] p-1 sm:self-auto">
           {(
             [
@@ -178,7 +256,7 @@ export function PricingBrandComparison() {
         </div>
       </div>
 
-      {/* Desktop & Tablet Tabular View */}
+      {/* Desktop & Tablet Table */}
       <div className="mt-6 hidden overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-[0_8px_28px_-14px_rgba(4,30,66,0.1)] md:block">
         <table className="w-full min-w-[780px] border-collapse text-left text-xs sm:text-sm">
           <thead>
@@ -269,7 +347,7 @@ export function PricingBrandComparison() {
         </table>
       </div>
 
-      {/* Mobile Stacked Comparison Cards (< md) */}
+      {/* Mobile Stacked Cards */}
       <div className="mt-5 grid grid-cols-1 gap-3 md:hidden">
         {visibleRows.map((row) => (
           <article
@@ -332,7 +410,7 @@ export function PricingBrandComparison() {
                 <p className="text-[10px] font-medium text-slate-500 uppercase">
                   AI &amp; Unlocks
                 </p>
-                <p className="inline-flex items-center gap-1 mt-0.5 font-medium text-[#041E42]">
+                <p className="mt-0.5 inline-flex items-center gap-1 font-medium text-[#041E42]">
                   {row.aiIncluded ? (
                     <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
                   ) : (

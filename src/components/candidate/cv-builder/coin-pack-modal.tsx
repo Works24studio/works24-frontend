@@ -7,6 +7,52 @@ import { Coins, Loader2, ShieldCheck, X } from "lucide-react";
 import { coinsApi } from "@/lib/api/coins";
 import { extractApiErrorMessage } from "@/lib/api/client";
 
+const CASHFREE_SDK_URL = "https://sdk.cashfree.com/js/v3/cashfree.js";
+
+type CashfreeInstance = {
+  checkout: (args: {
+    paymentSessionId: string;
+    redirectTarget?: string;
+  }) => void;
+};
+
+type CashfreeFactory = (opts: { mode: "sandbox" | "production" }) => CashfreeInstance;
+
+function loadCashfreeSdk(): Promise<CashfreeFactory | null> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") {
+      resolve(null);
+      return;
+    }
+
+    const existing = (window as unknown as { Cashfree?: CashfreeFactory }).Cashfree;
+    if (existing) {
+      resolve(existing);
+      return;
+    }
+
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      `script[src="${CASHFREE_SDK_URL}"]`
+    );
+    if (existingScript) {
+      existingScript.addEventListener("load", () => {
+        resolve((window as unknown as { Cashfree?: CashfreeFactory }).Cashfree ?? null);
+      });
+      existingScript.addEventListener("error", () => resolve(null));
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = CASHFREE_SDK_URL;
+    script.async = true;
+    script.onload = () => {
+      resolve((window as unknown as { Cashfree?: CashfreeFactory }).Cashfree ?? null);
+    };
+    script.onerror = () => resolve(null);
+    document.body.appendChild(script);
+  });
+}
+
 interface CoinPackModalProps {
   open: boolean;
   returnDocumentId: string | null;
@@ -27,6 +73,13 @@ export function CoinPackModal({
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Preload Cashfree SDK as soon as the modal opens
+  useEffect(() => {
+    if (open) {
+      void loadCashfreeSdk();
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -49,23 +102,17 @@ export function CoinPackModal({
   });
 
   const buyMutation = useMutation({
-    mutationFn: (packCode: string) =>
-      coinsApi.createOrder({
-        pack_code: packCode,
-        return_document_id: returnDocumentId,
-      }),
-    onSuccess: (order) => {
-      const cashfree = (
-        window as unknown as {
-          Cashfree?: (opts: { mode: string }) => {
-            checkout: (args: {
-              paymentSessionId: string;
-              redirectTarget?: string;
-            }) => void;
-          };
-        }
-      ).Cashfree;
-
+    mutationFn: async (packCode: string) => {
+      const [order, cashfree] = await Promise.all([
+        coinsApi.createOrder({
+          pack_code: packCode,
+          return_document_id: returnDocumentId,
+        }),
+        loadCashfreeSdk(),
+      ]);
+      return { order, cashfree };
+    },
+    onSuccess: ({ order, cashfree }) => {
       if (cashfree && order.payment_session_id) {
         const mode =
           order.cashfree_env === "SANDBOX" ? "sandbox" : "production";
