@@ -86,11 +86,9 @@ export function CvLivePreview({ doc }: CvLivePreviewProps) {
         <div className="flex items-center gap-2">
           <FileCheck2 className="h-4 w-4 text-[#9A6F26]" />
           <span className="text-xs font-semibold text-[#041E42]">
-            Live ATS A4 Preview
+            Live Preview
           </span>
-          <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 sm:inline-block">
-            Single-Column ATS Safe
-          </span>
+
         </div>
 
         <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5">

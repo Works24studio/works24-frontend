@@ -11,10 +11,11 @@ import {
   Briefcase,
   ChevronLeft,
   ChevronRight,
+  Coins,
   Edit3,
   Eye,
-  FilePenLine,
   FileCheck2,
+  FilePenLine,
   FileSpreadsheet,
   Headphones,
   Home,
@@ -43,7 +44,6 @@ interface CandidateNavItem {
   section: "workspace" | "discovery";
   icon: typeof LayoutDashboard;
   badgeCount?: number;
-  badgeLabel?: string;
 }
 
 const BASE_NAV_ITEMS: CandidateNavItem[] = [
@@ -77,11 +77,10 @@ const BASE_NAV_ITEMS: CandidateNavItem[] = [
   },
   {
     href: "/candidate/cv-builder",
-    label: "ATS CV Builder",
-    shortLabel: "CV Builder",
+    label: "Design Your CV",
+    shortLabel: "Design CV",
     section: "workspace",
     icon: FilePenLine,
-    badgeLabel: "BETA",
   },
   {
     href: "/candidate/applications",
@@ -170,6 +169,16 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
         "/platform/candidate/profile",
         { method: "GET" }
       ),
+    enabled: Boolean(platformUser),
+    staleTime: 30_000,
+  });
+
+  const { data: coinData } = useQuery({
+    queryKey: ["candidate-coin-packs"],
+    queryFn: () =>
+      apiRequest<{ balance: number }>("/platform/coins/packs", {
+        method: "GET",
+      }),
     enabled: Boolean(platformUser),
     staleTime: 30_000,
   });
@@ -441,6 +450,18 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
 
             <div className="flex items-center gap-2">
               <Link
+                href="/candidate/cv-builder"
+                title="Works24 Coins Balance"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-1.5 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
+              >
+                <Coins className="h-3.5 w-3.5" />
+                <span className="font-bold tabular-nums">
+                  {coinData?.balance ?? 0}
+                </span>
+                <span className="hidden sm:inline">Coins</span>
+              </Link>
+
+              <Link
                 href="/candidate/drafts"
                 className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-1.5 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42] sm:inline-flex"
               >
@@ -475,9 +496,9 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
           {[
             navItems[0], // Dashboard
             navItems[1], // My Profile
-            navItems[2], // Saved Drafts
             navItems[3], // CV Tools & Sync
-            navItems[4], // My Applications
+            navItems[4], // Design Your CV
+            navItems[5], // My Applications
           ].map((item) => {
             const Icon = item.icon;
             const active = isCandidateNavActive(pathname, item.href);

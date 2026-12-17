@@ -96,6 +96,13 @@ const NAV_SECTIONS: NavSection[] = [
         shortLabel: "Verify",
         icon: ShieldCheck,
       },
+      {
+         key: "coins",
+        href: "/admin/coins",
+        label: "Candidate Coins",
+        shortLabel: "Coin",
+        icon: Coins,
+}
     ],
   },
   {

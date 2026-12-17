@@ -24,7 +24,7 @@ const COMPARISON_ROWS: BrandComparisonRow[] = [
     platform: "Works24 (Free)",
     badge: "Best Value",
     startingPlan: "₹0 / mo",
-    jobPosts: "1 post",
+    jobPosts: "3 post",
     validity: "3 days",
     costPerJob: "₹0.00",
     aiMatching: "Up to 25 apps (Core)",

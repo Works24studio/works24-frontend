@@ -4,11 +4,14 @@ import {
   apiRequest,
 } from "@/lib/api/client";
 import type {
+  CreateCvDocumentResponse,
+  CreateOtherPersonProfileResponse,
   CvBuilderDocument,
-  CvBuilderDraftSaveResponse,
-  CvBuilderStateResponse,
-  CvPdfDownloadResult,
+  CvCompareResponse,
+  CvExportPdfResult,
+  CvWorkspaceResponse,
 } from "@/types/cv-builder";
+import type { CvQualityScoreResponse } from "@/types/cv-tools";
 
 function parseHeaderInt(headers: Headers, key: string): number | null {
   const raw = headers.get(key);
@@ -17,22 +20,47 @@ function parseHeaderInt(headers: Headers, key: string): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-export function isCvBetaLimitReachedError(
+export function isInsufficientCoinsError(
   error: unknown
 ): error is ApiClientError {
   return (
     error instanceof ApiClientError &&
-    error.status === 403 &&
-    error.code === "CV_GENERATOR_BETA_LIMIT_REACHED"
+    error.status === 402 &&
+    error.code === "INSUFFICIENT_COINS"
   );
 }
 
 export const cvBuilderApi = {
-  getState: () =>
-    apiRequest<CvBuilderStateResponse>("/platform/cv-builder/state", {
+  getWorkspace: () =>
+    apiRequest<CvWorkspaceResponse>("/platform/cv-builder/workspace", {
       method: "GET",
       realm: "platform",
       redirectGuestOn401: true,
+    }),
+
+  createOtherPersonProfile: (payload: {
+    display_name: string;
+    permission_confirmed: boolean;
+  }) =>
+    apiRequest<CreateOtherPersonProfileResponse>(
+      "/platform/cv-builder/profiles",
+      {
+        method: "POST",
+        body: payload,
+        realm: "platform",
+      }
+    ),
+
+  createOrDuplicateDocument: (payload: {
+    person_profile_id: string;
+    title: string;
+    template_key?: string;
+    source_document_id?: string | null;
+  }) =>
+    apiRequest<CreateCvDocumentResponse>("/platform/cv-builder/documents", {
+      method: "POST",
+      body: payload,
+      realm: "platform",
     }),
 
   prefillFromProfile: () =>
@@ -41,18 +69,31 @@ export const cvBuilderApi = {
       realm: "platform",
     }),
 
-  saveDraft: (payload: CvBuilderDocument) =>
-    apiRequest<CvBuilderDraftSaveResponse>("/platform/cv-builder/draft", {
-      method: "PUT",
-      body: payload,
-      realm: "platform",
-    }),
+  checkDraftQuality: (docId: string, payload: CvBuilderDocument) =>
+    apiRequest<CvQualityScoreResponse>(
+      `/platform/cv-builder/documents/${encodeURIComponent(docId)}/quality-check`,
+      {
+        method: "POST",
+        body: payload,
+        realm: "platform",
+      }
+    ),
 
-  generateAndDownloadPdf: async (
+  compareWithExisting: (docId: string) =>
+    apiRequest<CvCompareResponse>(
+      `/platform/cv-builder/documents/${encodeURIComponent(docId)}/compare`,
+      {
+        method: "GET",
+        realm: "platform",
+      }
+    ),
+
+  exportPdf: async (
+    docId: string,
     payload: CvBuilderDocument
-  ): Promise<CvPdfDownloadResult> => {
+  ): Promise<CvExportPdfResult> => {
     const { blob, headers } = await apiBlobRequest(
-      "/platform/cv-builder/generate-pdf",
+      `/platform/cv-builder/documents/${encodeURIComponent(docId)}/export-pdf`,
       {
         method: "POST",
         body: payload,
@@ -75,9 +116,8 @@ export const cvBuilderApi = {
 
     return {
       filename,
-      used: parseHeaderInt(headers, "x-cv-generations-used"),
-      limit: parseHeaderInt(headers, "x-cv-generations-limit"),
-      remaining: parseHeaderInt(headers, "x-cv-generations-remaining"),
+      coinBalance: parseHeaderInt(headers, "x-coin-balance"),
+      coinCharged: headers.get("x-coin-charged") === "1",
     };
   },
 };

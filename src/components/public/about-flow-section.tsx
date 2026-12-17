@@ -176,8 +176,8 @@ export function AboutFlowSection() {
           From Job to Interview
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-          How Works24 keeps hiring simple
-          and clear?
+          Scroll down or pick any step to see how Works24 keeps hiring simple
+          and clear.
         </p>
       </div>
 
@@ -339,7 +339,7 @@ export function AboutFlowSection() {
               href="/jobs"
               className="inline-flex h-11 w-full max-w-xs items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-7 text-sm font-semibold text-white shadow-[0_4px_0_0_#021126] transition-[background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 active:shadow-[0_1px_0_0_#021126] sm:w-auto sm:min-w-[200px]"
             >
-              <span>Find Jobs</span>
+              <span>Browse Jobs</span>
               <ArrowRight className="h-4 w-4 text-[#C69749]" />
             </Link>
           </div>
@@ -365,7 +365,7 @@ export function AboutFlowSection() {
               href="/register/employer"
               className="inline-flex h-11 w-full max-w-xs items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#C69749] px-7 text-sm font-semibold text-[#041E42] shadow-[0_4px_0_0_#8E6727] transition-[background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#D4A657] active:translate-y-0.5 active:shadow-[0_1px_0_0_#8E6727] sm:w-auto sm:min-w-[200px]"
             >
-              <span>Hire With Works24</span>
+              <span>Post a Job</span>
               <ArrowRight className="h-4 w-4 text-[#041E42]" />
             </Link>
           </div>

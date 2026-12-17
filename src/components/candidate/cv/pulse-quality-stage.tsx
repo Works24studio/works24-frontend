@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Check,
   Copy,
   Download,
+  FileText,
   Lock,
   RefreshCw,
   X,
@@ -37,7 +39,6 @@ function PulseQualitySkeleton() {
       aria-label="Loading resume score and breakdown"
       className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_5px_0_0_rgba(4,30,66,0.05)] sm:p-6"
     >
-      {/* Header Skeleton */}
       <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-4">
           <div className="h-24 w-24 shrink-0 animate-pulse rounded-full bg-slate-200/80" />
@@ -48,22 +49,16 @@ function PulseQualitySkeleton() {
             </div>
             <div className="h-6 w-full max-w-xs animate-pulse rounded-lg bg-slate-200" />
             <div className="h-4 w-full max-w-md animate-pulse rounded-md bg-slate-100" />
-            <div className="flex gap-2 pt-0.5">
-              <div className="h-5 w-32 animate-pulse rounded-lg bg-slate-100" />
-              <div className="h-5 w-28 animate-pulse rounded-lg bg-[#FBF7F0]" />
-            </div>
           </div>
         </div>
-
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:shrink-0">
           <div className="h-10 w-full animate-pulse rounded-xl bg-slate-200 lg:w-44" />
           <div className="h-10 w-full animate-pulse rounded-xl bg-slate-100 lg:w-28" />
         </div>
       </div>
 
-      {/* Uniform Pillar Grid Skeleton */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {[1, 2, 3, 4, 5, 6].map((n) => (
+        {[1, 2, 3, 4, 5].map((n) => (
           <div
             key={n}
             className="space-y-3 rounded-2xl border border-slate-200/80 bg-[#F6F7F9]/70 p-4"
@@ -73,21 +68,11 @@ function PulseQualitySkeleton() {
                 <div className="h-4 w-40 animate-pulse rounded bg-slate-200" />
                 <div className="h-3 w-28 animate-pulse rounded bg-slate-200/70" />
               </div>
-              <div className="flex items-center gap-2">
-                <div className="h-6 w-12 animate-pulse rounded-lg bg-[#FBF7F0]" />
-                <div className="h-7 w-7 animate-pulse rounded-lg bg-slate-200" />
-              </div>
+              <div className="h-6 w-12 animate-pulse rounded-lg bg-[#FBF7F0]" />
             </div>
             <div className="h-2 w-full animate-pulse rounded-full bg-slate-200" />
           </div>
         ))}
-      </div>
-
-      {/* Bullet Rewrites Skeleton */}
-      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-[#F6F7F9]/60 p-4 sm:p-5">
-        <div className="h-5 w-64 animate-pulse rounded bg-slate-200" />
-        <div className="h-3.5 w-80 max-w-full animate-pulse rounded bg-slate-100" />
-        <div className="h-24 w-full animate-pulse rounded-xl border border-slate-200/70 bg-white" />
       </div>
     </section>
   );
@@ -140,20 +125,19 @@ function PillarDetailModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pillar-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#041E42]/50 p-0 backdrop-blur-[2px] transition-opacity duration-200 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#041E42]/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="animate-auth-enter flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl shadow-[#041E42]/25 sm:rounded-2xl"
       >
-        {/* Pop-Up Header */}
         <div className="border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full border border-[#E8D5B5] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-[#9A6F26] uppercase">
-                  Pillar {activeIndex + 1} of {pillars.length}
+                  Category {activeIndex + 1} of {pillars.length}
                 </span>
                 <span className="text-xs font-medium text-slate-500 tabular-nums">
                   {pillar.score} / {pillar.max_score} points ({safePct}%)
@@ -170,19 +154,18 @@ function PillarDetailModal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close pillar breakdown"
+              aria-label="Close category breakdown"
               className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-[#F6F7F9] text-slate-600 transition-colors hover:border-[#C69749] hover:bg-[#FBF7F0] hover:text-[#041E42]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          {/* Pillar Progress Bar + Quick Status Summary */}
           <div className="mt-3 space-y-2">
             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/90">
               <div
                 style={{ width: `${safePct}%` }}
-                className="h-full rounded-full bg-[#041E42] transition-[width] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="h-full rounded-full bg-[#041E42] transition-[width] duration-400"
               />
             </div>
 
@@ -199,7 +182,6 @@ function PillarDetailModal({
           </div>
         </div>
 
-        {/* Scrollable Checks List */}
         <div className="flex-1 space-y-3 overflow-y-auto bg-[#F6F7F9]/60 p-5 sm:p-6">
           {pillar.checks.map((chk) => (
             <div
@@ -232,7 +214,6 @@ function PillarDetailModal({
           ))}
         </div>
 
-        {/* Pop-Up Footer: Sequential Previous / Next Pillar Flow */}
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-white px-5 py-3.5 sm:px-6">
           <button
             type="button"
@@ -244,7 +225,6 @@ function PillarDetailModal({
             <span>Previous</span>
           </button>
 
-          {/* Compact Step Dots */}
           <div className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
             {pillars.map((p, idx) => (
               <button
@@ -267,7 +247,7 @@ function PillarDetailModal({
               onClick={() => onSelectIndex(activeIndex + 1)}
               className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#041E42] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:text-sm"
             >
-              <span>Next Pillar</span>
+              <span>Next Category</span>
               <ArrowRight className="h-3.5 w-3.5 text-[#C69749]" />
             </button>
           ) : (
@@ -306,6 +286,7 @@ export function PulseQualityStage({
     null
   );
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [showExtractedPreview, setShowExtractedPreview] = useState(false);
 
   const handleCopyBullet = async (text: string, idx: number) => {
     try {
@@ -321,9 +302,66 @@ export function PulseQualityStage({
     return <PulseQualitySkeleton />;
   }
 
+  // Unreadable extraction fallback with extracted-text preview
+  if (quality && quality.is_readable === false) {
+    return (
+      <section className="rounded-2xl border border-amber-300 bg-amber-50/70 p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-[#041E42] sm:text-lg">
+                We couldn&apos;t read enough of your CV to score it
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-700 sm:text-sm">
+                This usually happens with scanned PDFs, image-only resumes, or
+                complex layouts. Export your CV as a text-selectable PDF or DOCX
+                (or rebuild it in <strong>Design Your CV</strong>) and try again.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onForceReparse}
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-3.5 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#FBF7F0]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Scan Again</span>
+          </button>
+        </div>
+
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => setShowExtractedPreview((prev) => !prev)}
+            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#041E42] underline-offset-2 hover:underline"
+          >
+            <FileText className="h-3.5 w-3.5 text-[#9A6F26]" />
+            <span>
+              {showExtractedPreview
+                ? "Hide extracted text preview"
+                : "Preview extracted text"}
+            </span>
+          </button>
+
+          {showExtractedPreview && (
+            <pre className="mt-2.5 max-h-56 overflow-y-auto rounded-xl border border-amber-200 bg-white p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-700">
+              {quality.raw_text_preview?.trim()
+                ? quality.raw_text_preview
+                : "(No readable text could be extracted from this file.)"}
+            </pre>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   if (!unlocked) {
     return (
-      <section className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 opacity-85 transition-opacity duration-300 sm:p-6">
+      <section className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-5 opacity-85 sm:p-6">
         <div className="flex items-center gap-3.5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-[#F6F7F9] text-slate-400">
             <Lock className="h-5 w-5" />
@@ -333,7 +371,7 @@ export function PulseQualityStage({
               Step 2 · Unlocks after your resume is reviewed
             </p>
             <h2 className="text-base font-semibold text-slate-600">
-              CV Score, Clarity Tips &amp; Stronger Bullet Lines
+              Works24 CV Quality Score (100 Points) &amp; Bullet Suggestions
             </h2>
           </div>
         </div>
@@ -352,11 +390,10 @@ export function PulseQualityStage({
   return (
     <>
       <section
-        className={`animate-auth-enter space-y-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_5px_0_0_rgba(4,30,66,0.07)] transition-[border-color,box-shadow,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#C69749]/80 hover:shadow-[0_16px_32px_-12px_rgba(4,30,66,0.14)] sm:p-6 ${
+        className={`animate-auth-enter space-y-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_5px_0_0_rgba(4,30,66,0.07)] transition-[border-color,box-shadow,opacity] duration-300 hover:border-[#C69749]/80 sm:p-6 ${
           isLoading ? "opacity-80" : "opacity-100"
         }`}
       >
-        {/* Score Header & Actions */}
         <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-4">
             <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
@@ -379,7 +416,7 @@ export function PulseQualityStage({
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
-                  className="transition-[stroke-dashoffset] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="transition-[stroke-dashoffset] duration-700"
                 />
               </svg>
               <div className="absolute text-center tabular-nums">
@@ -398,7 +435,7 @@ export function PulseQualityStage({
                   2
                 </span>
                 <span className="truncate text-xs font-medium tracking-wider text-[#9A6F26] uppercase">
-                  Step 2 · CV Score
+                  Step 2 · Works24 CV Quality Score
                 </span>
               </div>
               <h2 className="mt-1 text-lg font-semibold text-[#041E42] sm:text-xl">
@@ -424,13 +461,12 @@ export function PulseQualityStage({
             </div>
           </div>
 
-          {/* Formatted PDF Download + Re-Check Actions */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:shrink-0 lg:items-center">
             <button
               type="button"
               disabled={isDownloadingPdf}
               onClick={onDownloadPdf}
-              className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium whitespace-nowrap text-white shadow-[0_3px_0_0_#021126] transition-[background-color,transform] duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+              className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-medium whitespace-nowrap text-white shadow-[0_3px_0_0_#021126] transition-colors hover:bg-[#0A2E5C] disabled:opacity-60 sm:text-sm"
             >
               <Download className="h-4 w-4 shrink-0 text-[#C69749]" />
               <span>
@@ -442,7 +478,7 @@ export function PulseQualityStage({
               type="button"
               disabled={isLoading}
               onClick={onForceReparse}
-              className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium whitespace-nowrap text-[#9A6F26] transition-[background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+              className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium whitespace-nowrap text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] disabled:opacity-60 sm:text-sm"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 shrink-0 ${isLoading ? "animate-spin" : ""}`}
@@ -452,17 +488,16 @@ export function PulseQualityStage({
           </div>
         </div>
 
-        {/* Uniform Category Breakdown Grid (Click any card to open Pop-Up Flow) */}
         {quality?.pillars && quality.pillars.length > 0 && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-slate-500">
-                Select any category below to inspect individual checks &amp; tips
+                Select any of the 5 categories below to inspect checks &amp; tips
               </p>
               <button
                 type="button"
                 onClick={() => setActivePillarIndex(0)}
-                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#9A6F26] transition-colors hover:text-[#041E42]"
+                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#9A6F26] hover:text-[#041E42]"
               >
                 <span>Start Review</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -481,8 +516,7 @@ export function PulseQualityStage({
                     key={pillar.pillar_id}
                     type="button"
                     onClick={() => setActivePillarIndex(idx)}
-                    style={{ animationDelay: `${idx * 40}ms` }}
-                    className="group animate-auth-enter flex w-full cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-[#F6F7F9]/60 p-4 text-left transition-[background-color,border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#C69749] hover:bg-white hover:shadow-md active:translate-y-0"
+                    className="group flex w-full cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-[#F6F7F9]/60 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#C69749] hover:bg-white hover:shadow-md"
                   >
                     <div className="flex w-full items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -492,8 +526,8 @@ export function PulseQualityStage({
                         <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
                           {pillar.score} of {pillar.max_score} pts ·{" "}
                           {attentionCount === 0
-                            ? `All ${pillar.checks.length} passed`
-                            : `${attentionCount} of ${pillar.checks.length} need review`}
+                            ? "Passed"
+                            : `${attentionCount} to review`}
                         </p>
                       </div>
 
@@ -501,7 +535,7 @@ export function PulseQualityStage({
                         <span className="rounded-lg border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-xs font-semibold text-[#9A6F26] tabular-nums">
                           {safePct}%
                         </span>
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors group-hover:border-[#C69749] group-hover:bg-[#041E42] group-hover:text-[#C69749]">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 group-hover:border-[#C69749] group-hover:bg-[#041E42] group-hover:text-[#C69749]">
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         </span>
                       </div>
@@ -510,7 +544,7 @@ export function PulseQualityStage({
                     <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200/90">
                       <div
                         style={{ width: `${safePct}%` }}
-                        className="h-full rounded-full bg-[#041E42] transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        className="h-full rounded-full bg-[#041E42] transition-[width] duration-500"
                       />
                     </div>
                   </button>
@@ -520,7 +554,6 @@ export function PulseQualityStage({
           </div>
         )}
 
-        {/* Stronger Bullet Line Suggestions */}
         {quality?.bullet_rewrites && quality.bullet_rewrites.length > 0 && (
           <div className="rounded-2xl border border-slate-200 bg-[#F6F7F9]/60 p-4 sm:p-5">
             <h3 className="text-base font-semibold text-[#041E42] sm:text-lg">
@@ -534,7 +567,7 @@ export function PulseQualityStage({
               {quality.bullet_rewrites.map((rw, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border border-slate-200 bg-white p-4 text-xs transition-[border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#C69749] hover:shadow-xs sm:text-sm"
+                  className="rounded-xl border border-slate-200 bg-white p-4 text-xs transition-colors hover:border-[#C69749] sm:text-sm"
                 >
                   <p className="text-slate-500 line-through">
                     {rw.original_bullet}
@@ -569,7 +602,6 @@ export function PulseQualityStage({
         )}
       </section>
 
-      {/* Pop-Up Flow Modal for Pillar Diagnostics */}
       {activePillarIndex !== null && quality?.pillars && (
         <PillarDetailModal
           pillars={quality.pillars}

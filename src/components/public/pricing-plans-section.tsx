@@ -36,7 +36,7 @@ export interface PricingTier {
 
 const ALL_PLAN_FEATURES: Record<PlanTierId, PlanFeatureItem[]> = {
   free: [
-    { label: "1 job posting per month", included: true },
+    { label: "3 job posting per month", included: true },
     { label: "3-day validity per job", included: true },
     { label: "Up to 25 incoming applications", included: true },
     { label: "Employer dashboard access", included: true },

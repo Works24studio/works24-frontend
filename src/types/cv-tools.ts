@@ -55,6 +55,7 @@ export interface CvQualityScoreResponse {
   tailored_for_job_title?: string | null;
   is_readable: boolean;
   headline_feedback: string;
+  raw_text_preview?: string | null;
   breakdown?: CvQualityBreakdown | null;
   pillars: PulsePillarItem[];
   bullet_rewrites: BulletRewriteItem[];

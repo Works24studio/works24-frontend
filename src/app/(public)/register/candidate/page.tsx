@@ -102,7 +102,7 @@ export default function CandidateRegisterPage() {
           <input
             type="text"
             autoComplete="name"
-            placeholder="Arjun Sharma"
+            placeholder="Full Name"
             {...register("full_name")}
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
           />
@@ -118,7 +118,7 @@ export default function CandidateRegisterPage() {
           <input
             type="email"
             autoComplete="email"
-            placeholder="arjun@example.com"
+            placeholder="name@example.com"
             {...register("email")}
             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F6F7F9]/60 px-3.5 py-2.5 text-sm text-[#041E42] transition-colors focus:border-[#041E42] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#041E42]/15"
           />

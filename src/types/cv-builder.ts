@@ -1,3 +1,5 @@
+import type { CvQualityScoreResponse } from "@/types/cv-tools";
+
 export interface CvHeader {
   full_name?: string | null;
   headline?: string | null;
@@ -58,25 +60,60 @@ export interface CvBuilderDocument {
   custom_sections: CvCustomSection[];
 }
 
-export interface CvBuilderStateResponse {
-  draft: CvBuilderDocument;
-  pdf_generations_used: number;
-  max_free_generations: number;
-  remaining_generations: number;
-  is_limit_reached: boolean;
-  last_generated_at?: string | null;
-}
-
-export interface CvBuilderDraftSaveResponse {
-  message: string;
+export interface CvDocumentSummary {
+  id: string;
+  title: string;
+  source_type: "MANUAL" | "PROFILE" | "IMPORTED_CV" | string;
+  template_key: string;
+  last_quality_score_100?: number | null;
+  is_private: boolean;
+  last_exported_at?: string | null;
   updated_at: string;
 }
 
-export interface CvPdfDownloadResult {
+export interface CvPersonProfileItem {
+  id: string;
+  profile_scope: "SELF" | "OTHER_PERSON";
+  display_name: string;
+  permission_confirmed: boolean;
+  is_unlocked: boolean;
+  unlocked_at?: string | null;
+  documents: CvDocumentSummary[];
+}
+
+export interface CvWorkspaceResponse {
+  coin_balance: number;
+  profiles: CvPersonProfileItem[];
+}
+
+export interface CreateOtherPersonProfileResponse {
+  id: string;
+  profile_scope: "OTHER_PERSON";
+  display_name: string;
+  is_unlocked: boolean;
+}
+
+export interface CreateCvDocumentResponse {
+  id: string;
+  person_profile_id: string;
+  title: string;
+  template_key: string;
+  document: CvBuilderDocument;
+}
+
+export interface CvCompareResponse {
+  existing_score_100: number | null;
+  new_score_100: number;
+  score_delta: number | null;
+  skills_added: string[];
+  skills_removed: string[];
+  new_report: CvQualityScoreResponse;
+}
+
+export interface CvExportPdfResult {
   filename: string;
-  used: number | null;
-  limit: number | null;
-  remaining: number | null;
+  coinBalance: number | null;
+  coinCharged: boolean;
 }
 
 export const EMPTY_CV_DOCUMENT: CvBuilderDocument = {

@@ -34,6 +34,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth-store";
 import { platformAuthApi } from "@/lib/api/auth";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
+import type { HiringProfileResponse } from "@/types/employer";
 import {
   hasUnsyncedLocalDraft,
   subscribeToDraftChanges,
@@ -167,12 +168,86 @@ const EMPLOYER_BASE_SHORTCUTS: ShortcutItem[] = [
   { href: "/employer/reports", label: "Reports", icon: FileSpreadsheet },
 ];
 
-function getRingStrokeColor(percentage: number): string {
-  if (percentage >= 100) return "#16A34A";
-  if (percentage >= 70) return "#C69749";
-  if (percentage >= 40) return "#F59E0B";
-  if (percentage > 0) return "#EF4444";
-  return "#CBD5E1";
+interface ProgressTone {
+  stroke: string;
+  barClass: string;
+  badgeClass: string;
+  textClass: string;
+}
+
+function getProgressTone(percentage: number): ProgressTone {
+  const clamped = Math.max(0, Math.min(100, Math.round(percentage)));
+  if (clamped >= 100) {
+    return {
+      stroke: "#16A34A",
+      barClass: "bg-emerald-600",
+      badgeClass: "bg-emerald-600 text-white",
+      textClass: "text-emerald-700",
+    };
+  }
+  if (clamped >= 70) {
+    return {
+      stroke: "#C69749",
+      barClass: "bg-[#C69749]",
+      badgeClass: "bg-[#041E42] text-[#C69749]",
+      textClass: "text-[#9A6F26]",
+    };
+  }
+  if (clamped >= 40) {
+    return {
+      stroke: "#F59E0B",
+      barClass: "bg-amber-500",
+      badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
+      textClass: "text-amber-700",
+    };
+  }
+  if (clamped > 0) {
+    return {
+      stroke: "#EF4444",
+      barClass: "bg-red-500",
+      badgeClass: "bg-red-50 text-red-700 ring-1 ring-red-200",
+      textClass: "text-red-700",
+    };
+  }
+  return {
+    stroke: "#CBD5E1",
+    barClass: "bg-slate-300",
+    badgeClass: "bg-slate-100 text-slate-600",
+    textClass: "text-slate-500",
+  };
+}
+
+function computeEmployerCompletionPct(
+  profile?: Partial<HiringProfileResponse> | null
+): number {
+  if (!profile) return 0;
+
+  let score = 0;
+
+  // Required core fields (70 pts)
+  if (profile.representative_name?.trim()) score += 8;
+  if (profile.representative_job_title?.trim()) score += 7;
+  if (profile.work_email?.trim()) score += 10;
+  if (profile.mobile_number?.trim()) score += 8;
+  if (profile.organisation_name?.trim()) score += 10;
+  if (profile.city?.trim()) score += 7;
+  if (profile.industries && profile.industries.length > 0) score += 7;
+  if (profile.account_type === "RECRUITMENT_AGENCY") {
+    if (profile.recruitment_services && profile.recruitment_services.length > 0) {
+      score += 8;
+    }
+  } else {
+    if (profile.company_size?.trim()) score += 8;
+  }
+  if (profile.is_authorized) score += 5;
+
+  // Optional enrichment fields (30 pts)
+  if (profile.logo_url?.trim()) score += 10;
+  if (profile.about?.trim()) score += 8;
+  if (profile.website?.trim()) score += 6;
+  if (profile.linkedin_url?.trim()) score += 6;
+
+  return Math.max(0, Math.min(100, Math.round(score)));
 }
 
 function ProfileCompletionRing({
@@ -198,7 +273,7 @@ function ProfileCompletionRing({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (clamped / 100) * circumference;
-  const strokeColor = getRingStrokeColor(clamped);
+  const tone = getProgressTone(clamped);
 
   return (
     <span className="relative inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center">
@@ -223,7 +298,7 @@ function ProfileCompletionRing({
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke={strokeColor}
+            stroke={tone.stroke}
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={offset}
@@ -301,14 +376,9 @@ export function Navbar() {
   const { data: employerSnapshot } = useQuery({
     queryKey: ["navbar-employer-profile", platformUser?.id, activeCompanyId],
     queryFn: () =>
-      apiRequest<{
-        organisation_name?: string | null;
-        logo_url?: string | null;
-        profile_status?: "DRAFT" | "ACTIVE";
-        city?: string | null;
-        about?: string | null;
-        website?: string | null;
-      }>("/platform/employer/profile", { method: "GET" }),
+      apiRequest<HiringProfileResponse>("/platform/employer/profile", {
+        method: "GET",
+      }),
     enabled: Boolean(platformUser && hasEmployer),
     staleTime: 30_000,
   });
@@ -354,7 +424,11 @@ export function Navbar() {
       )
         ? 1
         : 0;
-    return jobDrafts + profileDraft + (jobDrafts === 0 && profileDraft === 0 ? localUnsynced : 0);
+    return (
+      jobDrafts +
+      profileDraft +
+      (jobDrafts === 0 && profileDraft === 0 ? localUnsynced : 0)
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     mounted,
@@ -586,21 +660,20 @@ export function Navbar() {
         ? "/employer/home"
         : "/";
 
-  const employerCompletionPct = useMemo(() => {
-    if (!employerSnapshot) return 0;
-    if (employerSnapshot.profile_status === "ACTIVE") return 100;
-    let score = 40;
-    if (employerSnapshot.logo_url) score += 20;
-    if (employerSnapshot.city) score += 15;
-    if (employerSnapshot.about) score += 15;
-    if (employerSnapshot.website) score += 10;
-    return Math.min(95, score);
-  }, [employerSnapshot]);
+  const employerCompletionPct = useMemo(
+    () => computeEmployerCompletionPct(employerSnapshot),
+    [employerSnapshot]
+  );
 
   const activeCompletionPct =
     activeMode === "EMPLOYER"
       ? employerCompletionPct
-      : (candidateSnapshot?.completeness_score ?? 0);
+      : Math.max(0, Math.min(100, Math.round(candidateSnapshot?.completeness_score ?? 0)));
+
+  const activeProgressTone = useMemo(
+    () => getProgressTone(activeCompletionPct),
+    [activeCompletionPct]
+  );
 
   const activeCompanyObj = useMemo(() => {
     if (!platformUser?.companies?.length) return null;
@@ -730,11 +803,7 @@ export function Navbar() {
 
                   {activeCompletionPct > 0 && (
                     <span
-                      className={`rounded-lg px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                        isFullComplete
-                          ? "bg-emerald-600 text-white"
-                          : "bg-[#041E42] text-[#C69749]"
-                      }`}
+                      className={`rounded-lg px-2 py-0.5 text-[11px] font-bold tabular-nums transition-colors duration-300 ${activeProgressTone.badgeClass}`}
                     >
                       {activeCompletionPct}%
                     </span>
@@ -778,11 +847,7 @@ export function Navbar() {
                               : "Profile Completeness"}
                           </span>
                           <span
-                            className={`inline-flex items-center gap-1 tabular-nums ${
-                              isFullComplete
-                                ? "text-emerald-700"
-                                : "text-[#9A6F26]"
-                            }`}
+                            className={`inline-flex items-center gap-1 tabular-nums ${activeProgressTone.textClass}`}
                           >
                             {isFullComplete && (
                               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
@@ -793,9 +858,7 @@ export function Navbar() {
                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                           <div
                             style={{ width: `${activeCompletionPct}%` }}
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              isFullComplete ? "bg-emerald-600" : "bg-[#C69749]"
-                            }`}
+                            className={`h-full rounded-full transition-all duration-300 ${activeProgressTone.barClass}`}
                           />
                         </div>
                       </div>
@@ -995,11 +1058,7 @@ export function Navbar() {
                 />
                 {activeCompletionPct > 0 && (
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                      isFullComplete
-                        ? "bg-emerald-600 text-white"
-                        : "bg-[#FBF7F0] text-[#9A6F26]"
-                    }`}
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums transition-colors duration-300 ${activeProgressTone.badgeClass}`}
                   >
                     {activeCompletionPct}%
                   </span>
@@ -1051,11 +1110,7 @@ export function Navbar() {
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums ${
-                        isFullComplete
-                          ? "bg-emerald-600 text-white"
-                          : "bg-[#041E42] text-[#C69749]"
-                      }`}
+                      className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums transition-colors duration-300 ${activeProgressTone.badgeClass}`}
                     >
                       {activeCompletionPct}%
                     </span>
