@@ -1,3 +1,5 @@
+import type { TourStateMap } from "@/types/auth";
+
 export type AdminPrimaryPortal = "ADMIN";
 
 export interface AdminLoginRequest {
@@ -21,6 +23,8 @@ export interface AdminProfileSummary {
   next_route: string;
   roles: string[];
   permissions: string[];
+  tours_enabled?: boolean;
+  onboarding_tours?: TourStateMap;
   created_at: string;
 }
 
@@ -58,5 +62,3 @@ export interface AdminResetPasswordRequest {
 export interface AdminStatusMessageResponse {
   message: string;
 }
-
-

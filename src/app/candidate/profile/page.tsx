@@ -112,7 +112,8 @@ export default function CandidateProfilePage() {
   const [initialized, setInitialized] = useState(false);
   const [restoredFromExpiredSession, setRestoredFromExpiredSession] =
     useState(false);
-  const [experienceMode, setExperienceMode] = useState<ExperienceMode>("FRESHER");
+  const [experienceMode, setExperienceMode] =
+    useState<ExperienceMode>("FRESHER");
   const [currentEmploymentStatus, setCurrentEmploymentStatus] = useState<
     EmploymentStatus | ""
   >("");
@@ -135,9 +136,9 @@ export default function CandidateProfilePage() {
   const [preferredJobRoles, setPreferredJobRoles] = useState<string[]>([]);
   const [preferredIndustries, setPreferredIndustries] = useState<string[]>([]);
   const [workMode, setWorkMode] = useState<WorkMode | "">("");
-  const [preferredWorkLocations, setPreferredWorkLocations] = useState<string[]>(
-    []
-  );
+  const [preferredWorkLocations, setPreferredWorkLocations] = useState<
+    string[]
+  >([]);
   const [expectedCtcMin, setExpectedCtcMin] = useState("");
   const [expectedCtcMax, setExpectedCtcMax] = useState("");
   const [availabilityType, setAvailabilityType] = useState<
@@ -269,7 +270,6 @@ export default function CandidateProfilePage() {
     availableFromDate,
   });
 
-  // Continuous debounced local autosave so session expiry never loses edits
   useEffect(() => {
     if (!initialized) return;
     const timer = setTimeout(() => {
@@ -493,7 +493,7 @@ export default function CandidateProfilePage() {
   const handleSaveDraftClick = () => {
     if (isDraftCompletelyEmpty()) {
       setToast({
-        type: "error",
+        type: "warning",
         title: "Empty Draft",
         message:
           "Your draft is empty. Please fill in at least one field before saving.",
@@ -501,6 +501,42 @@ export default function CandidateProfilePage() {
       return;
     }
     draftMutation.mutate();
+  };
+
+  const handlePublishClick = () => {
+    const missing: string[] = [];
+    if (!fullName.trim()) missing.push("Full Name");
+    if (!currentCity.trim()) missing.push("Current City");
+    if (experienceMode === "EXPERIENCED" && experiences.length === 0) {
+      missing.push("at least 1 Work Experience role");
+    }
+
+    const validEdu = educations.some(
+      (ed) => ed.qualification.trim() && ed.institution.trim()
+    );
+    if (!validEdu) missing.push("Education (Qualification & College)");
+
+    const validSkills = skills.filter((s) =>
+      (s.canonical_name || s.name || "").trim()
+    );
+    if (validSkills.length < 3) missing.push("at least 3 Key Skills");
+
+    if (preferredJobRoles.length === 0) missing.push("at least 1 Job Title");
+    if (workMode !== "REMOTE" && preferredWorkLocations.length === 0) {
+      missing.push("at least 1 Preferred City");
+    }
+    if (!acceptedTerms) missing.push("Terms & Privacy confirmation");
+
+    if (missing.length > 0) {
+      setToast({
+        type: "warning",
+        title: "Complete Required Details",
+        message: `Please add: ${missing.join(", ")}.`,
+      });
+      return;
+    }
+
+    publishMutation.mutate();
   };
 
   const handlePhotoFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -768,7 +804,7 @@ export default function CandidateProfilePage() {
                 <button
                   type="button"
                   disabled={draftMutation.isPending || publishMutation.isPending}
-                  onClick={() => publishMutation.mutate()}
+                  onClick={handlePublishClick}
                   className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-7 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {publishMutation.isPending ? (

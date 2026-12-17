@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { AdminGuard } from "@/components/shared/route-guards";
 import { AdminAuthModal } from "@/components/admin/admin-auth-modal";
+import { ReplayTourButton, TourProvider } from "@/components/shared/tour-provider";
 import { adminAuthApi } from "@/lib/api/admin-auth";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -97,12 +98,12 @@ const NAV_SECTIONS: NavSection[] = [
         icon: ShieldCheck,
       },
       {
-         key: "coins",
+        key: "coins",
         href: "/admin/coins",
         label: "Candidate Coins",
         shortLabel: "Coin",
         icon: Coins,
-}
+      },
     ],
   },
   {
@@ -431,6 +432,7 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.key}
                   href={item.href}
+                  data-tour={!isMobile ? `admin-nav-${item.key}` : undefined}
                   onClick={isMobile ? closeMobileDrawer : undefined}
                   title={!isMobile && collapsed ? item.label : undefined}
                   className={`group flex min-w-0 items-center rounded-xl text-[13px] font-medium transition-all duration-150 ${
@@ -464,232 +466,240 @@ function AdminShellInner({ children }: { children: React.ReactNode }) {
 
   return (
     <AdminGuard>
-      <div className="flex min-h-dvh overflow-x-clip bg-[#F4F6FA] text-[#041E42]">
-        {/* DESKTOP 25-TAB DEEP-NAVY SIDEBAR */}
-        <aside
-          aria-label="Super Admin Navigation"
-          className={`relative z-20 hidden shrink-0 flex-col border-r border-[#0E2B57] bg-[#04162F] text-white transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
-            collapsed ? "w-20" : "w-68"
-          }`}
-        >
-          {/* Brand Header */}
-          <div
-            className={`flex h-16 shrink-0 items-center border-b border-[#0E2B57] ${
-              collapsed ? "justify-center px-2" : "justify-between px-4"
+      <TourProvider
+        realm="admin"
+        toursEnabled={adminUser?.tours_enabled ?? true}
+        tourStates={adminUser?.onboarding_tours ?? {}}
+      >
+        <div className="flex min-h-dvh overflow-x-clip bg-[#F4F6FA] text-[#041E42]">
+          {/* DESKTOP DEEP-NAVY SIDEBAR */}
+          <aside
+            aria-label="Super Admin Navigation"
+            className={`relative z-20 hidden shrink-0 flex-col border-r border-[#0E2B57] bg-[#04162F] text-white transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
+              collapsed ? "w-20" : "w-68"
             }`}
           >
-            <Link
-              href="/admin/dashboard"
-              className={`flex min-w-0 items-center rounded-xl focus:outline-none ${
-                collapsed
-                  ? "w-0 overflow-hidden opacity-0"
-                  : "gap-2.5 opacity-100"
-              } transition-[opacity,width] duration-200 ease-out`}
+            {/* Brand Header */}
+            <div
+              className={`flex h-16 shrink-0 items-center border-b border-[#0E2B57] ${
+                collapsed ? "justify-center px-2" : "justify-between px-4"
+              }`}
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/60 bg-[#0A2752] text-[#C69749]">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold tracking-tight text-white">
-                  Works24 Super Admin
-                </p>
-                <p className="truncate text-[10px] font-medium tracking-wider text-[#C69749] uppercase">
-                  Control Panel
-                </p>
-              </div>
-            </Link>
+              <Link
+                href="/admin/dashboard"
+                className={`flex min-w-0 items-center rounded-xl focus:outline-none ${
+                  collapsed
+                    ? "w-0 overflow-hidden opacity-0"
+                    : "gap-2.5 opacity-100"
+                } transition-[opacity,width] duration-200 ease-out`}
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/60 bg-[#0A2752] text-[#C69749]">
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold tracking-tight text-white">
+                    Works24 Super Admin
+                  </p>
+                  <p className="truncate text-[10px] font-medium tracking-wider text-[#C69749] uppercase">
+                    Control Panel
+                  </p>
+                </div>
+              </Link>
 
-            <button
-              type="button"
-              onClick={() => setCollapsed((c) => !c)}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#14376B] bg-[#072248] text-slate-200 transition-colors hover:border-[#C69749] hover:bg-[#0D3266] hover:text-white"
-            >
-              {collapsed ? (
-                <PanelLeftOpen className="h-4 w-4" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => setCollapsed((c) => !c)}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#14376B] bg-[#072248] text-slate-200 transition-colors hover:border-[#C69749] hover:bg-[#0D3266] hover:text-white"
+              >
+                {collapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+
+            {renderSidebarNav(false)}
+
+            {/* Operator Profile Footer */}
+            {adminUser && (
+              <div className="shrink-0 border-t border-[#0E2B57] p-3">
+                <div
+                  className={`flex items-center rounded-xl border border-[#14376B] bg-[#072248] ${
+                    collapsed ? "justify-center p-2" : "gap-2.5 p-2.5"
+                  }`}
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#C69749] text-xs font-bold text-[#031733]">
+                    {adminUser.email.slice(0, 2).toUpperCase()}
+                  </div>
+                  {!collapsed && (
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-white">
+                        {roleDisplay}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-400">
+                        {adminUser.email}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </aside>
+
+          {/* TOP BAR + MAIN WORKSPACE */}
+          <div className="flex min-w-0 flex-1 flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8">
+            <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white shadow-2xs">
+              <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={openMobileDrawer}
+                    aria-label="Open menu"
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#04162F] text-white lg:hidden"
+                  >
+                    <Menu className="h-4 w-4 text-[#C69749]" />
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-400 sm:text-[11px]">
+                      <span className="shrink-0">Works24 Super Admin</span>
+                      <span>/</span>
+                      <span className="truncate uppercase">
+                        {activeItem.sectionTitle}
+                      </span>
+                      <span>/</span>
+                      <span className="truncate text-[#9A6F26]">
+                        {activeItem.label}
+                      </span>
+                    </div>
+                    <h2 className="truncate text-sm font-semibold tracking-tight text-[#041E42] sm:text-base">
+                      {activeItem.label}
+                    </h2>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                  <ReplayTourButton />
+
+                  {adminUser && (
+                    <span className="hidden h-9 items-center rounded-xl border border-slate-200 bg-[#F6F7F9] px-3 text-xs font-medium text-[#041E42] md:inline-flex">
+                      {adminUser.email}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(true)}
+                    className="h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
+                  >
+                    My Account
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={handleSignOut}
+                    aria-label="Sign out"
+                    className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-red-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
+                  >
+                    <LogOut className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden sm:inline">
+                      {signingOut ? "Signing out..." : "Sign out"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3 pt-4 sm:px-6 sm:pt-6 lg:px-8">
+              {children}
+            </main>
           </div>
 
-          {renderSidebarNav(false)}
-
-          {/* Operator Profile Footer */}
-          {adminUser && (
-            <div className="shrink-0 border-t border-[#0E2B57] p-3">
+          {/* MOBILE DRAWER */}
+          {mobileDrawerOpen && (
+            <div
+              onClick={closeMobileDrawer}
+              className={`fixed inset-0 z-50 flex bg-[#041E42]/60 transition-opacity duration-300 lg:hidden ${
+                drawerVisible ? "opacity-100" : "opacity-0"
+              }`}
+            >
               <div
-                className={`flex items-center rounded-xl border border-[#14376B] bg-[#072248] ${
-                  collapsed ? "justify-center p-2" : "gap-2.5 p-2.5"
+                onClick={(e) => e.stopPropagation()}
+                className={`flex h-full w-76 max-w-[85vw] flex-col border-r border-[#0E2B57] bg-[#04162F] text-white shadow-2xl transition-transform duration-300 ${
+                  drawerVisible ? "translate-x-0" : "-translate-x-full"
                 }`}
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#C69749] text-xs font-bold text-[#031733]">
-                  {adminUser.email.slice(0, 2).toUpperCase()}
-                </div>
-                {!collapsed && (
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-white">
-                      {roleDisplay}
-                    </p>
-                    <p className="truncate text-[11px] text-slate-400">
-                      {adminUser.email}
-                    </p>
+                <div className="flex items-center justify-between border-b border-[#0E2B57] px-4 py-3.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/60 bg-[#0A2752] text-[#C69749]">
+                      <ShieldCheck className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">
+                        Works24 Super Admin
+                      </p>
+                      <p className="truncate text-[11px] font-medium text-[#C69749]">
+                        {roleDisplay}
+                      </p>
+                    </div>
                   </div>
-                )}
+
+                  <button
+                    type="button"
+                    onClick={closeMobileDrawer}
+                    aria-label="Close menu"
+                    className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#14376B] bg-[#072248] text-slate-200"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {renderSidebarNav(true)}
               </div>
             </div>
           )}
-        </aside>
 
-        {/* TOP BAR + MAIN WORKSPACE */}
-        <div className="flex min-w-0 flex-1 flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8">
-          <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white shadow-2xs">
-            <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
-              <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={openMobileDrawer}
-                  aria-label="Open menu"
-                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#04162F] text-white lg:hidden"
-                >
-                  <Menu className="h-4 w-4 text-[#C69749]" />
-                </button>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[10px] font-medium text-slate-400 sm:text-[11px]">
-                    <span className="shrink-0">Works24 Super Admin</span>
-                    <span>/</span>
-                    <span className="truncate uppercase">
-                      {activeItem.sectionTitle}
-                    </span>
-                    <span>/</span>
-                    <span className="truncate text-[#9A6F26]">
-                      {activeItem.label}
-                    </span>
-                  </div>
-                  <h2 className="truncate text-sm font-semibold tracking-tight text-[#041E42] sm:text-base">
-                    {activeItem.label}
-                  </h2>
-                </div>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                {adminUser && (
-                  <span className="hidden h-9 items-center rounded-xl border border-slate-200 bg-[#F6F7F9] px-3 text-xs font-medium text-[#041E42] md:inline-flex">
-                    {adminUser.email}
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  className="h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
-                >
-                  My Account
-                </button>
-
-                <button
-                  type="button"
-                  disabled={signingOut}
-                  onClick={handleSignOut}
-                  aria-label="Sign out"
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-red-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
-                >
-                  <LogOut className="h-3.5 w-3.5 shrink-0" />
-                  <span className="hidden sm:inline">
-                    {signingOut ? "Signing out..." : "Sign out"}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </header>
-
-          <main className="mx-auto w-full max-w-[1440px] min-w-0 flex-1 px-3 pt-4 sm:px-6 sm:pt-6 lg:px-8">
-            {children}
-          </main>
-        </div>
-
-        {/* MOBILE DRAWER */}
-        {mobileDrawerOpen && (
-          <div
-            onClick={closeMobileDrawer}
-            className={`fixed inset-0 z-50 flex bg-[#041E42]/60 transition-opacity duration-300 lg:hidden ${
-              drawerVisible ? "opacity-100" : "opacity-0"
-            }`}
+          {/* MOBILE BOTTOM QUICK NAV */}
+          <nav
+            aria-label="Quick Navigation"
+            className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"
           >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className={`flex h-full w-76 max-w-[85vw] flex-col border-r border-[#0E2B57] bg-[#04162F] text-white shadow-2xl transition-transform duration-300 ${
-                drawerVisible ? "translate-x-0" : "-translate-x-full"
-              }`}
-            >
-              <div className="flex items-center justify-between border-b border-[#0E2B57] px-4 py-3.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C69749]/60 bg-[#0A2752] text-[#C69749]">
-                    <ShieldCheck className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">
-                      Works24 Super Admin
-                    </p>
-                    <p className="truncate text-[11px] font-medium text-[#C69749]">
-                      {roleDisplay}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={closeMobileDrawer}
-                  aria-label="Close menu"
-                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#14376B] bg-[#072248] text-slate-200"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {renderSidebarNav(true)}
-            </div>
-          </div>
-        )}
-
-        {/* MOBILE BOTTOM QUICK NAV */}
-        <nav
-          aria-label="Quick Navigation"
-          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"
-        >
-          {MOBILE_TAB_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeItem.key === item.key;
-            return (
-              <Link
-                key={item.key}
-                href={item.href}
-                className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition-all ${
-                  active
-                    ? "bg-[#04162F] text-white"
-                    : "text-slate-600 hover:bg-[#F6F7F9] hover:text-[#041E42]"
-                }`}
-              >
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${
-                    active ? "text-[#C69749]" : "text-slate-500"
+            {MOBILE_TAB_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeItem.key === item.key;
+              return (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition-all ${
+                    active
+                      ? "bg-[#04162F] text-white"
+                      : "text-slate-600 hover:bg-[#F6F7F9] hover:text-[#041E42]"
                   }`}
-                />
-                <span className="truncate">{item.shortLabel}</span>
-              </Link>
-            );
-          })}
-        </nav>
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active ? "text-[#C69749]" : "text-slate-500"
+                    }`}
+                  />
+                  <span className="truncate">{item.shortLabel}</span>
+                </Link>
+              );
+            })}
+          </nav>
 
-        <AdminAuthModal
-          isOpen={authModalOpen}
-          variant="modal"
-          dismissible={true}
-          onClose={() => setAuthModalOpen(false)}
-          onSuccess={() => setAuthModalOpen(false)}
-        />
-      </div>
+          <AdminAuthModal
+            isOpen={authModalOpen}
+            variant="modal"
+            dismissible={true}
+            onClose={() => setAuthModalOpen(false)}
+            onSuccess={() => setAuthModalOpen(false)}
+          />
+        </div>
+      </TourProvider>
     </AdminGuard>
   );
 }

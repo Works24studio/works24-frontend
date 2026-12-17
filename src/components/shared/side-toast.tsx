@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   AlertTriangle,
@@ -84,12 +85,17 @@ export function SideToast({
   onClose,
   durationMs = 4500,
 }: SideToastProps) {
+  const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(100);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const totalMs = toast
     ? computeAdaptiveDuration(toast.message, toast.durationMs, durationMs)
@@ -131,7 +137,7 @@ export function SideToast({
     };
   }, [toast, paused, totalMs]);
 
-  if (!toast) return null;
+  if (!mounted || !toast) return null;
 
   const config = VARIANT_CONFIG[toast.type] ?? VARIANT_CONFIG.info;
   const { Icon } = config;
@@ -144,7 +150,7 @@ export function SideToast({
     }, 200);
   };
 
-  return (
+  return createPortal(
     <div
       role="status"
       aria-live={toast.type === "error" ? "assertive" : "polite"}
@@ -199,6 +205,7 @@ export function SideToast({
           />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

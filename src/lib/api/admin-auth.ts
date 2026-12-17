@@ -1,72 +1,64 @@
-import { apiRequest } from "@/lib/api/client";
-import type {
-  AdminForgotPasswordRequest,
-  AdminForgotPasswordVerifyOtpRequest,
-  AdminLoginRequest,
-  AdminLogoutRequest,
-  AdminProfileSummary,
-  AdminRefreshRequest,
-  AdminResetPasswordRequest,
-  AdminResetPasswordVerifyResponse,
-  AdminStatusMessageResponse,
-  AdminTokenResponse,
-} from "@/types/admin-auth";
+import type { TourStateMap } from "@/types/auth";
 
-export const adminAuthApi = {
-  login: (payload: AdminLoginRequest) =>
-    apiRequest<AdminTokenResponse>("/admin/auth/login", {
-      method: "POST",
-      body: payload,
-      realm: "admin",
-      skipAuth: true,
-    }),
+export type AdminPrimaryPortal = "ADMIN";
 
-  refresh: (refreshToken: string) =>
-    apiRequest<AdminTokenResponse>("/admin/auth/refresh", {
-      method: "POST",
-      body: { refresh_token: refreshToken } satisfies AdminRefreshRequest,
-      realm: "admin",
-      skipAuth: true,
-    }),
+export interface AdminLoginRequest {
+  email: string;
+  password: string;
+}
 
-  logout: (refreshToken: string) =>
-    apiRequest<void>("/admin/auth/logout", {
-      method: "POST",
-      body: { refresh_token: refreshToken } satisfies AdminLogoutRequest,
-      realm: "admin",
-    }),
+export interface AdminRefreshRequest {
+  refresh_token: string;
+}
 
-  getMe: () =>
-    apiRequest<AdminProfileSummary>("/admin/auth/me", {
-      method: "GET",
-      realm: "admin",
-      redirectGuestOn401: true,
-    }),
+export interface AdminLogoutRequest {
+  refresh_token: string;
+}
 
-  forgotPassword: (payload: AdminForgotPasswordRequest) =>
-    apiRequest<AdminStatusMessageResponse>("/admin/auth/forgot-password", {
-      method: "POST",
-      body: payload,
-      realm: "admin",
-      skipAuth: true,
-    }),
+export interface AdminProfileSummary {
+  id: string;
+  email: string;
+  account_status: string;
+  primary_portal: AdminPrimaryPortal;
+  next_route: string;
+  roles: string[];
+  permissions: string[];
+  tours_enabled?: boolean;
+  onboarding_tours?: TourStateMap;
+  created_at: string;
+}
 
-  verifyForgotPasswordOtp: (payload: AdminForgotPasswordVerifyOtpRequest) =>
-    apiRequest<AdminResetPasswordVerifyResponse>(
-      "/admin/auth/forgot-password/verify-otp",
-      {
-        method: "POST",
-        body: payload,
-        realm: "admin",
-        skipAuth: true,
-      }
-    ),
+export interface AdminTokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  primary_portal: AdminPrimaryPortal;
+  next_route: string;
+  admin: AdminProfileSummary;
+}
 
-  resetPassword: (payload: AdminResetPasswordRequest) =>
-    apiRequest<AdminStatusMessageResponse>("/admin/auth/reset-password", {
-      method: "POST",
-      body: payload,
-      realm: "admin",
-      skipAuth: true,
-    }),
-};
+export interface AdminForgotPasswordRequest {
+  email: string;
+}
+
+export interface AdminForgotPasswordVerifyOtpRequest {
+  email: string;
+  code: string;
+}
+
+export interface AdminResetPasswordVerifyResponse {
+  reset_token: string;
+  expires_in_seconds: number;
+  message: string;
+}
+
+export interface AdminResetPasswordRequest {
+  reset_token: string;
+  new_password: string;
+  confirm_password: string;
+}
+
+export interface AdminStatusMessageResponse {
+  message: string;
+}

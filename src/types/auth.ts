@@ -5,12 +5,32 @@ export type PlatformGlobalRole = "CANDIDATE";
 export type CompanyRole = "EMPLOYER_ADMIN" | "RECRUITER" | string;
 export type AdminRole = "SUPER_ADMIN" | "SUPPORT_LEAD" | "SUPPORT_AGENT" | string;
 export type HiringAccountType = "DIRECT_EMPLOYER" | "RECRUITER" | "RECRUITMENT_AGENCY";
+
 export type VerificationStatus =
   | "DRAFT"
   | "PENDING"
   | "APPROVED"
   | "VERIFIED"
   | "REJECTED";
+
+export type TourStatus = "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "SKIPPED";
+
+export interface TourStateEntry {
+  status: TourStatus;
+  last_step?: number;
+  updated_at?: string;
+}
+
+export type TourStateMap = Record<string, TourStateEntry>;
+
+export interface TourStateUpdatePayload {
+  status: TourStatus;
+  last_step: number;
+}
+
+export interface TourPreferencesUpdatePayload {
+  tours_enabled: boolean;
+}
 
 export interface CompanyWorkspaceItem {
   company_id: string;
@@ -39,6 +59,8 @@ export interface PlatformUserSummary {
   global_roles: PlatformGlobalRole[] | string[];
   global_permissions: string[];
   companies: CompanyWorkspaceItem[];
+  tours_enabled?: boolean;
+  onboarding_tours?: TourStateMap;
   created_at: string;
 }
 
@@ -59,8 +81,12 @@ export interface AdminProfileSummary {
   id: string;
   email: string;
   account_status: "ACTIVE" | "SUSPENDED" | string;
+  primary_portal?: "ADMIN";
+  next_route?: string;
   roles: AdminRole[];
   permissions: string[];
+  tours_enabled?: boolean;
+  onboarding_tours?: TourStateMap;
   created_at: string;
 }
 
@@ -71,6 +97,8 @@ export interface AdminTokenResponse {
   refresh_token: string;
   token_type: "bearer";
   expires_in: number;
+  primary_portal?: "ADMIN";
+  next_route?: string;
   admin: AdminProfileSummary;
 }
 
