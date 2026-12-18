@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { EmployerShell } from "@/components/shared/employer-shell";
+import { ProfileProgressRing } from "@/components/shared/profile-progress-ring";
 import { DeleteAccountModal } from "@/components/shared/delete-account-modal";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { OtpVerificationModal } from "@/components/shared/otp-verification-modal";
@@ -32,6 +33,10 @@ import {
   loadLocalDraft,
   saveLocalDraft,
 } from "@/lib/utils/draft-storage";
+import {
+  computeEmployerCompletionPct,
+  getProgressTone,
+} from "@/lib/utils/profile-progress";
 import { useAuthStore } from "@/store/auth-store";
 import type { HiringAccountType } from "@/types/employer";
 
@@ -121,7 +126,7 @@ export default function EmployerHiringProfilePage() {
 
   // Authorisation & Terms
   const [isAuthorized, setIsAuthorized] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Pop-ups & Modals
@@ -135,7 +140,6 @@ export default function EmployerHiringProfilePage() {
     setFormError(null);
   }, [activeCompanyId]);
 
-  // Hydrate from server profile, then overlay any unsynced local draft preserved across session expiry
   useEffect(() => {
     const p = profileQuery.data;
     if (!p || hydrated) return;
@@ -241,7 +245,6 @@ export default function EmployerHiringProfilePage() {
     accepted_terms_and_privacy: acceptedTerms,
   });
 
-  // Continuous debounced local autosave so session expiry never loses edits
   useEffect(() => {
     if (!hydrated) return;
     const scopeId = activeCompanyId || profileQuery.data?.id;
@@ -292,6 +295,14 @@ export default function EmployerHiringProfilePage() {
     Boolean(verifiedEmailSnapshot) &&
     verifiedEmailSnapshot === workEmail.trim().toLowerCase();
 
+  const invalidateEmployerProfileCaches = () => {
+    queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
+    queryClient.invalidateQueries({ queryKey: ["navbar-employer-profile"] });
+    queryClient.invalidateQueries({
+      queryKey: ["shell-employer-profile-status"],
+    });
+  };
+
   const switchTypeMutation = useMutation({
     mutationFn: (nextType: HiringAccountType) =>
       employerApi.switchAccountType(nextType),
@@ -326,7 +337,7 @@ export default function EmployerHiringProfilePage() {
             : "Direct Employer"
         }. Please confirm hiring authorisation before saving.`,
       });
-      queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
+      invalidateEmployerProfileCaches();
     },
     onError: (err) =>
       setToast({
@@ -344,8 +355,7 @@ export default function EmployerHiringProfilePage() {
         title: "Logo Updated",
         message: res.message,
       });
-      queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
-      queryClient.invalidateQueries({ queryKey: ["navbar-employer-profile"] });
+      invalidateEmployerProfileCaches();
     },
     onError: (err) =>
       setToast({
@@ -363,8 +373,7 @@ export default function EmployerHiringProfilePage() {
         title: "Logo Removed",
         message: res.message,
       });
-      queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
-      queryClient.invalidateQueries({ queryKey: ["navbar-employer-profile"] });
+      invalidateEmployerProfileCaches();
     },
     onError: (err) =>
       setToast({
@@ -451,11 +460,7 @@ export default function EmployerHiringProfilePage() {
           res.message ||
           "Draft saved. Your progress is preserved across sessions.",
       });
-      queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
-      queryClient.invalidateQueries({ queryKey: ["navbar-employer-profile"] });
-      queryClient.invalidateQueries({
-        queryKey: ["shell-employer-profile-status"],
-      });
+      invalidateEmployerProfileCaches();
     },
     onError: (err) =>
       setToast({
@@ -498,11 +503,7 @@ export default function EmployerHiringProfilePage() {
             : "Employer"
         } profile is now active.`,
       });
-      queryClient.invalidateQueries({ queryKey: ["employer-profile"] });
-      queryClient.invalidateQueries({ queryKey: ["navbar-employer-profile"] });
-      queryClient.invalidateQueries({
-        queryKey: ["shell-employer-profile-status"],
-      });
+      invalidateEmployerProfileCaches();
     },
     onError: (err) => {
       const msg = extractApiErrorMessage(err);
@@ -559,6 +560,33 @@ export default function EmployerHiringProfilePage() {
   const profile = profileQuery.data;
   const options = optionsQuery.data;
 
+  const employerCompletionPct = computeEmployerCompletionPct({
+    account_type: accountType,
+    representative_name: representativeName,
+    representative_job_title: representativeJobTitle,
+    work_email: workEmail,
+    mobile_number: mobileNumber,
+    organisation_name: organisationName,
+    city,
+    industries,
+    company_size: companySize || null,
+    recruitment_services: recruitmentServices,
+    is_authorized: isAuthorized,
+    logo_url: profile?.logo_url ?? null,
+    about: about || null,
+    website: website || null,
+    linkedin_url: linkedinUrl || null,
+  });
+  const employerProgressTone = getProgressTone(employerCompletionPct);
+  const employerInitials =
+    (organisationName || profile?.organisation_name || "W2")
+      .split(" ")
+      .filter(Boolean)
+      .map((p) => p[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "W2";
+
   return (
     <EmployerShell>
       <SideToast toast={toast} onClose={() => setToast(null)} />
@@ -584,30 +612,55 @@ export default function EmployerHiringProfilePage() {
           </div>
         )}
 
-        {/* Top Adaptive Header Card */}
+        {/* Top Adaptive Header Card (Synced Ring + Color Tone with Navbar) */}
         <div
           style={{ perspective: "1200px" }}
           className="animate-auth-enter flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_4px_0_0_rgba(4,30,66,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C69749]/80 sm:flex-row sm:items-center sm:justify-between sm:p-6"
         >
-          <div>
-            <span className="inline-flex items-center rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
-              {profile?.profile_status === "ACTIVE"
-                ? "Active Workspace Profile"
-                : "Profile Draft"}
-            </span>
-            <h1 className="mt-1.5 text-xl font-semibold text-[#041E42] sm:text-2xl">
-              Hiring Profile
-            </h1>
-            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Configure how your organisation hires directly or recruits for
-              client mandates. Fields marked * are required.
-            </p>
+          <div className="flex items-center gap-4">
+            <ProfileProgressRing
+              percentage={employerCompletionPct}
+              photoUrl={profile?.logo_url}
+              initials={employerInitials}
+              altText={organisationName || "Organisation Logo"}
+              size={68}
+              strokeWidth={5}
+              imageClassName="rounded-full border border-slate-100 bg-white object-cover"
+              initialsClassName="flex items-center justify-center rounded-full bg-[#041E42] text-base font-bold text-[#C69749]"
+            />
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-[#C69749] bg-[#FBF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6F26]">
+                  {profile?.profile_status === "ACTIVE"
+                    ? "Active Workspace Profile"
+                    : "Profile Draft"}
+                </span>
+                {employerCompletionPct > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tabular-nums transition-colors duration-300 ${employerProgressTone.pillClass}`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${employerProgressTone.dotClass}`}
+                    />
+                    <span>{employerCompletionPct}% Complete</span>
+                  </span>
+                )}
+              </div>
+              <h1 className="mt-1.5 text-xl font-semibold text-[#041E42] sm:text-2xl">
+                Hiring Profile
+              </h1>
+              <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                Configure how your organisation hires directly or recruits for
+                client mandates. Fields marked * are required.
+              </p>
+            </div>
           </div>
 
           {profile?.profile_status === "ACTIVE" && (
             <Link
               href="/employer/jobs/new"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 sm:w-auto sm:text-sm"
+              className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-5 text-xs font-semibold text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 sm:w-auto sm:text-sm"
             >
               <span>{profile.next_cta_label}</span>
               <ArrowRight className="h-4 w-4 text-[#C69749]" />
@@ -1316,7 +1369,7 @@ export default function EmployerHiringProfilePage() {
                     type="checkbox"
                     checked={isAuthorized}
                     onChange={(e) => setIsAuthorized(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#041E42]"
+                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#041E42]"
                   />
                   <span>
                     {accountType === "RECRUITMENT_AGENCY"
@@ -1331,7 +1384,7 @@ export default function EmployerHiringProfilePage() {
                   type="checkbox"
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#041E42]"
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#041E42]"
                 />
                 <span>
                   I agree to Works24&apos;s{" "}
@@ -1343,7 +1396,7 @@ export default function EmployerHiringProfilePage() {
                   </Link>{" "}
                   and{" "}
                   <Link
-                    href="/privacy"
+                    href="/privacy-policy"
                     className="font-medium text-[#041E42] underline"
                   >
                     Privacy Policy
@@ -1357,7 +1410,7 @@ export default function EmployerHiringProfilePage() {
                   type="button"
                   disabled={draftMutation.isPending || submitMutation.isPending}
                   onClick={() => draftMutation.mutate()}
-                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-6 py-2.5 text-xs font-medium text-[#9A6F26] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#C69749] hover:text-[#041E42] disabled:opacity-60 sm:w-auto sm:text-sm"
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#C69749] bg-[#FBF7F0] px-6 text-xs font-semibold text-[#9A6F26] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#C69749] hover:text-[#041E42] disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {draftMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1371,7 +1424,7 @@ export default function EmployerHiringProfilePage() {
                   type="button"
                   disabled={draftMutation.isPending || submitMutation.isPending}
                   onClick={() => submitMutation.mutate()}
-                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-7 py-2.5 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 disabled:opacity-60 sm:w-auto sm:text-sm"
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-6 text-xs font-semibold text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {submitMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1403,7 +1456,7 @@ export default function EmployerHiringProfilePage() {
                 <button
                   type="button"
                   onClick={() => setDeleteAccountOpen(true)}
-                  className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-600 hover:text-white sm:text-sm"
+                  className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-300 bg-red-50 px-4 text-xs font-semibold text-red-700 transition-colors hover:bg-red-600 hover:text-white sm:text-sm"
                 >
                   <Trash2 className="h-4 w-4" />
                   <span>Delete My Account</span>

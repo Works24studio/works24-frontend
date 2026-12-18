@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
@@ -12,6 +11,11 @@ import {
   ShieldAlert,
   Users,
 } from "lucide-react";
+import { ProfileProgressRing } from "@/components/shared/profile-progress-ring";
+import {
+  computeEmployerCompletionPct,
+  getProgressTone,
+} from "@/lib/utils/profile-progress";
 import type { HiringProfileResponse } from "@/types/employer";
 
 interface EmployerWelcomeHeaderProps {
@@ -34,12 +38,6 @@ export function EmployerWelcomeHeader({
   isFirstVisit = false,
   onOpenPostJob,
 }: EmployerWelcomeHeaderProps) {
-  const [logoError, setLogoError] = useState(false);
-
-  useEffect(() => {
-    setLogoError(false);
-  }, [profile?.logo_url]);
-
   const isAgency = profile?.account_type === "RECRUITMENT_AGENCY";
   const orgName = profile?.organisation_name || "Your Hiring Workspace";
   const displayRep =
@@ -47,7 +45,9 @@ export function EmployerWelcomeHeader({
   const greetingPrefix = isFirstVisit ? "Good to see you" : "Welcome back";
   const verifyStatus = profile?.verification_status ?? "PENDING";
   const isVerified = verifyStatus === "VERIFIED";
-  const hasLogo = Boolean(profile?.logo_url) && !logoError;
+
+  const completionPct = computeEmployerCompletionPct(profile);
+  const progressTone = getProgressTone(completionPct);
 
   return (
     <section
@@ -55,20 +55,24 @@ export function EmployerWelcomeHeader({
       className="animate-auth-enter rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_5px_0_0_rgba(4,30,66,0.07)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#C69749]/80 hover:shadow-[0_16px_30px_-12px_rgba(4,30,66,0.14)] sm:p-6"
     >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-        {/* Left: Organization Identity + Greeting */}
+        {/* Left: Organization Identity + Synced Progress Ring + Greeting */}
         <div className="flex min-w-0 items-start gap-4 sm:items-center">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#C69749] bg-[#FBF7F0] text-base font-semibold text-[#041E42] shadow-[0_3px_0_0_rgba(198,151,73,0.3)] sm:h-[72px] sm:w-[72px]">
-            {hasLogo ? (
-              <img
-                src={profile!.logo_url!}
-                alt={orgName}
-                onError={() => setLogoError(true)}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span>{getOrgInitials(orgName)}</span>
-            )}
-          </div>
+          <Link
+            href="/employer/profile"
+            aria-label="Manage Hiring Profile"
+            className="shrink-0 transition-transform duration-200 hover:scale-105"
+          >
+            <ProfileProgressRing
+              percentage={completionPct}
+              photoUrl={profile?.logo_url}
+              initials={getOrgInitials(orgName)}
+              altText={orgName}
+              size={72}
+              strokeWidth={5}
+              imageClassName="rounded-full border border-slate-100 bg-white object-cover"
+              initialsClassName="flex items-center justify-center rounded-full bg-[#041E42] text-base font-semibold text-[#C69749]"
+            />
+          </Link>
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -107,6 +111,18 @@ export function EmployerWelcomeHeader({
                       : "Verification Pending"}
                 </span>
               </span>
+
+              {completionPct > 0 && (
+                <Link
+                  href="/employer/profile"
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tabular-nums transition-colors ${progressTone.pillClass}`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${progressTone.dotClass}`}
+                  />
+                  <span>{completionPct}% Complete</span>
+                </Link>
+              )}
             </div>
 
             <h2 className="mt-1.5 truncate text-xl font-semibold text-[#041E42] sm:text-2xl">
@@ -134,7 +150,7 @@ export function EmployerWelcomeHeader({
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:flex lg:shrink-0 lg:items-center">
           <Link
             href="/employer/profile"
-            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] shadow-[0_2px_0_0_rgba(198,151,73,0.3)] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0 sm:text-sm"
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#C69749] bg-white px-4 text-xs font-medium text-[#9A6F26] shadow-[0_2px_0_0_rgba(198,151,73,0.3)] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0 sm:text-sm"
           >
             <Settings2 className="h-4 w-4 text-[#B28336]" />
             <span>Hiring Profile</span>
@@ -143,7 +159,7 @@ export function EmployerWelcomeHeader({
           <button
             type="button"
             onClick={onOpenPostJob}
-            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-5 py-2 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 sm:text-sm"
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-5 text-xs font-medium text-white shadow-[0_3px_0_0_#021126] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0.5 sm:text-sm"
           >
             <PlusCircle className="h-4 w-4 text-[#C69749]" />
             <span>

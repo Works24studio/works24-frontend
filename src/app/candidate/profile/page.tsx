@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CandidateShell } from "@/components/shared/candidate-shell";
+import { ProfileProgressRing } from "@/components/shared/profile-progress-ring";
 import { SideToast, type SideToastState } from "@/components/shared/side-toast";
 import { ProfileBasicSection } from "@/components/candidate/profile/profile-basic-section";
 import { ProfileExperienceSection } from "@/components/candidate/profile/profile-experience-section";
@@ -26,6 +27,7 @@ import {
   loadLocalDraft,
   saveLocalDraft,
 } from "@/lib/utils/draft-storage";
+import { clampProgress, getProgressTone } from "@/lib/utils/profile-progress";
 import { useAuthStore } from "@/store/auth-store";
 import type {
   AvailabilityType,
@@ -664,13 +666,16 @@ export default function CandidateProfilePage() {
   };
 
   const profile = profileQuery.data;
-  const completenessScore = profile?.completeness_score ?? 0;
-  const initials = (fullName || profile?.full_name || "U")
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const completenessScore = clampProgress(profile?.completeness_score);
+  const progressTone = getProgressTone(completenessScore);
+  const initials =
+    (fullName || profile?.full_name || "U")
+      .split(" ")
+      .filter(Boolean)
+      .map((p) => p[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "W2";
 
   return (
     <CandidateShell>
@@ -697,27 +702,26 @@ export default function CandidateProfilePage() {
           </div>
         )}
 
-        {/* Top Profile Header */}
+        {/* Top Profile Header (Synced Ring + Color Tone with Navbar) */}
         <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs lg:flex-row lg:items-center lg:justify-between sm:p-6">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
-              {profile?.photo_url ? (
-                <img
-                  src={profile.photo_url}
-                  alt={fullName || "Candidate Photo"}
-                  className="h-16 w-16 rounded-2xl border-2 border-[#C69749] object-cover shadow-xs"
-                />
-              ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#C69749]/60 bg-[#041E42] text-lg font-bold text-[#C69749]">
-                  {initials}
-                </div>
-              )}
+              <ProfileProgressRing
+                percentage={completenessScore}
+                photoUrl={profile?.photo_url}
+                initials={initials}
+                altText={fullName || "Candidate Photo"}
+                size={72}
+                strokeWidth={5}
+                imageClassName="rounded-full border border-white/80 bg-white object-cover shadow-xs"
+                initialsClassName="flex items-center justify-center rounded-full bg-[#041E42] text-base font-bold text-[#C69749]"
+              />
               <button
                 type="button"
                 disabled={photoUploadMutation.isPending}
                 onClick={() => photoInputRef.current?.click()}
                 title="Upload or change profile photo"
-                className="absolute -right-1.5 -bottom-1.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl border border-white bg-[#041E42] text-[#C69749] shadow-md transition-transform hover:scale-105"
+                className="absolute -right-0.5 -bottom-0.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#041E42] text-[#C69749] shadow-md transition-transform hover:scale-105"
               >
                 {photoUploadMutation.isPending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -740,8 +744,13 @@ export default function CandidateProfilePage() {
                   My Profile
                 </h2>
                 {profile && completenessScore > 0 && (
-                  <span className="rounded-full border border-[#C69749] bg-[#FBF7F0] px-3 py-0.5 text-xs font-semibold text-[#9A6F26]">
-                    {completenessScore}% Complete
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-semibold tabular-nums transition-colors duration-300 ${progressTone.pillClass}`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${progressTone.dotClass}`}
+                    />
+                    <span>{completenessScore}% Complete</span>
                   </span>
                 )}
               </div>

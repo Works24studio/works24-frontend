@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { ProfileProgressRing } from "@/components/shared/profile-progress-ring";
 import { useAuthStore } from "@/store/auth-store";
 import { platformAuthApi } from "@/lib/api/auth";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
@@ -39,6 +40,11 @@ import {
   hasUnsyncedLocalDraft,
   subscribeToDraftChanges,
 } from "@/lib/utils/draft-storage";
+import {
+  clampProgress,
+  computeEmployerCompletionPct,
+  getProgressTone,
+} from "@/lib/utils/profile-progress";
 
 interface RoleNavItem {
   href: string;
@@ -58,16 +64,8 @@ interface ShortcutItem {
 }
 
 const CANDIDATE_BASE_NAV_ITEMS: RoleNavItem[] = [
-  {
-    href: "/candidate/home",
-    label: "Dashboard",
-    shortLabel: "Dashboard",
-  },
-  {
-    href: "/jobs",
-    label: "Browse Jobs",
-    shortLabel: "Jobs",
-  },
+  { href: "/candidate/home", label: "Dashboard", shortLabel: "Dashboard" },
+  { href: "/jobs", label: "Browse Jobs", shortLabel: "Jobs" },
   {
     href: "/candidate/ai-match",
     label: "AI Match Jobs",
@@ -75,11 +73,7 @@ const CANDIDATE_BASE_NAV_ITEMS: RoleNavItem[] = [
     icon: WandSparkles,
     isAiMatch: true,
   },
-  {
-    href: "/candidate/saved-jobs",
-    label: "Saved Jobs",
-    shortLabel: "Saved",
-  },
+  { href: "/candidate/saved-jobs", label: "Saved Jobs", shortLabel: "Saved" },
   {
     href: "/candidate/applications",
     label: "My Applications",
@@ -91,11 +85,7 @@ const CANDIDATE_BASE_NAV_ITEMS: RoleNavItem[] = [
     shortLabel: "Drafts",
     icon: Edit3,
   },
-  {
-    href: "/candidate/cv-tools",
-    label: "CV Tools",
-    shortLabel: "CV Tools",
-  },
+  { href: "/candidate/cv-tools", label: "CV Tools", shortLabel: "CV Tools" },
   {
     href: "/candidate/reports",
     label: "Reports",
@@ -105,16 +95,8 @@ const CANDIDATE_BASE_NAV_ITEMS: RoleNavItem[] = [
 ];
 
 const EMPLOYER_BASE_NAV_ITEMS: RoleNavItem[] = [
-  {
-    href: "/employer/home",
-    label: "Dashboard",
-    shortLabel: "Dashboard",
-  },
-  {
-    href: "/employer/jobs",
-    label: "My Jobs",
-    shortLabel: "My Jobs",
-  },
+  { href: "/employer/home", label: "Dashboard", shortLabel: "Dashboard" },
+  { href: "/employer/jobs", label: "My Jobs", shortLabel: "My Jobs" },
   {
     href: "/employer/drafts",
     label: "Drafts",
@@ -126,11 +108,7 @@ const EMPLOYER_BASE_NAV_ITEMS: RoleNavItem[] = [
     label: "Candidate Search",
     shortLabel: "Candidates",
   },
-  {
-    href: "/employer/team",
-    label: "Hiring Team",
-    shortLabel: "Team",
-  },
+  { href: "/employer/team", label: "Hiring Team", shortLabel: "Team" },
   {
     href: "/employer/reports",
     label: "Reports",
@@ -168,162 +146,6 @@ const EMPLOYER_BASE_SHORTCUTS: ShortcutItem[] = [
   { href: "/employer/reports", label: "Reports", icon: FileSpreadsheet },
 ];
 
-interface ProgressTone {
-  stroke: string;
-  barClass: string;
-  badgeClass: string;
-  textClass: string;
-}
-
-function getProgressTone(percentage: number): ProgressTone {
-  const clamped = Math.max(0, Math.min(100, Math.round(percentage)));
-  if (clamped >= 100) {
-    return {
-      stroke: "#16A34A",
-      barClass: "bg-emerald-600",
-      badgeClass: "bg-emerald-600 text-white",
-      textClass: "text-emerald-700",
-    };
-  }
-  if (clamped >= 70) {
-    return {
-      stroke: "#C69749",
-      barClass: "bg-[#C69749]",
-      badgeClass: "bg-[#041E42] text-[#C69749]",
-      textClass: "text-[#9A6F26]",
-    };
-  }
-  if (clamped >= 40) {
-    return {
-      stroke: "#F59E0B",
-      barClass: "bg-amber-500",
-      badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
-      textClass: "text-amber-700",
-    };
-  }
-  if (clamped > 0) {
-    return {
-      stroke: "#EF4444",
-      barClass: "bg-red-500",
-      badgeClass: "bg-red-50 text-red-700 ring-1 ring-red-200",
-      textClass: "text-red-700",
-    };
-  }
-  return {
-    stroke: "#CBD5E1",
-    barClass: "bg-slate-300",
-    badgeClass: "bg-slate-100 text-slate-600",
-    textClass: "text-slate-500",
-  };
-}
-
-function computeEmployerCompletionPct(
-  profile?: Partial<HiringProfileResponse> | null
-): number {
-  if (!profile) return 0;
-
-  let score = 0;
-
-  // Required core fields (70 pts)
-  if (profile.representative_name?.trim()) score += 8;
-  if (profile.representative_job_title?.trim()) score += 7;
-  if (profile.work_email?.trim()) score += 10;
-  if (profile.mobile_number?.trim()) score += 8;
-  if (profile.organisation_name?.trim()) score += 10;
-  if (profile.city?.trim()) score += 7;
-  if (profile.industries && profile.industries.length > 0) score += 7;
-  if (profile.account_type === "RECRUITMENT_AGENCY") {
-    if (profile.recruitment_services && profile.recruitment_services.length > 0) {
-      score += 8;
-    }
-  } else {
-    if (profile.company_size?.trim()) score += 8;
-  }
-  if (profile.is_authorized) score += 5;
-
-  // Optional enrichment fields (30 pts)
-  if (profile.logo_url?.trim()) score += 10;
-  if (profile.about?.trim()) score += 8;
-  if (profile.website?.trim()) score += 6;
-  if (profile.linkedin_url?.trim()) score += 6;
-
-  return Math.max(0, Math.min(100, Math.round(score)));
-}
-
-function ProfileCompletionRing({
-  percentage,
-  photoUrl,
-  initials,
-  altText,
-}: {
-  percentage: number;
-  photoUrl?: string | null;
-  initials: string;
-  altText: string;
-}) {
-  const [imgFailed, setImgFailed] = useState(false);
-
-  useEffect(() => {
-    setImgFailed(false);
-  }, [photoUrl]);
-
-  const clamped = Math.max(0, Math.min(100, Math.round(percentage)));
-  const size = 34;
-  const strokeWidth = 3;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (clamped / 100) * circumference;
-  const tone = getProgressTone(clamped);
-
-  return (
-    <span className="relative inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center">
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        className="absolute inset-0 -rotate-90"
-        aria-hidden="true"
-      >
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="#E2E8F0"
-          strokeWidth={strokeWidth}
-        />
-        {clamped > 0 && (
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke={tone.stroke}
-            strokeWidth={strokeWidth}
-            strokeDasharray={circumference}
-            strokeDashoffset={offset}
-            strokeLinecap="round"
-            className="transition-all duration-300"
-          />
-        )}
-      </svg>
-
-      {photoUrl && !imgFailed ? (
-        <img
-          src={photoUrl}
-          alt={altText}
-          onError={() => setImgFailed(true)}
-          className="h-6 w-6 rounded-full border border-slate-100 bg-white object-cover"
-        />
-      ) : (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#041E42] text-[10px] font-bold text-[#C69749]">
-          {initials}
-        </span>
-      )}
-    </span>
-  );
-}
-
 export function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -358,7 +180,6 @@ export function Navbar() {
   const isCandidate = Boolean(platformUser?.global_roles?.includes("CANDIDATE"));
   const hasEmployer = Boolean(platformUser?.companies?.length);
 
-  // Live candidate profile completion & draft status
   const { data: candidateSnapshot } = useQuery({
     queryKey: ["navbar-candidate-profile", platformUser?.id],
     queryFn: () =>
@@ -372,7 +193,6 @@ export function Navbar() {
     staleTime: 30_000,
   });
 
-  // Live employer profile & draft jobs count
   const { data: employerSnapshot } = useQuery({
     queryKey: ["navbar-employer-profile", platformUser?.id, activeCompanyId],
     queryFn: () =>
@@ -388,9 +208,7 @@ export function Navbar() {
     queryFn: () =>
       apiRequest<{ total: number }>(
         "/platform/employer/jobs?status=DRAFT&limit=1",
-        {
-          method: "GET",
-        }
+        { method: "GET" }
       ),
     enabled: Boolean(platformUser && hasEmployer),
     staleTime: 30_000,
@@ -678,10 +496,7 @@ export function Navbar() {
   const activeCompletionPct =
     activeMode === "EMPLOYER"
       ? employerCompletionPct
-      : Math.max(
-          0,
-          Math.min(100, Math.round(candidateSnapshot?.completeness_score ?? 0))
-        );
+      : clampProgress(candidateSnapshot?.completeness_score);
 
   const activeProgressTone = useMemo(
     () => getProgressTone(activeCompletionPct),
@@ -731,7 +546,6 @@ export function Navbar() {
         className="relative z-40 w-full bg-transparent select-none"
       >
         <div className="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-20 sm:px-6 lg:px-8">
-          {/* Left: Works24 Brand Logo */}
           <Link
             href={homeHref}
             aria-label="Works24 Home"
@@ -748,7 +562,6 @@ export function Navbar() {
             />
           </Link>
 
-          {/* Center: Role Navigation Links (AI Match Jobs always renders as a full button) */}
           {activeMode !== "GUEST" && (
             <nav
               key={activeMode}
@@ -799,9 +612,7 @@ export function Navbar() {
             </nav>
           )}
 
-          {/* Right: Gold Pricing Plans + My Profile (Logged In) OR Gold Pricing Plans + Guest Controls */}
           <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
-            {/* Gold Pricing Plans Full Button — Always visible (both Logged In & Guest) */}
             <Link href="/pricing" className={pricingBtnClass(pricingActive)}>
               <Crown className="h-4 w-4 shrink-0 text-[#041E42] animate-[crownFloat_2.8s_ease-in-out_infinite] motion-reduce:animate-none transition-transform duration-200 group-hover/pricing:scale-115" />
               <span>Pricing Plans</span>
@@ -821,11 +632,13 @@ export function Navbar() {
                       : "border-slate-200/90 bg-white text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)] hover:border-[#C69749]"
                   }`}
                 >
-                  <ProfileCompletionRing
+                  <ProfileProgressRing
                     percentage={activeCompletionPct}
                     photoUrl={avatarUrl}
                     initials={initials}
                     altText={displayName}
+                    size={34}
+                    strokeWidth={3}
                   />
 
                   <span className="whitespace-nowrap">My Profile</span>
@@ -852,11 +665,13 @@ export function Navbar() {
                   >
                     <div className="rounded-xl border border-slate-100 bg-[#F6F7F9]/90 p-3">
                       <div className="flex items-center gap-3">
-                        <ProfileCompletionRing
+                        <ProfileProgressRing
                           percentage={activeCompletionPct}
                           photoUrl={avatarUrl}
                           initials={initials}
                           altText={displayName}
+                          size={34}
+                          strokeWidth={3}
                         />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[#041E42]">
@@ -1060,7 +875,6 @@ export function Navbar() {
             )}
           </div>
 
-          {/* Mobile Controls */}
           <div className="flex shrink-0 items-center gap-2 lg:hidden">
             {platformUser && (
               <button
@@ -1071,11 +885,13 @@ export function Navbar() {
                 aria-label="Open My Profile & Shortcuts"
                 className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)]"
               >
-                <ProfileCompletionRing
+                <ProfileProgressRing
                   percentage={activeCompletionPct}
                   photoUrl={avatarUrl}
                   initials={initials}
                   altText={displayName}
+                  size={34}
+                  strokeWidth={3}
                 />
                 {activeCompletionPct > 0 && (
                   <span
@@ -1103,7 +919,6 @@ export function Navbar() {
           </div>
         </div>
 
-        {/* Mobile & Tablet Drawer */}
         {mobileOpen && (
           <div
             className={`mx-auto max-w-7xl px-4 pb-4 transition-[opacity,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden ${
@@ -1116,11 +931,13 @@ export function Navbar() {
               {platformUser && (
                 <div className="mb-4 rounded-xl border border-slate-100 bg-[#F6F7F9] p-3">
                   <div className="flex items-center gap-3">
-                    <ProfileCompletionRing
+                    <ProfileProgressRing
                       percentage={activeCompletionPct}
                       photoUrl={avatarUrl}
                       initials={initials}
                       altText={displayName}
+                      size={34}
+                      strokeWidth={3}
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-[#041E42]">
@@ -1210,7 +1027,6 @@ export function Navbar() {
               )}
 
               <div className="space-y-2.5">
-                {/* Gold Pricing Plans Full Button — Mobile Drawer (Logged In & Guest) */}
                 <Link
                   href="/pricing"
                   onClick={closeMobileMenu}
@@ -1305,7 +1121,6 @@ export function Navbar() {
         )}
       </header>
 
-      {/* Post a Job Guest Modal */}
       {mounted &&
         postJobPromptOpen &&
         createPortal(
@@ -1368,7 +1183,6 @@ export function Navbar() {
           document.body
         )}
 
-      {/* Employer Registration Validation Modal */}
       {mounted &&
         employerRegModalOpen &&
         createPortal(
