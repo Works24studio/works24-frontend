@@ -76,7 +76,7 @@ const DEFAULT_WORKS24_ROWS: BrandComparisonRow[] = [
 const COMPETITOR_ROWS: BrandComparisonRow[] = [
   {
     id: "naukri",
-    platform: "Naukri",
+    platform: "Naukri.com",
     startingPlan: "₹3,500 – ₹6,000",
     jobPosts: "2 – 5 posts",
     validity: "30 days",
@@ -100,7 +100,7 @@ const COMPETITOR_ROWS: BrandComparisonRow[] = [
     startingPlan: "₹2,350",
     jobPosts: "1 active at a time",
     validity: "30 days",
-    costPerJob: "—",
+    costPerJob: "₹2,350",
     aiMatching: "Limited",
     aiIncluded: true,
   },
@@ -115,14 +115,64 @@ const COMPETITOR_ROWS: BrandComparisonRow[] = [
     aiIncluded: true,
   },
   {
-    id: "indeed-linkedin",
-    platform: "Indeed / LinkedIn",
-    startingPlan: "Budget-based (PPC)",
-    jobPosts: "Varies",
-    validity: "Varies",
-    costPerJob: "Uncapped CPC",
+    id: "linkedin",
+    platform: "LinkedIn",
+    startingPlan: "~₹500 – ₹1,500 / day",
+    jobPosts: "1 promoted job",
+    validity: "Ongoing",
+    costPerJob: "₹15 – ₹80 / click",
     aiMatching: "Pay per click / view",
     aiIncluded: false,
+  },
+  {
+    id: "indeed",
+    platform: "Indeed",
+    startingPlan: "~₹400 – ₹1,200 / day",
+    jobPosts: "1 sponsored job",
+    validity: "Ongoing",
+    costPerJob: "₹10 – ₹50 / click",
+    aiMatching: "Pay per click / view",
+    aiIncluded: false,
+  },
+  {
+    id: "foundit",
+    platform: "Foundit (Monster)",
+    startingPlan: "₹2,499 – ₹5,000",
+    jobPosts: "1 – 3 posts",
+    validity: "30 days",
+    costPerJob: "₹1,666 – ₹2,499",
+    aiMatching: "Paid Add-on",
+    aiIncluded: false,
+  },
+  {
+    id: "shine",
+    platform: "Shine.com",
+    startingPlan: "₹2,000 – ₹4,500",
+    jobPosts: "1 – 5 posts",
+    validity: "30 days",
+    costPerJob: "₹900 – ₹2,000",
+    aiMatching: "Paid Add-on",
+    aiIncluded: false,
+  },
+  {
+    id: "quikrjobs",
+    platform: "QuikrJobs",
+    startingPlan: "₹1,499 – ₹2,999",
+    jobPosts: "1 – 3 posts",
+    validity: "15 – 30 days",
+    costPerJob: "₹999 – ₹1,499",
+    aiMatching: "Basic Only",
+    aiIncluded: false,
+  },
+  {
+    id: "hirect",
+    platform: "Hirect",
+    startingPlan: "₹2,999 – ₹4,999",
+    jobPosts: "3 – 5 posts",
+    validity: "30 days",
+    costPerJob: "₹999 – ₹1,000",
+    aiMatching: "Direct Chat Only",
+    aiIncluded: true,
   },
 ];
 
@@ -227,8 +277,9 @@ export function PricingBrandComparison() {
             Compare Top Hiring Brands
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-            See how Works24 compares against other hiring platforms on effective
-            cost per job, validity, and included hiring tools.
+            See how Works24 compares against India&apos;s top 10 hiring
+            platforms on effective cost per job, validity, and included hiring
+            tools.
           </p>
         </div>
 
