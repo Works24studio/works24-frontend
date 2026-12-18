@@ -13,7 +13,7 @@ import {
   Building2,
   CheckCircle2,
   ChevronDown,
-  CreditCard,
+  Crown,
   Edit3,
   Eye,
   FileCheck2,
@@ -71,7 +71,7 @@ const CANDIDATE_BASE_NAV_ITEMS: RoleNavItem[] = [
   {
     href: "/candidate/ai-match",
     label: "AI Match Jobs",
-    shortLabel: "AI Match",
+    shortLabel: "AI Match Jobs",
     icon: WandSparkles,
     isAiMatch: true,
   },
@@ -140,7 +140,7 @@ const EMPLOYER_BASE_NAV_ITEMS: RoleNavItem[] = [
   {
     href: "/employer/jobs/new",
     label: "+ Post a Job",
-    shortLabel: "+ Post",
+    shortLabel: "+ Post a Job",
     isPrimaryCta: true,
   },
 ];
@@ -386,9 +386,12 @@ export function Navbar() {
   const { data: employerDraftJobs } = useQuery({
     queryKey: ["navbar-employer-draft-jobs", platformUser?.id, activeCompanyId],
     queryFn: () =>
-      apiRequest<{ total: number }>("/platform/employer/jobs?status=DRAFT&limit=1", {
-        method: "GET",
-      }),
+      apiRequest<{ total: number }>(
+        "/platform/employer/jobs?status=DRAFT&limit=1",
+        {
+          method: "GET",
+        }
+      ),
     enabled: Boolean(platformUser && hasEmployer),
     staleTime: 30_000,
   });
@@ -631,18 +634,18 @@ export function Navbar() {
     isAiMatch?: boolean
   ) => {
     if (isAiMatch) {
-      return `group/aimatch inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-2 text-[13px] font-semibold text-white transition-colors duration-200 xl:px-3 xl:text-sm ${
+      return `group/aimatch inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-[13px] font-semibold text-white transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:px-4 xl:text-sm ${
         active
-          ? "border-[#E5B869] bg-gradient-to-r from-[#6A1020] via-[#540B18] to-[#3E0610] shadow-[0_2px_0_0_#2A030A]"
-          : "border-[#7E182B]/80 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] hover:border-[#C69749]"
+          ? "border-[#E5B869] bg-gradient-to-r from-[#6A1020] via-[#540B18] to-[#3E0610] shadow-[0_3px_0_0_#2A030A,0_0_0_2px_rgba(229,184,105,0.28)]"
+          : "border-[#7E182B]/85 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] shadow-[0_3px_0_0_#2A030A] hover:border-[#E5B869] hover:from-[#6A1020] hover:via-[#540B18] hover:to-[#3E0610] hover:shadow-[0_6px_18px_-4px_rgba(88,13,26,0.5)]"
       }`;
     }
 
     if (isPrimaryCta) {
-      return `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C69749] px-3 py-2 text-[13px] font-semibold transition-colors duration-200 xl:px-3.5 xl:text-sm ${
+      return `inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C69749] px-3.5 text-[13px] font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 xl:px-4 xl:text-sm ${
         active
-          ? "bg-[#C69749] text-[#041E42]"
-          : "bg-[#041E42] text-white hover:bg-[#0A2E5C]"
+          ? "bg-[#C69749] text-[#041E42] shadow-[0_3px_0_0_#7D591C]"
+          : "bg-[#041E42] text-white shadow-[0_3px_0_0_#021126] hover:bg-[#0A2E5C]"
       }`;
     }
 
@@ -652,6 +655,13 @@ export function Navbar() {
         : "text-[#041E42] hover:bg-white/90 hover:text-[#9A6F26]"
     }`;
   };
+
+  const pricingBtnClass = (active: boolean) =>
+    `group/pricing inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-4 text-xs font-bold text-[#041E42] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:text-sm ${
+      active
+        ? "border-[#041E42]/35 bg-gradient-to-r from-[#E8C077] via-[#D1A254] to-[#B58534] shadow-[0_3px_0_0_#7D591C,0_0_0_2px_rgba(198,151,73,0.45)]"
+        : "border-[#E5C27D] bg-gradient-to-r from-[#DFB467] via-[#C69749] to-[#A97B2E] shadow-[0_3px_0_0_#7D591C] hover:border-[#F2D59B] hover:from-[#E8C077] hover:via-[#D1A254] hover:to-[#B58534] hover:shadow-[0_6px_18px_-4px_rgba(198,151,73,0.55)]"
+    }`;
 
   const homeHref =
     activeMode === "CANDIDATE"
@@ -668,7 +678,10 @@ export function Navbar() {
   const activeCompletionPct =
     activeMode === "EMPLOYER"
       ? employerCompletionPct
-      : Math.max(0, Math.min(100, Math.round(candidateSnapshot?.completeness_score ?? 0)));
+      : Math.max(
+          0,
+          Math.min(100, Math.round(candidateSnapshot?.completeness_score ?? 0))
+        );
 
   const activeProgressTone = useMemo(
     () => getProgressTone(activeCompletionPct),
@@ -709,6 +722,7 @@ export function Navbar() {
       .toUpperCase() || "W2";
 
   const isFullComplete = activeCompletionPct >= 100;
+  const pricingActive = isNavItemActive("/pricing");
 
   return (
     <>
@@ -734,7 +748,7 @@ export function Navbar() {
             />
           </Link>
 
-          {/* Center: Role Navigation Links (Includes Drafts with live badge) */}
+          {/* Center: Role Navigation Links (AI Match Jobs always renders as a full button) */}
           {activeMode !== "GUEST" && (
             <nav
               key={activeMode}
@@ -744,6 +758,7 @@ export function Navbar() {
               {roleNavItems.map((item) => {
                 const active = isNavItemActive(item.href);
                 const Icon = item.icon;
+                const alwaysFullLabel = item.isAiMatch || item.isPrimaryCta;
                 return (
                   <Link
                     key={`${item.href}-${item.label}`}
@@ -757,13 +772,21 @@ export function Navbar() {
                   >
                     {Icon && (
                       <Icon
-                        className={`h-3.5 w-3.5 shrink-0 xl:h-4 xl:w-4 ${
-                          item.isAiMatch ? "text-white" : "text-[#B28336]"
+                        className={`h-4 w-4 shrink-0 ${
+                          item.isAiMatch
+                            ? "text-[#E5B869] animate-[wandFloat_2.6s_ease-in-out_infinite] motion-reduce:animate-none transition-transform duration-200 group-hover/aimatch:scale-115"
+                            : "text-[#B28336]"
                         }`}
                       />
                     )}
-                    <span className="hidden 2xl:inline">{item.label}</span>
-                    <span className="2xl:hidden">{item.shortLabel}</span>
+                    {alwaysFullLabel ? (
+                      <span>{item.label}</span>
+                    ) : (
+                      <>
+                        <span className="hidden 2xl:inline">{item.label}</span>
+                        <span className="2xl:hidden">{item.shortLabel}</span>
+                      </>
+                    )}
                     {typeof item.badgeCount === "number" &&
                       item.badgeCount > 0 && (
                         <span className="rounded-full bg-[#C69749] px-1.5 py-0.2 text-[10px] font-bold text-[#041E42] tabular-nums">
@@ -776,8 +799,14 @@ export function Navbar() {
             </nav>
           )}
 
-          {/* Right: Unified My Profile Dropdown Trigger OR Guest Controls */}
-          <div className="hidden shrink-0 items-center gap-2 lg:flex">
+          {/* Right: Gold Pricing Plans + My Profile (Logged In) OR Gold Pricing Plans + Guest Controls */}
+          <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
+            {/* Gold Pricing Plans Full Button — Always visible (both Logged In & Guest) */}
+            <Link href="/pricing" className={pricingBtnClass(pricingActive)}>
+              <Crown className="h-4 w-4 shrink-0 text-[#041E42] animate-[crownFloat_2.8s_ease-in-out_infinite] motion-reduce:animate-none transition-transform duration-200 group-hover/pricing:scale-115" />
+              <span>Pricing Plans</span>
+            </Link>
+
             {platformUser ? (
               <div className="relative">
                 <button
@@ -935,14 +964,6 @@ export function Navbar() {
               </div>
             ) : (
               <>
-                <Link
-                  href="/pricing"
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold whitespace-nowrap text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)] transition-colors duration-200 hover:border-[#C69749] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
-                >
-                  <CreditCard className="h-4 w-4 shrink-0 text-[#B28336]" />
-                  <span>Pricing Plans</span>
-                </Link>
-
                 <div className="relative">
                   <button
                     type="button"
@@ -1120,6 +1141,35 @@ export function Navbar() {
 
               {activeMode !== "GUEST" && (
                 <>
+                  {activeMode === "CANDIDATE" && (
+                    <div className="mb-3 space-y-2">
+                      <Link
+                        href="/candidate/ai-match"
+                        onClick={closeMobileMenu}
+                        className="group/aimatch flex w-full items-center justify-center gap-2 rounded-xl border border-[#7E182B]/85 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] px-4 py-3 text-sm font-semibold text-white shadow-[0_3px_0_0_#2A030A]"
+                      >
+                        <WandSparkles className="h-4 w-4 shrink-0 text-[#E5B869] animate-[wandFloat_2.6s_ease-in-out_infinite] motion-reduce:animate-none" />
+                        <span>AI Match Jobs</span>
+                      </Link>
+
+                      <Link
+                        href="/jobs"
+                        onClick={closeMobileMenu}
+                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
+                          isNavItemActive("/jobs")
+                            ? "bg-[#041E42] text-white"
+                            : "bg-[#FBF7F0] text-[#041E42]"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Briefcase className="h-4 w-4 text-[#B28336]" />
+                          <span>Browse All Jobs</span>
+                        </span>
+                        <ArrowRight className="h-4 w-4 text-[#B28336]" />
+                      </Link>
+                    </div>
+                  )}
+
                   <p className="px-1 pb-1.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
                     All Shortcuts
                   </p>
@@ -1156,30 +1206,20 @@ export function Navbar() {
                       );
                     })}
                   </div>
-
-                  {activeMode === "CANDIDATE" && (
-                    <div className="mb-4 border-b border-slate-100 pb-4">
-                      <Link
-                        href="/jobs"
-                        onClick={closeMobileMenu}
-                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                          isNavItemActive("/jobs")
-                            ? "bg-[#041E42] text-white"
-                            : "bg-[#FBF7F0] text-[#041E42]"
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <Briefcase className="h-4 w-4 text-[#B28336]" />
-                          <span>Browse All Jobs</span>
-                        </span>
-                        <ArrowRight className="h-4 w-4 text-[#B28336]" />
-                      </Link>
-                    </div>
-                  )}
                 </>
               )}
 
               <div className="space-y-2.5">
+                {/* Gold Pricing Plans Full Button — Mobile Drawer (Logged In & Guest) */}
+                <Link
+                  href="/pricing"
+                  onClick={closeMobileMenu}
+                  className={`${pricingBtnClass(pricingActive)} w-full justify-center`}
+                >
+                  <Crown className="h-4 w-4 shrink-0 text-[#041E42] animate-[crownFloat_2.8s_ease-in-out_infinite] motion-reduce:animate-none" />
+                  <span>Pricing Plans</span>
+                </Link>
+
                 {platformUser ? (
                   <>
                     {canSwitchRole && (
@@ -1209,16 +1249,8 @@ export function Navbar() {
                   </>
                 ) : (
                   <div className="space-y-2.5">
-                    <Link
-                      href="/pricing"
-                      onClick={closeMobileMenu}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-4 py-3 text-sm font-semibold text-[#9A6F26]"
-                    >
-                      <CreditCard className="h-4 w-4" />
-                      <span>Pricing Plans</span>
-                    </Link>
-
-                    <button suppressHydrationWarning
+                    <button
+                      suppressHydrationWarning
                       type="button"
                       onClick={() => {
                         closeMobileMenu();

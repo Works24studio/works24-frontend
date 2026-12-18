@@ -70,3 +70,27 @@
 .animate-auth-enter {
   animation: authEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+@keyframes wandFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg) scale(1);
+  }
+  30% {
+    transform: translateY(-2px) rotate(-12deg) scale(1.08);
+  }
+  65% {
+    transform: translateY(1px) rotate(8deg) scale(1.04);
+  }
+}
+
+@keyframes crownFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg) scale(1);
+  }
+  40% {
+    transform: translateY(-2.5px) rotate(-7deg) scale(1.08);
+  }
+  75% {
+    transform: translateY(0.5px) rotate(7deg) scale(1.04);
+  }
+}

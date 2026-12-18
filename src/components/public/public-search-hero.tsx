@@ -16,6 +16,7 @@ import {
 import { ToolFeatureCycleCard } from "@/components/public/tool-cycle-feature-card";
 import { INDIA_STATE_DIRECTORY } from "@/lib/constants/india-locations";
 import { publicJobsApi } from "@/lib/api/public-jobs";
+import { useAuthStore } from "@/store/auth-store";
 import type { PublicJobCard } from "@/types/public-jobs";
 
 const EXPERIENCE_PRESETS = [
@@ -63,7 +64,9 @@ const LOCATION_ALIASES: Record<string, string> = {
 export function PublicSearchHero() {
   const router = useRouter();
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const platformUser = useAuthStore((s) => s.platformUser);
 
+  const [mounted, setMounted] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [experience, setExperience] = useState("");
   const [location, setLocation] = useState("");
@@ -75,6 +78,12 @@ export function PublicSearchHero() {
   const [liveMatches, setLiveMatches] = useState<PublicJobCard[]>([]);
   const [liveTotalCount, setLiveTotalCount] = useState<number>(0);
   const [isSearchingLive, setIsSearchingLive] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isLoggedIn = mounted && Boolean(platformUser);
 
   const buildSearchUrl = (overrides?: {
     q?: string;
@@ -524,26 +533,28 @@ export function PublicSearchHero() {
           )}
         </div>
 
-        {/* Primary & Secondary Action Buttons */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => router.push(buildSearchUrl())}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-5 text-xs font-semibold text-white transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#0A2E5C] hover:shadow-md active:translate-y-0 sm:text-sm"
-          >
-            <span>Browse All Jobs</span>
-            <ArrowRight className="h-4 w-4 text-[#C69749]" />
-          </button>
+        {/* Primary & Secondary Action Buttons (Auto-hidden when logged in) */}
+        {!isLoggedIn && (
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => router.push(buildSearchUrl())}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-5 text-xs font-semibold text-white shadow-[0_3px_0_0_#021126] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#0A2E5C] hover:shadow-md active:translate-y-0 sm:text-sm"
+            >
+              <span>Browse All Jobs</span>
+              <ArrowRight className="h-4 w-4 text-[#C69749]" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => router.push("/jobs?tab=matched")}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-[#7E182B]/80 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] px-5 text-xs font-semibold text-white shadow-[0_3px_0_0_#2A030A] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#E5B869] hover:from-[#6A1020] hover:via-[#540B18] hover:to-[#3E0610] hover:shadow-[0_6px_18px_-4px_rgba(88,13,26,0.45)] active:translate-y-0 sm:text-sm"
-          >
-            <WandSparkles className="h-4 w-4 shrink-0 text-[#E5B869]" />
-            <span>AI Match Jobs</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => router.push("/jobs?tab=matched")}
+              className="group/aimatch inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-[#7E182B]/80 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] px-5 text-xs font-semibold text-white shadow-[0_3px_0_0_#2A030A] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#E5B869] hover:from-[#6A1020] hover:via-[#540B18] hover:to-[#3E0610] hover:shadow-[0_6px_18px_-4px_rgba(88,13,26,0.45)] active:translate-y-0 sm:text-sm"
+            >
+              <WandSparkles className="h-4 w-4 shrink-0 text-[#E5B869] animate-[wandFloat_2.6s_ease-in-out_infinite] motion-reduce:animate-none transition-transform duration-200 group-hover/aimatch:scale-115" />
+              <span>AI Match Jobs</span>
+            </button>
+          </div>
+        )}
 
         {/* Quick Work-Mode & Role Pills */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">

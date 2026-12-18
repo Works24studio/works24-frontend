@@ -115,7 +115,7 @@ export function ProfilePreferencesSection({
         <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
           Add Job Title *
         </label>
-        <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row">
+        <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <input
             type="text"
             value={roleInput}
@@ -127,12 +127,12 @@ export function ProfilePreferencesSection({
               }
             }}
             placeholder="e.g., Backend Engineer, Product Manager"
-            className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] sm:text-[15px]"
+            className="h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-[#041E42] sm:text-[15px]"
           />
           <button
             type="button"
             onClick={addRole}
-            className={`min-h-11 w-full cursor-pointer rounded-xl px-5 py-2.5 text-xs font-medium text-white transition-all sm:w-auto sm:text-sm ${
+            className={`inline-flex h-11 w-full shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl px-5 text-xs font-semibold text-white transition-all sm:w-auto sm:text-sm ${
               hasPendingRole
                 ? "bg-[#041E42] ring-2 ring-[#C69749] ring-offset-1 hover:bg-[#0A2E5C]"
                 : "bg-[#041E42] hover:bg-[#0A2E5C]"
@@ -184,7 +184,7 @@ export function ProfilePreferencesSection({
           <select
             value={workMode}
             onChange={(e) => onChangeWorkMode(e.target.value as WorkMode | "")}
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] sm:text-[15px]"
+            className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-[#041E42] sm:text-[15px]"
           >
             <option value="">Select work mode</option>
             <option value="ON_SITE">On-site</option>
@@ -198,7 +198,7 @@ export function ProfilePreferencesSection({
             Preferred Cities{" "}
             {workMode !== "REMOTE" ? "*" : "(Optional for Remote)"}
           </label>
-          <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row">
+          <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <input
               type="text"
               value={locInput}
@@ -210,12 +210,12 @@ export function ProfilePreferencesSection({
                 }
               }}
               placeholder="e.g., Bengaluru, Delhi NCR"
-              className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42] sm:text-[15px]"
+              className="h-11 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-[#041E42] sm:text-[15px]"
             />
             <button
               type="button"
               onClick={addLocation}
-              className={`min-h-11 w-full cursor-pointer rounded-xl px-4 py-2.5 text-xs font-medium text-white transition-all sm:w-auto sm:text-sm ${
+              className={`inline-flex h-11 w-full shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl px-5 text-xs font-semibold text-white transition-all sm:w-auto sm:text-sm ${
                 hasPendingCity
                   ? "bg-[#041E42] ring-2 ring-[#C69749] ring-offset-1 hover:bg-[#0A2E5C]"
                   : "bg-[#041E42] hover:bg-[#0A2E5C]"
@@ -271,7 +271,7 @@ export function ProfilePreferencesSection({
             value={expectedCtcMin}
             onChange={(e) => onChangeExpectedCtcMin(e.target.value)}
             placeholder="e.g., 1400000"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+            className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-[#041E42]"
           />
         </div>
         <div>
@@ -284,7 +284,7 @@ export function ProfilePreferencesSection({
             value={expectedCtcMax}
             onChange={(e) => onChangeExpectedCtcMax(e.target.value)}
             placeholder="e.g., 2000000"
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+            className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-[#041E42]"
           />
         </div>
         <div>
@@ -296,7 +296,7 @@ export function ProfilePreferencesSection({
             onChange={(e) =>
               onChangeAvailabilityType(e.target.value as AvailabilityType | "")
             }
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+            className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-[#041E42]"
           >
             <option value="">Select availability</option>
             <option value="IMMEDIATE">Immediate Joiner</option>
@@ -318,7 +318,7 @@ export function ProfilePreferencesSection({
             value={noticePeriodDays}
             onChange={(e) => onChangeNoticePeriodDays(e.target.value)}
             placeholder="e.g., 30"
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+            className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-[#041E42]"
           />
         </div>
       )}
@@ -332,7 +332,7 @@ export function ProfilePreferencesSection({
             type="date"
             value={availableFromDate}
             onChange={(e) => onChangeAvailableFromDate(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#041E42]"
+            className="mt-1 h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-[#041E42]"
           />
         </div>
       )}
@@ -350,7 +350,7 @@ export function ProfilePreferencesSection({
                 key={ind}
                 type="button"
                 onClick={() => toggleIndustry(ind)}
-                className={`cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
+                className={`inline-flex h-9 cursor-pointer items-center rounded-xl px-3.5 text-xs font-medium transition-colors sm:text-sm ${
                   active
                     ? "bg-[#041E42] text-white"
                     : "border border-slate-200 bg-[#F6F7F9] text-slate-700 hover:border-[#C69749] hover:text-[#041E42]"

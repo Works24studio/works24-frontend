@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Camera,
-  FileCheck2,
+  FilePenLine,
   Loader2,
   RefreshCw,
   Save,
@@ -154,7 +154,9 @@ export default function CandidateProfilePage() {
   >("");
   const [noticePeriodDays, setNoticePeriodDays] = useState("");
   const [availableFromDate, setAvailableFromDate] = useState("");
-  const [acceptedTerms, setAcceptedTerms] = useState(true);
+
+  // Auto-tick removed: user must explicitly confirm before publishing/saving
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   // Track un-added chip inputs so we can guide users if they forget to click Add
   const [pendingSkillInput, setPendingSkillInput] = useState("");
@@ -330,7 +332,9 @@ export default function CandidateProfilePage() {
     queryClient.invalidateQueries({
       queryKey: ["shell-candidate-profile-status"],
     });
-    queryClient.invalidateQueries({ queryKey: ["candidate-engagement-summary"] });
+    queryClient.invalidateQueries({
+      queryKey: ["candidate-engagement-summary"],
+    });
   };
 
   const isDraftCompletelyEmpty = () => {
@@ -510,7 +514,7 @@ export default function CandidateProfilePage() {
       setToast({
         type: "info",
         title: "One quick click needed",
-        message: `You typed "${pendingSkillInput.trim()}" in Key Skills — click the "Add Skill" button (or press Enter) to add it before saving.`,
+        message: `You typed "${pendingSkillInput.trim()}" in Key Skills — click "Add Skill" (or press Enter) to add it before saving.`,
       });
       return true;
     }
@@ -520,7 +524,7 @@ export default function CandidateProfilePage() {
       setToast({
         type: "info",
         title: "Don't forget to add your job title",
-        message: `You typed "${pendingRoleInput.trim()}" — click the "Add Role" button (or press Enter) so it's included in your preferences.`,
+        message: `You typed "${pendingRoleInput.trim()}" — click "Add Role" (or press Enter) so it's included in your preferences.`,
       });
       return true;
     }
@@ -530,7 +534,7 @@ export default function CandidateProfilePage() {
       setToast({
         type: "info",
         title: "Don't forget to add your city",
-        message: `You typed "${pendingCityInput.trim()}" — click the "Add City" button (or press Enter) so employers know where you want to work.`,
+        message: `You typed "${pendingCityInput.trim()}" — click "Add City" (or press Enter) so employers know where you want to work.`,
       });
       return true;
     }
@@ -546,7 +550,7 @@ export default function CandidateProfilePage() {
         type: "info",
         title: "Nothing to save yet",
         message:
-          "Add your name, city, or any detail first — then hit Save as Draft.",
+          "Add your name, city, or any detail first — then hit Save Draft.",
       });
       return;
     }
@@ -631,11 +635,12 @@ export default function CandidateProfilePage() {
     }
 
     if (!acceptedTerms) {
+      scrollToSection("terms_confirmation");
       setToast({
         type: "warning",
         title: "Quick confirmation needed",
         message:
-          "Please tick the confirmation box above to agree to our Terms of Use and Privacy Policy.",
+          "Please tick the confirmation box below to agree to our Terms of Use and Privacy Policy.",
       });
       return;
     }
@@ -678,22 +683,22 @@ export default function CandidateProfilePage() {
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="h-5 w-5 shrink-0 text-[#9A6F26]" />
               <span>
-                <strong>Draft Preserved:</strong> Your unsaved profile edits from
-                before your session expired were automatically restored.
+                <strong>Draft Restored:</strong> Your unsaved profile edits from
+                before your session expired are back.
               </span>
             </div>
             <button
               type="button"
               onClick={() => draftMutation.mutate()}
-              className="cursor-pointer rounded-xl bg-[#041E42] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0A2E5C]"
+              className="inline-flex h-9 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl bg-[#041E42] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0A2E5C]"
             >
-              Sync Draft Now
+              Save Draft Now
             </button>
           </div>
         )}
 
         {/* Top Profile Header */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs lg:flex-row lg:items-center lg:justify-between sm:p-6">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
               {profile?.photo_url ? (
@@ -729,7 +734,7 @@ export default function CandidateProfilePage() {
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-xl font-semibold text-[#041E42] sm:text-2xl">
                   My Profile
@@ -742,8 +747,8 @@ export default function CandidateProfilePage() {
               </div>
               <p className="mt-1 text-xs text-slate-500 sm:text-sm">
                 {profile?.profile_status === "ACTIVE"
-                  ? "Active Profile · Visible to verified hiring teams"
-                  : "Draft · Employers can see your profile after you publish it."}
+                  ? "Live Profile · Visible to verified hiring teams"
+                  : "Draft · Employers can see your profile once you publish it."}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
                 <button
@@ -751,9 +756,7 @@ export default function CandidateProfilePage() {
                   onClick={() => photoInputRef.current?.click()}
                   className="cursor-pointer font-semibold text-[#9A6F26] hover:underline"
                 >
-                  {profile?.photo_url
-                    ? "Change Photo"
-                    : "Upload Photo (PNG/JPG, max 2 MB)"}
+                  {profile?.photo_url ? "Change Photo" : "Add Photo"}
                 </button>
                 {profile?.photo_url && (
                   <button
@@ -770,23 +773,22 @@ export default function CandidateProfilePage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {/* Uniform Sized Top Actions: 1. Sync CV | 2. Upload CV (Home Page Burgundy Style) */}
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:shrink-0 sm:items-center">
             <Link
               href="/candidate/cv-tools#sync"
-              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-2 text-xs font-semibold text-white shadow-[0_2px_0_0_#021126] transition-all hover:-translate-y-0.5 hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-4 text-xs font-semibold text-white shadow-[0_3px_0_0_#021126] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0 sm:w-auto sm:text-sm"
             >
-              <RefreshCw className="h-4 w-4 text-[#C69749]" />
-              <span>Sync CV with Profile</span>
+              <RefreshCw className="h-4 w-4 shrink-0 text-[#C69749]" />
+              <span>Sync CV</span>
             </Link>
 
             <Link
               href="/candidate/cv-tools"
-              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] sm:w-auto sm:text-sm"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#C69749] bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] px-4 text-xs font-semibold text-white shadow-[0_3px_0_0_#2A030A] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E5B869] hover:from-[#6A1020] hover:via-[#540B18] hover:to-[#3E0610] active:translate-y-0 sm:w-auto sm:text-sm"
             >
-              <FileCheck2 className="h-4 w-4 text-[#B28336]" />
-              <span>
-                {profile?.cv?.has_cv ? "Manage Resume" : "Upload CV"}
-              </span>
+              <FilePenLine className="h-4 w-4 shrink-0 text-[#E5B869]" />
+              <span>Upload CV</span>
             </Link>
           </div>
         </div>
@@ -867,14 +869,17 @@ export default function CandidateProfilePage() {
               onChangeLocInput={setPendingCityInput}
             />
 
-            {/* Confirmation & Save Bar */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
+            {/* Confirmation & Save Bar (Unchecked by default) */}
+            <div
+              id="terms_confirmation"
+              className="scroll-mt-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6"
+            >
               <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-700 sm:text-sm">
                 <input
                   type="checkbox"
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#041E42]"
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#041E42]"
                 />
                 <span>
                   I confirm that the profile details above are accurate and agree
@@ -896,36 +901,36 @@ export default function CandidateProfilePage() {
                 </span>
               </label>
 
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:flex sm:justify-end">
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:flex sm:items-center sm:justify-end">
                 <button
                   type="button"
                   disabled={draftMutation.isPending || publishMutation.isPending}
                   onClick={handleSaveDraftClick}
-                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-6 py-2.5 text-xs font-medium text-[#9A6F26] transition-colors hover:bg-[#FBF7F0] hover:text-[#041E42] disabled:opacity-60 sm:w-auto sm:text-sm"
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#C69749] bg-white px-6 text-xs font-semibold text-[#9A6F26] shadow-[0_2px_0_0_rgba(198,151,73,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0 disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {draftMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Save className="h-4 w-4 text-[#B28336]" />
+                    <Save className="h-4 w-4 shrink-0 text-[#B28336]" />
                   )}
-                  <span>Save as Draft</span>
+                  <span>Save Draft</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={draftMutation.isPending || publishMutation.isPending}
                   onClick={handlePublishClick}
-                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-7 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] disabled:opacity-60 sm:w-auto sm:text-sm"
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-6 text-xs font-semibold text-white shadow-[0_3px_0_0_#021126] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0 disabled:opacity-60 sm:w-auto sm:text-sm"
                 >
                   {publishMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Send className="h-4 w-4 text-[#C69749]" />
+                    <Send className="h-4 w-4 shrink-0 text-[#C69749]" />
                   )}
                   <span>
                     {profile?.profile_status === "ACTIVE"
-                      ? "Save Profile"
-                      : "Create & Publish Profile"}
+                      ? "Save Changes"
+                      : "Publish Profile"}
                   </span>
                 </button>
               </div>
