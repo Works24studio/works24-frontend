@@ -1,5 +1,6 @@
 "use client";
-import Image from "next/image";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
@@ -16,6 +17,7 @@ import type { HiringProfileResponse } from "@/types/employer";
 interface EmployerWelcomeHeaderProps {
   profile?: HiringProfileResponse;
   representativeName?: string | null;
+  isFirstVisit?: boolean;
   onOpenPostJob: () => void;
 }
 
@@ -29,13 +31,23 @@ function getOrgInitials(name?: string | null): string {
 export function EmployerWelcomeHeader({
   profile,
   representativeName,
+  isFirstVisit = false,
   onOpenPostJob,
 }: EmployerWelcomeHeaderProps) {
+  const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [profile?.logo_url]);
+
   const isAgency = profile?.account_type === "RECRUITMENT_AGENCY";
   const orgName = profile?.organisation_name || "Your Hiring Workspace";
   const displayRep =
     profile?.representative_name || representativeName || "Hiring Lead";
+  const greetingPrefix = isFirstVisit ? "Good to see you" : "Welcome back";
   const verifyStatus = profile?.verification_status ?? "PENDING";
+  const isVerified = verifyStatus === "VERIFIED";
+  const hasLogo = Boolean(profile?.logo_url) && !logoError;
 
   return (
     <section
@@ -43,15 +55,14 @@ export function EmployerWelcomeHeader({
       className="animate-auth-enter rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_5px_0_0_rgba(4,30,66,0.07)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#C69749]/80 hover:shadow-[0_16px_30px_-12px_rgba(4,30,66,0.14)] sm:p-6"
     >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-        {/* Left: Organization Identity + Welcome */}
+        {/* Left: Organization Identity + Greeting */}
         <div className="flex min-w-0 items-start gap-4 sm:items-center">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#C69749] bg-[#FBF7F0] text-base font-semibold text-[#041E42] shadow-[0_3px_0_0_rgba(198,151,73,0.3)] sm:h-[72px] sm:w-[72px]">
-            {profile?.logo_url ? (
-              <Image
-                src={profile.logo_url}
+            {hasLogo ? (
+              <img
+                src={profile!.logo_url!}
                 alt={orgName}
-                width={72}
-                height={72}
+                onError={() => setLogoError(true)}
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -67,19 +78,21 @@ export function EmployerWelcomeHeader({
                 ) : (
                   <Building2 className="h-3 w-3" />
                 )}
-                <span>{isAgency ? "Recruitment Agency" : "Direct Employer"}</span>
+                <span>
+                  {isAgency ? "Recruitment Agency" : "Direct Employer"}
+                </span>
               </span>
 
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                  verifyStatus === "VERIFIED"
+                  isVerified
                     ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                     : verifyStatus === "REJECTED"
                       ? "border-red-200 bg-red-50 text-red-700"
                       : "border-[#C69749] bg-[#FBF7F0] text-[#9A6F26]"
                 }`}
               >
-                {verifyStatus === "VERIFIED" ? (
+                {isVerified ? (
                   <BadgeCheck className="h-3.5 w-3.5 text-emerald-600" />
                 ) : verifyStatus === "REJECTED" ? (
                   <ShieldAlert className="h-3.5 w-3.5 text-red-600" />
@@ -87,7 +100,7 @@ export function EmployerWelcomeHeader({
                   <Clock className="h-3.5 w-3.5 text-[#B28336]" />
                 )}
                 <span>
-                  {verifyStatus === "VERIFIED"
+                  {isVerified
                     ? "Verified Organisation"
                     : verifyStatus === "REJECTED"
                       ? "Action Needed on Verification"
@@ -97,7 +110,7 @@ export function EmployerWelcomeHeader({
             </div>
 
             <h2 className="mt-1.5 truncate text-xl font-semibold text-[#041E42] sm:text-2xl">
-              Welcome, {displayRep}
+              {greetingPrefix}, {displayRep}
             </h2>
 
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 sm:text-sm">

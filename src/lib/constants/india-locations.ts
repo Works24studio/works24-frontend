@@ -1,0 +1,55 @@
+export interface IndiaStateGroup {
+  state: string;
+  cities: string[];
+}
+
+export const POPULAR_INDIA_HUBS = [
+  "Remote",
+  "Delhi NCR",
+  "Bengaluru",
+  "Mumbai",
+  "Hyderabad",
+  "Pune",
+  "Chennai",
+  "Kolkata",
+  "Ahmedabad",
+] as const;
+
+export const INDIA_STATE_DIRECTORY: IndiaStateGroup[] = [
+  { state: "Delhi NCR", cities: ["New Delhi", "Gurugram", "Noida", "Greater Noida", "Faridabad", "Ghaziabad"] },
+  { state: "Maharashtra", cities: ["Mumbai", "Pune", "Nagpur", "Thane", "Navi Mumbai", "Nashik", "Aurangabad", "Kolhapur"] },
+  { state: "Karnataka", cities: ["Bengaluru", "Mysuru", "Mangaluru", "Hubballi", "Belagavi"] },
+  { state: "Telangana", cities: ["Hyderabad", "Warangal", "Nizamabad", "Karimnagar"] },
+  { state: "Tamil Nadu", cities: ["Chennai", "Coimbatore", "Madurai", "Tiruchirappalli", "Salem", "Vellore"] },
+  { state: "Gujarat", cities: ["Ahmedabad", "Surat", "Vadodara", "Rajkot", "Gandhinagar", "Bhavnagar"] },
+  { state: "Uttar Pradesh", cities: ["Lucknow", "Noida", "Kanpur", "Agra", "Varanasi", "Prayagraj", "Meerut"] },
+  { state: "West Bengal", cities: ["Kolkata", "Howrah", "Siliguri", "Durgapur", "Asansol"] },
+  { state: "Rajasthan", cities: ["Jaipur", "Jodhpur", "Udaipur", "Kota", "Ajmer", "Bikaner"] },
+  { state: "Haryana", cities: ["Gurugram", "Faridabad", "Panchkula", "Panipat", "Ambala", "Rohtak", "Karnal"] },
+  { state: "Punjab", cities: ["Chandigarh", "Mohali", "Ludhiana", "Amritsar", "Jalandhar", "Patiala"] },
+  { state: "Kerala", cities: ["Kochi", "Thiruvananthapuram", "Kozhikode", "Thrissur", "Kollam"] },
+  { state: "Madhya Pradesh", cities: ["Indore", "Bhopal", "Jabalpur", "Gwalior", "Ujjain"] },
+  { state: "Andhra Pradesh", cities: ["Visakhapatnam", "Vijayawada", "Guntur", "Tirupati", "Kakinada"] },
+  { state: "Bihar", cities: ["Patna", "Gaya", "Muzaffarpur", "Bhagalpur"] },
+  { state: "Odisha", cities: ["Bhubaneswar", "Cuttack", "Rourkela", "Puri"] },
+  { state: "Jharkhand", cities: ["Ranchi", "Jamshedpur", "Dhanbad", "Bokaro"] },
+  { state: "Assam", cities: ["Guwahati", "Silchar", "Dibrugarh", "Jorhat"] },
+  { state: "Chhattisgarh", cities: ["Raipur", "Bilaspur", "Durg", "Bhilai"] },
+  { state: "Uttarakhand", cities: ["Dehradun", "Haridwar", "Roorkee", "Haldwani"] },
+  { state: "Himachal Pradesh", cities: ["Shimla", "Dharamshala", "Solan", "Baddi", "Mandi"] },
+  { state: "Goa", cities: ["Panaji", "Margao", "Vasco da Gama"] },
+  { state: "Jammu & Kashmir", cities: ["Srinagar", "Jammu"] },
+  { state: "Chandigarh", cities: ["Chandigarh"] },
+  { state: "Puducherry", cities: ["Puducherry"] },
+  { state: "Tripura", cities: ["Agartala"] },
+  { state: "Meghalaya", cities: ["Shillong"] },
+  { state: "Manipur", cities: ["Imphal"] },
+  { state: "Nagaland", cities: ["Kohima", "Dimapur"] },
+  { state: "Arunachal Pradesh", cities: ["Itanagar"] },
+  { state: "Mizoram", cities: ["Aizawl"] },
+  { state: "Sikkim", cities: ["Gangtok"] },
+  { state: "Ladakh", cities: ["Leh"] },
+  { state: "Andaman & Nicobar", cities: ["Port Blair"] },
+  { state: "Dadra & Nagar Haveli and Daman & Diu", cities: ["Daman", "Silvassa"] },
+  { state: "Lakshadweep", cities: ["Kavaratti"] },
+];

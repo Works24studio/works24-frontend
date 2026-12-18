@@ -1218,7 +1218,7 @@ export function Navbar() {
                       <span>Pricing Plans</span>
                     </Link>
 
-                    <button
+                    <button suppressHydrationWarning
                       type="button"
                       onClick={() => {
                         closeMobileMenu();

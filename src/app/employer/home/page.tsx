@@ -99,6 +99,7 @@ export default function EmployerHomePage() {
           <EmployerWelcomeHeader
             profile={profile}
             representativeName={platformUser?.full_name}
+            isFirstVisit={Boolean(platformUser?.is_first_visit)}
             onOpenPostJob={handleOpenNewJob}
           />
 

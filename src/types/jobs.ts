@@ -67,11 +67,13 @@ export interface PublicJobDetail extends PublicJobCard {
 export interface PublicJobSearchParams {
   q?: string;
   location?: string;
+  state?: string;
   workplace_type?: string;
   experience_range?: string;
   department?: string;
   employment_type?: string;
   min_salary_lpa?: number;
+  sort_by?: "relevance" | "latest" | "salary_high";
   limit?: number;
   offset?: number;
 }

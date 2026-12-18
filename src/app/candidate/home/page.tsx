@@ -13,7 +13,7 @@ import {
   Bookmark,
   CheckCircle2,
   Eye,
-  FileCheck2,
+  FilePenLine,
   FileText,
   Info,
   Send,
@@ -27,6 +27,7 @@ import { JobCard } from "@/components/shared/job-card";
 import { JobDetailModal } from "@/components/shared/job-detail-modal";
 import { candidateApi } from "@/lib/api/candidate";
 import { candidateJobActionsApi } from "@/lib/api/jobs";
+import { useAuthStore } from "@/store/auth-store";
 import type { PublicJobCard } from "@/types/jobs";
 
 function getInitials(fullName?: string | null): string {
@@ -113,6 +114,7 @@ function CareerHomeSkeleton() {
 export default function CandidateCareerHomePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { platformUser } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [photoPopoutOpen, setPhotoPopoutOpen] = useState(false);
@@ -186,6 +188,9 @@ export default function CandidateCareerHomePage() {
   const strength = getStrengthTheme(completeness);
   const initials = getInitials(profile?.full_name);
   const hasPhoto = Boolean(profile?.photo_url) && !photoLoadError;
+  const greetingPrefix = platformUser?.is_first_visit
+    ? "Good to see you"
+    : "Welcome back";
 
   const ringRadius = 30;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -295,7 +300,7 @@ export default function CandidateCareerHomePage() {
                       href="/candidate/profile"
                       className="truncate text-xl font-semibold text-[#041E42] transition-colors hover:text-[#9A6F26] sm:text-2xl"
                     >
-                      Welcome back, {profile?.full_name || "there"}
+                      {greetingPrefix}, {profile?.full_name || "there"}
                     </Link>
 
                     <div
@@ -339,7 +344,7 @@ export default function CandidateCareerHomePage() {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2.5">
                 <Link
                   href="/candidate/profile"
                   className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-[#041E42] transition-colors hover:border-[#C69749] hover:bg-[#F6F7F9] sm:text-sm"
@@ -350,10 +355,10 @@ export default function CandidateCareerHomePage() {
 
                 <Link
                   href="/candidate/cv-tools"
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-white px-4 py-2 text-xs font-medium text-[#9A6F26] shadow-[0_3px_0_0_rgba(198,151,73,0.35)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FBF7F0] hover:text-[#041E42] active:translate-y-0 sm:text-sm"
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] px-4 py-2 text-xs font-semibold text-white shadow-[0_3px_0_0_#2A030A] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E5B869] hover:from-[#6A1020] hover:via-[#540B18] hover:to-[#3E0610] active:translate-y-0 sm:text-sm"
                 >
-                  <FileCheck2 className="h-4 w-4 text-[#B28336]" />
-                  <span>CV Tools</span>
+                  <FilePenLine className="h-4 w-4 text-[#E5B869]" />
+                  <span>Upload CV</span>
                 </Link>
               </div>
             </div>

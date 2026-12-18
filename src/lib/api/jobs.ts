@@ -11,6 +11,8 @@ export const publicJobsApi = {
     const query = new URLSearchParams();
     if (params.q) query.set("q", params.q);
     if (params.location) query.set("location", params.location);
+    if (params.state) query.set("state", params.state);
+    if (params.sort_by) query.set("sort_by", params.sort_by);
     if (params.workplace_type) query.set("workplace_type", params.workplace_type);
     if (params.experience_range)
       query.set("experience_range", params.experience_range);

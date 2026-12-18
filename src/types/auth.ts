@@ -47,6 +47,7 @@ export interface PlatformUserSummary {
   phone?: string | null;
   account_status: "ACTIVE" | "SUSPENDED" | "PENDING_VERIFICATION" | string;
   is_verified: boolean;
+  is_first_visit?: boolean;
   candidate_profile_id?: string | null;
   full_name?: string | null;
   primary_portal: PlatformPortal;
