@@ -28,6 +28,10 @@ interface ProfilePreferencesSectionProps {
   availableFromDate: string;
   onChangeAvailableFromDate: (val: string) => void;
   formOptions?: CandidateFormOptions;
+  roleInput?: string;
+  onChangeRoleInput?: (val: string) => void;
+  locInput?: string;
+  onChangeLocInput?: (val: string) => void;
 }
 
 export function ProfilePreferencesSection({
@@ -50,9 +54,18 @@ export function ProfilePreferencesSection({
   availableFromDate,
   onChangeAvailableFromDate,
   formOptions,
+  roleInput: controlledRoleInput,
+  onChangeRoleInput,
+  locInput: controlledLocInput,
+  onChangeLocInput,
 }: ProfilePreferencesSectionProps) {
-  const [roleInput, setRoleInput] = useState("");
-  const [locInput, setLocInput] = useState("");
+  const [internalRoleInput, setInternalRoleInput] = useState("");
+  const [internalLocInput, setInternalLocInput] = useState("");
+
+  const roleInput = controlledRoleInput ?? internalRoleInput;
+  const setRoleInput = onChangeRoleInput ?? setInternalRoleInput;
+  const locInput = controlledLocInput ?? internalLocInput;
+  const setLocInput = onChangeLocInput ?? setInternalLocInput;
 
   const addRole = () => {
     const val = roleInput.trim();
@@ -79,6 +92,9 @@ export function ProfilePreferencesSection({
       onChangePreferredIndustries([...preferredIndustries, ind]);
     }
   };
+
+  const hasPendingRole = roleInput.trim().length > 0;
+  const hasPendingCity = locInput.trim().length > 0;
 
   return (
     <section
@@ -116,11 +132,26 @@ export function ProfilePreferencesSection({
           <button
             type="button"
             onClick={addRole}
-            className="min-h-11 w-full cursor-pointer rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
+            className={`min-h-11 w-full cursor-pointer rounded-xl px-5 py-2.5 text-xs font-medium text-white transition-all sm:w-auto sm:text-sm ${
+              hasPendingRole
+                ? "bg-[#041E42] ring-2 ring-[#C69749] ring-offset-1 hover:bg-[#0A2E5C]"
+                : "bg-[#041E42] hover:bg-[#0A2E5C]"
+            }`}
           >
             Add Role
           </button>
         </div>
+
+        {hasPendingRole && (
+          <p className="mt-2 text-xs font-medium text-[#9A6F26]">
+            Tip: Click <strong>Add Role</strong> (or press{" "}
+            <kbd className="rounded border border-[#C69749]/50 bg-[#FBF7F0] px-1.5 py-0.5 font-mono text-[10px]">
+              Enter
+            </kbd>
+            ) to save &ldquo;{roleInput.trim()}&rdquo; to your job titles.
+          </p>
+        )}
+
         <div className="mt-2.5 flex flex-wrap gap-2">
           {preferredJobRoles.map((role) => (
             <span
@@ -148,7 +179,7 @@ export function ProfilePreferencesSection({
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-             Work Mode
+            Work Mode
           </label>
           <select
             value={workMode}
@@ -184,11 +215,26 @@ export function ProfilePreferencesSection({
             <button
               type="button"
               onClick={addLocation}
-              className="min-h-11 w-full cursor-pointer rounded-xl bg-[#041E42] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
+              className={`min-h-11 w-full cursor-pointer rounded-xl px-4 py-2.5 text-xs font-medium text-white transition-all sm:w-auto sm:text-sm ${
+                hasPendingCity
+                  ? "bg-[#041E42] ring-2 ring-[#C69749] ring-offset-1 hover:bg-[#0A2E5C]"
+                  : "bg-[#041E42] hover:bg-[#0A2E5C]"
+              }`}
             >
               Add City
             </button>
           </div>
+
+          {hasPendingCity && (
+            <p className="mt-2 text-xs font-medium text-[#9A6F26]">
+              Tip: Click <strong>Add City</strong> (or press{" "}
+              <kbd className="rounded border border-[#C69749]/50 bg-[#FBF7F0] px-1.5 py-0.5 font-mono text-[10px]">
+                Enter
+              </kbd>
+              ) to include &ldquo;{locInput.trim()}&rdquo;.
+            </p>
+          )}
+
           <div className="mt-2 flex flex-wrap gap-1.5">
             {preferredWorkLocations.map((loc) => (
               <span
@@ -217,7 +263,7 @@ export function ProfilePreferencesSection({
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Minimum Annual Salary  (₹)
+            Minimum Annual Salary (₹)
           </label>
           <input
             type="number"
@@ -230,7 +276,7 @@ export function ProfilePreferencesSection({
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700 sm:text-[13px]">
-            Maximum Annual Salary  (₹)
+            Maximum Annual Salary (₹)
           </label>
           <input
             type="number"

@@ -65,6 +65,14 @@ interface CandidateProfileDraftSnapshot {
   availableFromDate: string;
 }
 
+function scrollToSection(sectionId: string) {
+  if (typeof document === "undefined") return;
+  const el = document.getElementById(sectionId);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
 function ProfileFormSkeleton() {
   return (
     <div className="space-y-5">
@@ -147,6 +155,11 @@ export default function CandidateProfilePage() {
   const [noticePeriodDays, setNoticePeriodDays] = useState("");
   const [availableFromDate, setAvailableFromDate] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(true);
+
+  // Track un-added chip inputs so we can guide users if they forget to click Add
+  const [pendingSkillInput, setPendingSkillInput] = useState("");
+  const [pendingRoleInput, setPendingRoleInput] = useState("");
+  const [pendingCityInput, setPendingCityInput] = useState("");
 
   const [toast, setToast] = useState<SideToastState | null>(null);
 
@@ -396,15 +409,15 @@ export default function CandidateProfilePage() {
     onSuccess: (res) => {
       setToast({
         type: "success",
-        title: "Profile Photo Updated",
-        message: res.message || "Your profile photo is now live.",
+        title: "Looking great!",
+        message: res.message || "Your new profile photo is live.",
       });
       invalidateProfileCaches();
     },
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Photo Upload Failed",
+        title: "Couldn't upload your photo",
         message: extractApiErrorMessage(err),
       });
     },
@@ -415,15 +428,15 @@ export default function CandidateProfilePage() {
     onSuccess: (res) => {
       setToast({
         type: "success",
-        title: "Photo Removed",
-        message: res.message || "Your profile photo has been removed.",
+        title: "Photo removed",
+        message: res.message || "We've removed your profile photo.",
       });
       invalidateProfileCaches();
     },
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Could Not Remove Photo",
+        title: "Couldn't remove photo",
         message: extractApiErrorMessage(err),
       });
     },
@@ -453,18 +466,18 @@ export default function CandidateProfilePage() {
       setRestoredFromExpiredSession(false);
       setToast({
         type: "success",
-        title: "Draft Saved",
+        title: "Draft safely saved",
         message:
           res.message ||
-          "Your draft is saved and preserved across login sessions.",
+          "You can come back anytime and pick up right where you left off.",
       });
       invalidateProfileCaches();
     },
     onError: (err) => {
       setToast({
-        type: "error",
-        title: "Draft Preserved Locally",
-        message: `${extractApiErrorMessage(err)} Your edits remain safely saved in your browser.`,
+        type: "warning",
+        title: "Saved on this device",
+        message: `${extractApiErrorMessage(err)} Don't worry — your edits are still safely stored in your browser.`,
       });
     },
   });
@@ -476,27 +489,64 @@ export default function CandidateProfilePage() {
       setRestoredFromExpiredSession(false);
       setToast({
         type: "success",
-        title: "Profile Published",
-        message: "Your profile is live and visible to verified employers.",
+        title: "You're live on Works24!",
+        message:
+          "Your profile is published and ready to be discovered by verified employers.",
       });
       invalidateProfileCaches();
     },
     onError: (err) => {
       setToast({
         type: "error",
-        title: "Please Check Required Fields",
+        title: "Let's double-check a detail",
         message: extractApiErrorMessage(err),
       });
     },
   });
 
+  const checkPendingChipInputs = (): boolean => {
+    if (pendingSkillInput.trim()) {
+      scrollToSection("skills");
+      setToast({
+        type: "info",
+        title: "One quick click needed",
+        message: `You typed "${pendingSkillInput.trim()}" in Key Skills — click the "Add Skill" button (or press Enter) to add it before saving.`,
+      });
+      return true;
+    }
+
+    if (pendingRoleInput.trim()) {
+      scrollToSection("job_preferences");
+      setToast({
+        type: "info",
+        title: "Don't forget to add your job title",
+        message: `You typed "${pendingRoleInput.trim()}" — click the "Add Role" button (or press Enter) so it's included in your preferences.`,
+      });
+      return true;
+    }
+
+    if (pendingCityInput.trim()) {
+      scrollToSection("job_preferences");
+      setToast({
+        type: "info",
+        title: "Don't forget to add your city",
+        message: `You typed "${pendingCityInput.trim()}" — click the "Add City" button (or press Enter) so employers know where you want to work.`,
+      });
+      return true;
+    }
+
+    return false;
+  };
+
   const handleSaveDraftClick = () => {
+    if (checkPendingChipInputs()) return;
+
     if (isDraftCompletelyEmpty()) {
       setToast({
-        type: "warning",
-        title: "Empty Draft",
+        type: "info",
+        title: "Nothing to save yet",
         message:
-          "Your draft is empty. Please fill in at least one field before saving.",
+          "Add your name, city, or any detail first — then hit Save as Draft.",
       });
       return;
     }
@@ -504,34 +554,88 @@ export default function CandidateProfilePage() {
   };
 
   const handlePublishClick = () => {
-    const missing: string[] = [];
-    if (!fullName.trim()) missing.push("Full Name");
-    if (!currentCity.trim()) missing.push("Current City");
+    if (checkPendingChipInputs()) return;
+
+    if (!fullName.trim() || !currentCity.trim()) {
+      scrollToSection("basic_details");
+      setToast({
+        type: "warning",
+        title: "Almost there — basic details needed",
+        message: !fullName.trim()
+          ? "Please enter your Full Name so recruiters know who you are."
+          : "Please add your Current City so we can match you with nearby roles.",
+      });
+      return;
+    }
+
     if (experienceMode === "EXPERIENCED" && experiences.length === 0) {
-      missing.push("at least 1 Work Experience role");
+      scrollToSection("work_experience");
+      setToast({
+        type: "warning",
+        title: "Add your work experience",
+        message:
+          'Since you selected Experienced, click "Add Role" to include at least one past or current job.',
+      });
+      return;
     }
 
     const validEdu = educations.some(
       (ed) => ed.qualification.trim() && ed.institution.trim()
     );
-    if (!validEdu) missing.push("Education (Qualification & College)");
+    if (!validEdu) {
+      scrollToSection("education");
+      setToast({
+        type: "warning",
+        title: "Add your education",
+        message:
+          "Please fill in your Qualification and College/University before publishing.",
+      });
+      return;
+    }
 
     const validSkills = skills.filter((s) =>
       (s.canonical_name || s.name || "").trim()
     );
-    if (validSkills.length < 3) missing.push("at least 3 Key Skills");
-
-    if (preferredJobRoles.length === 0) missing.push("at least 1 Job Title");
-    if (workMode !== "REMOTE" && preferredWorkLocations.length === 0) {
-      missing.push("at least 1 Preferred City");
-    }
-    if (!acceptedTerms) missing.push("Terms & Privacy confirmation");
-
-    if (missing.length > 0) {
+    if (validSkills.length < 3) {
+      scrollToSection("skills");
+      const remaining = 3 - validSkills.length;
       setToast({
         type: "warning",
-        title: "Complete Required Details",
-        message: `Please add: ${missing.join(", ")}.`,
+        title: `Add ${remaining} more skill${remaining === 1 ? "" : "s"}`,
+        message:
+          'Type a skill and click "Add Skill" (or press Enter). Adding at least 3 skills helps our AI match you to better jobs.',
+      });
+      return;
+    }
+
+    if (preferredJobRoles.length === 0) {
+      scrollToSection("job_preferences");
+      setToast({
+        type: "warning",
+        title: "What role are you looking for?",
+        message:
+          'Type a job title under Job Preferences and click "Add Role" (or press Enter) to add it.',
+      });
+      return;
+    }
+
+    if (workMode !== "REMOTE" && preferredWorkLocations.length === 0) {
+      scrollToSection("job_preferences");
+      setToast({
+        type: "warning",
+        title: "Where would you like to work?",
+        message:
+          'Type a city under Preferred Cities and click "Add City" (or press Enter) — or switch Work Mode to Remote.',
+      });
+      return;
+    }
+
+    if (!acceptedTerms) {
+      setToast({
+        type: "warning",
+        title: "Quick confirmation needed",
+        message:
+          "Please tick the confirmation box above to agree to our Terms of Use and Privacy Policy.",
       });
       return;
     }
@@ -544,9 +648,9 @@ export default function CandidateProfilePage() {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
       setToast({
-        type: "error",
-        title: "File Too Large",
-        message: "Please choose a PNG, JPG, or WEBP photo under 2 MB.",
+        type: "warning",
+        title: "That photo is a bit large",
+        message: "Please pick a PNG, JPG, or WEBP image under 2 MB.",
       });
       return;
     }
@@ -733,6 +837,8 @@ export default function CandidateProfilePage() {
               onChangeSkills={setSkills}
               certifications={certifications}
               onChangeCertifications={setCertifications}
+              skillInput={pendingSkillInput}
+              onChangeSkillInput={setPendingSkillInput}
             />
 
             <ProfilePreferencesSection
@@ -755,6 +861,10 @@ export default function CandidateProfilePage() {
               availableFromDate={availableFromDate}
               onChangeAvailableFromDate={setAvailableFromDate}
               formOptions={optionsQuery.data}
+              roleInput={pendingRoleInput}
+              onChangeRoleInput={setPendingRoleInput}
+              locInput={pendingCityInput}
+              onChangeLocInput={setPendingCityInput}
             />
 
             {/* Confirmation & Save Bar */}

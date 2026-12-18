@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Award, GraduationCap, Pin, Plus, Trash2, X } from "lucide-react";
+import { Award, Pin, Plus, Trash2, X } from "lucide-react";
 import type {
   CandidateCertificationItem,
   CandidateEducationItem,
@@ -15,6 +15,8 @@ interface ProfileEducationSkillsProps {
   onChangeSkills: (items: CandidateSkillItem[]) => void;
   certifications: CandidateCertificationItem[];
   onChangeCertifications: (items: CandidateCertificationItem[]) => void;
+  skillInput?: string;
+  onChangeSkillInput?: (val: string) => void;
 }
 
 export function ProfileEducationSkills({
@@ -24,8 +26,12 @@ export function ProfileEducationSkills({
   onChangeSkills,
   certifications,
   onChangeCertifications,
+  skillInput: controlledSkillInput,
+  onChangeSkillInput,
 }: ProfileEducationSkillsProps) {
-  const [skillInput, setSkillInput] = useState("");
+  const [internalSkillInput, setInternalSkillInput] = useState("");
+  const skillInput = controlledSkillInput ?? internalSkillInput;
+  const setSkillInput = onChangeSkillInput ?? setInternalSkillInput;
 
   const addEducation = () => {
     onChangeEducations([
@@ -87,6 +93,8 @@ export function ProfileEducationSkills({
       },
     ]);
   };
+
+  const hasPendingSkill = skillInput.trim().length > 0;
 
   return (
     <div className="space-y-6">
@@ -251,11 +259,25 @@ export function ProfileEducationSkills({
           <button
             type="button"
             onClick={handleAddSkill}
-            className="min-h-11 w-full cursor-pointer rounded-xl bg-[#041E42] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#0A2E5C] sm:w-auto sm:text-sm"
+            className={`min-h-11 w-full cursor-pointer rounded-xl px-5 py-2.5 text-xs font-medium text-white transition-all sm:w-auto sm:text-sm ${
+              hasPendingSkill
+                ? "bg-[#041E42] ring-2 ring-[#C69749] ring-offset-1 hover:bg-[#0A2E5C]"
+                : "bg-[#041E42] hover:bg-[#0A2E5C]"
+            }`}
           >
             Add Skill
           </button>
         </div>
+
+        {hasPendingSkill && (
+          <p className="mt-2 text-xs font-medium text-[#9A6F26]">
+            Tip: Click <strong>Add Skill</strong> (or press{" "}
+            <kbd className="rounded border border-[#C69749]/50 bg-[#FBF7F0] px-1.5 py-0.5 font-mono text-[10px]">
+              Enter
+            </kbd>
+            ) to add &ldquo;{skillInput.trim()}&rdquo; to your profile.
+          </p>
+        )}
 
         <div className="mt-4 flex flex-wrap gap-2">
           {skills.map((sk, idx) => {
@@ -310,7 +332,7 @@ export function ProfileEducationSkills({
                 Certificates (Optional)
               </h2>
               <p className="text-xs text-slate-500 sm:text-sm">
-                Add certificates you’ve earned.
+                Add certificates you&apos;ve earned.
               </p>
             </div>
           </div>

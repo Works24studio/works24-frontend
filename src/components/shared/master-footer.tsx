@@ -101,7 +101,7 @@ const SOCIAL_LINKS = [
   },
   {
     name: "YouTube",
-    href: "https://www.youtube.com/@works24in",
+    href: "https://www.youtube.com/@Works24-in",
     hoverClass: "hover:bg-[#FF0000] hover:text-white hover:border-[#FF0000]",
     icon: (
       <svg
