@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Camera,
+  Download,
   FilePenLine,
   Loader2,
   RefreshCw,
@@ -328,6 +329,47 @@ export default function CandidateProfilePage() {
     availableFromDate,
   ]);
 
+  // Count completed CV stages live — any 1 stage unlocks instant ATS CV download
+  const completedCvStagesCount = useMemo(() => {
+    let count = 0;
+    if (fullName.trim() || headline.trim() || aboutMe.trim()) count += 1;
+    if (
+      experiences.some(
+        (e) => e.job_title?.trim() || e.company_name?.trim()
+      )
+    ) {
+      count += 1;
+    }
+    if (projects.some((p) => p.project_name?.trim())) count += 1;
+    if (
+      educations.some(
+        (ed) => ed.qualification?.trim() || ed.institution?.trim()
+      )
+    ) {
+      count += 1;
+    }
+    if (
+      skills.some((s) => (s.canonical_name || s.name || "").trim()) ||
+      pendingSkillInput.trim().length > 0 ||
+      certifications.some((c) => c.certification_name?.trim())
+    ) {
+      count += 1;
+    }
+    return count;
+  }, [
+    fullName,
+    headline,
+    aboutMe,
+    experiences,
+    projects,
+    educations,
+    skills,
+    pendingSkillInput,
+    certifications,
+  ]);
+
+  const canDownloadCv = completedCvStagesCount > 0;
+
   const invalidateProfileCaches = () => {
     queryClient.invalidateQueries({ queryKey: ["candidate-profile-self"] });
     queryClient.invalidateQueries({ queryKey: ["navbar-candidate-profile"] });
@@ -409,6 +451,102 @@ export default function CandidateProfilePage() {
     portfolio_github_url: portfolioGithubUrl.trim() || null,
     accepted_terms_and_privacy: acceptedTerms,
   });
+
+  const buildDownloadCvPayload = () => {
+    const cleanSkills = skills
+      .filter((s) => (s.canonical_name || s.name || "").trim())
+      .map((s) => ({
+        name: (s.canonical_name || s.name || "").trim(),
+        canonical_name: (s.canonical_name || s.name || "").trim(),
+        is_pinned: s.is_pinned,
+      }));
+
+    if (pendingSkillInput.trim()) {
+      cleanSkills.push({
+        name: pendingSkillInput.trim(),
+        canonical_name: pendingSkillInput.trim(),
+        is_pinned: false,
+      });
+    }
+
+    return {
+      full_name: fullName.trim() || null,
+      current_city: currentCity.trim() || null,
+      headline: headline.trim() || null,
+      about_me: aboutMe.trim() || null,
+      linkedin_url: linkedinUrl.trim() || null,
+      portfolio_github_url: portfolioGithubUrl.trim() || null,
+      experiences: experiences.map((e) => ({
+        company_name: e.company_name,
+        job_title: e.job_title,
+        start_month: e.start_month,
+        start_year: e.start_year,
+        end_month: e.end_month ?? null,
+        end_year: e.end_year ?? null,
+        is_current: e.is_current,
+        description: e.description ?? null,
+      })),
+      projects: projects.map((p) => ({
+        project_name: p.project_name,
+        organisation_name: p.organisation_name ?? null,
+        start_month: p.start_month ?? null,
+        start_year: p.start_year ?? null,
+        end_month: p.end_month ?? null,
+        end_year: p.end_year ?? null,
+        is_ongoing: p.is_ongoing,
+        description: p.description ?? null,
+        project_url: p.project_url ?? null,
+      })),
+      educations: educations
+        .filter((ed) => ed.qualification?.trim() || ed.institution?.trim())
+        .map((ed) => ({
+          qualification: ed.qualification,
+          institution: ed.institution,
+          field_of_study: ed.field_of_study ?? null,
+          graduation_year: ed.graduation_year,
+          is_currently_studying: ed.is_currently_studying,
+        })),
+      skills: cleanSkills,
+      certifications: certifications.map((c) => ({
+        certification_name: c.certification_name,
+        issuing_organisation: c.issuing_organisation ?? null,
+        issue_year: c.issue_year ?? null,
+        credential_url: c.credential_url ?? null,
+      })),
+    };
+  };
+
+  const downloadCvMutation = useMutation({
+    mutationFn: () => candidateApi.downloadProfileCv(buildDownloadCvPayload()),
+    onSuccess: ({ filename }) => {
+      setToast({
+        type: "success",
+        title: "ATS CV Downloaded",
+        message: `${filename} is ready (${completedCvStagesCount} of 5 profile sections included).`,
+      });
+    },
+    onError: (err) => {
+      setToast({
+        type: "error",
+        title: "Couldn't generate your CV",
+        message: extractApiErrorMessage(err),
+      });
+    },
+  });
+
+  const handleDownloadCvClick = () => {
+    if (!canDownloadCv) {
+      scrollToSection("basic_details");
+      setToast({
+        type: "info",
+        title: "Complete any section first",
+        message:
+          "Add at least one section (such as your name, work experience, education, or skills) to download your ATS CV.",
+      });
+      return;
+    }
+    downloadCvMutation.mutate();
+  };
 
   const photoUploadMutation = useMutation({
     mutationFn: (file: File) => candidateApi.uploadPhoto(file),
@@ -703,7 +841,7 @@ export default function CandidateProfilePage() {
         )}
 
         {/* Top Profile Header (Synced Ring + Color Tone with Navbar) */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs lg:flex-row lg:items-center lg:justify-between sm:p-6">
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs xl:flex-row xl:items-center xl:justify-between sm:p-6">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
               <ProfileProgressRing
@@ -782,23 +920,54 @@ export default function CandidateProfilePage() {
             </div>
           </div>
 
-          {/* Uniform Sized Top Actions: 1. Sync CV | 2. Upload CV (Home Page Burgundy Style) */}
-          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:shrink-0 sm:items-center">
-            <Link
-              href="/candidate/cv-tools#sync"
-              className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-4 text-xs font-semibold text-white shadow-[0_3px_0_0_#021126] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0 sm:w-auto sm:text-sm"
+          {/* Uniform h-10 Header Actions: Download CV (any stage done) | Sync CV | Upload CV */}
+          <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:shrink-0 sm:items-center">
+            <button
+              type="button"
+              disabled={downloadCvMutation.isPending}
+              onClick={handleDownloadCvClick}
+              title={
+                canDownloadCv
+                  ? `Download ATS PDF CV (${completedCvStagesCount} of 5 sections ready)`
+                  : "Complete any section of your profile to download your CV"
+              }
+              className={`inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-4 text-xs font-semibold transition-all duration-200 sm:w-auto sm:text-sm ${
+                canDownloadCv
+                  ? "border-[#C69749] bg-[#FBF7F0] text-[#041E42] shadow-[0_3px_0_0_rgba(198,151,73,0.45)] hover:-translate-y-0.5 hover:bg-[#C69749] hover:text-[#041E42] active:translate-y-0"
+                  : "border-slate-200 bg-slate-50 text-slate-400 hover:border-slate-300"
+              } disabled:opacity-60`}
             >
-              <RefreshCw className="h-4 w-4 shrink-0 text-[#C69749]" />
-              <span>Sync CV</span>
-            </Link>
+              {downloadCvMutation.isPending ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#9A6F26]" />
+              ) : (
+                <Download
+                  className={`h-4 w-4 shrink-0 ${
+                    canDownloadCv ? "text-[#9A6F26]" : "text-slate-400"
+                  }`}
+                />
+              )}
+              <span>
+                {downloadCvMutation.isPending ? "Preparing CV..." : "Download CV"}
+              </span>
+            </button>
 
-            <Link
-              href="/candidate/cv-tools"
-              className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#C69749] bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] px-4 text-xs font-semibold text-white shadow-[0_3px_0_0_#2A030A] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E5B869] hover:from-[#6A1020] hover:via-[#540B18] hover:to-[#3E0610] active:translate-y-0 sm:w-auto sm:text-sm"
-            >
-              <FilePenLine className="h-4 w-4 shrink-0 text-[#E5B869]" />
-              <span>Upload CV</span>
-            </Link>
+            <div className="grid grid-cols-2 gap-2.5 sm:contents">
+              <Link
+                href="/candidate/cv-tools#sync"
+                className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#041E42] px-4 text-xs font-semibold text-white shadow-[0_3px_0_0_#021126] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0A2E5C] active:translate-y-0 sm:w-auto sm:text-sm"
+              >
+                <RefreshCw className="h-4 w-4 shrink-0 text-[#C69749]" />
+                <span>Sync CV</span>
+              </Link>
+
+              <Link
+                href="/candidate/cv-tools"
+                className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#C69749] bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] px-4 text-xs font-semibold text-white shadow-[0_3px_0_0_#2A030A] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E5B869] hover:from-[#6A1020] hover:via-[#540B18] hover:to-[#3E0610] active:translate-y-0 sm:w-auto sm:text-sm"
+              >
+                <FilePenLine className="h-4 w-4 shrink-0 text-[#E5B869]" />
+                <span>Upload CV</span>
+              </Link>
+            </div>
           </div>
         </div>
 

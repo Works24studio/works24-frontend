@@ -127,33 +127,7 @@ export function MasterFooter() {
   return (
     <footer className="relative z-10 w-full border-t-2 border-[#C69749]/40 bg-[#041E42] pb-[env(safe-area-inset-bottom)] text-white">
       <div className="mx-auto max-w-7xl px-4 pt-8 pb-5 sm:px-6 lg:px-8 lg:pt-10">
-        {/* Compact Highlight Callout Strip */}
-        <div className="mb-6 flex flex-col items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3.5 text-center sm:flex-row sm:text-left">
-          <div>
-            <p className="text-sm font-bold text-white">
-              Hiring across industries or exploring your next career move?
-            </p>
-            <p className="mt-0.5 text-xs text-slate-300">
-              Transparent plans, verified organizations, and instant CV
-              intelligence on Works24.
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center justify-center gap-2">
-            <Link
-              href="/pricing"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C69749] bg-[#C69749] px-3.5 py-1.5 text-xs font-extrabold text-[#041E42] transition-transform hover:-translate-y-0.5"
-            >
-              <span>Explore Pricing Plans</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              href="/jobs"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
-            >
-              <span>Browse Jobs</span>
-            </Link>
-          </div>
-        </div>
+      
 
         {/* Main 5-Column Responsive Grid */}
         <div className="grid grid-cols-1 gap-6 text-center sm:grid-cols-2 lg:grid-cols-12 lg:gap-6 lg:text-left">

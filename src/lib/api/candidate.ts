@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiBlobRequest, apiRequest } from "@/lib/api/client";
 import type {
   CandidateEngagementSummary,
   CandidateFormOptions,
@@ -85,6 +85,34 @@ export const candidateApi = {
       body: payload,
       realm: "platform",
     }),
+
+  downloadProfileCv: async (
+    payload?: Record<string, unknown>
+  ): Promise<{ filename: string }> => {
+    const { blob, headers } = await apiBlobRequest(
+      "/platform/candidate/profile/download-cv",
+      {
+        method: "POST",
+        body: payload ?? {},
+        realm: "platform",
+      }
+    );
+
+    const disposition = headers.get("content-disposition") || "";
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match?.[1] || "Works24_ATS_CV.pdf";
+
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+    return { filename };
+  },
 
   uploadPhoto: (file: File) => {
     const formData = new FormData();
