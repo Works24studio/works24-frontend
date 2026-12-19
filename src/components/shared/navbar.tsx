@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { NotificationBellDrawer } from "@/components/shared/notification-bell-drawer";
 import { ProfileProgressRing } from "@/components/shared/profile-progress-ring";
 import { useAuthStore } from "@/store/auth-store";
 import { platformAuthApi } from "@/lib/api/auth";
@@ -86,12 +87,6 @@ const CANDIDATE_BASE_NAV_ITEMS: RoleNavItem[] = [
     icon: Edit3,
   },
   { href: "/candidate/cv-tools", label: "CV Tools", shortLabel: "CV Tools" },
-  {
-    href: "/candidate/reports",
-    label: "Reports",
-    shortLabel: "Reports",
-    icon: FileSpreadsheet,
-  },
 ];
 
 const EMPLOYER_BASE_NAV_ITEMS: RoleNavItem[] = [
@@ -132,7 +127,6 @@ const CANDIDATE_BASE_SHORTCUTS: ShortcutItem[] = [
   { href: "/candidate/applications", label: "Applications", icon: FileText },
   { href: "/candidate/cv-tools", label: "CV Tools", icon: FileCheck2 },
   { href: "/candidate/visibility", label: "Privacy & Visibility", icon: Eye },
-  { href: "/candidate/reports", label: "Reports", icon: FileSpreadsheet },
 ];
 
 const EMPLOYER_BASE_SHORTCUTS: ShortcutItem[] = [
@@ -327,6 +321,7 @@ export function Navbar() {
       clearTimeout(drawerTimerRef.current);
       drawerTimerRef.current = null;
     }
+    closeAllMenus();
     setMobileOpen(true);
     requestAnimationFrame(() => {
       requestAnimationFrame(() => setMobileDrawerVisible(true));
@@ -346,6 +341,15 @@ export function Navbar() {
     closeMobileMenu();
     setPostJobPromptOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     return () => {
@@ -452,7 +456,7 @@ export function Navbar() {
     isAiMatch?: boolean
   ) => {
     if (isAiMatch) {
-      return `group/aimatch inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-[13px] font-semibold text-white transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:px-4 xl:text-sm ${
+      return `group/aimatch inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-[13px] font-semibold text-white transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 2xl:gap-2 2xl:px-4 2xl:text-sm ${
         active
           ? "border-[#E5B869] bg-gradient-to-r from-[#6A1020] via-[#540B18] to-[#3E0610] shadow-[0_3px_0_0_#2A030A,0_0_0_2px_rgba(229,184,105,0.28)]"
           : "border-[#7E182B]/85 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] shadow-[0_3px_0_0_#2A030A] hover:border-[#E5B869] hover:from-[#6A1020] hover:via-[#540B18] hover:to-[#3E0610] hover:shadow-[0_6px_18px_-4px_rgba(88,13,26,0.5)]"
@@ -460,22 +464,26 @@ export function Navbar() {
     }
 
     if (isPrimaryCta) {
-      return `inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C69749] px-3.5 text-[13px] font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 xl:px-4 xl:text-sm ${
+      return `inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#C69749] px-3 text-[13px] font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 2xl:px-4 2xl:text-sm ${
         active
           ? "bg-[#C69749] text-[#041E42] shadow-[0_3px_0_0_#7D591C]"
           : "bg-[#041E42] text-white shadow-[0_3px_0_0_#021126] hover:bg-[#0A2E5C]"
       }`;
     }
 
-    return `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2 text-[13px] font-semibold transition-colors duration-200 xl:px-2.5 xl:text-sm ${
+    return `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2 text-[13px] font-semibold transition-colors duration-200 2xl:px-3 2xl:text-sm ${
       active
         ? "border border-[#C69749] bg-white text-[#9A6F26] shadow-2xs"
         : "text-[#041E42] hover:bg-white/90 hover:text-[#9A6F26]"
     }`;
   };
 
-  const pricingBtnClass = (active: boolean) =>
-    `group/pricing inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-4 text-xs font-bold text-[#041E42] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 xl:text-sm ${
+  const pricingBtnClass = (active: boolean, compact = false) =>
+    `group/pricing inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border font-bold text-[#041E42] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 ${
+      compact
+        ? "h-10 px-3 text-xs sm:h-11 sm:px-3.5"
+        : "h-11 gap-2 px-3.5 text-xs xl:px-4 2xl:text-sm"
+    } ${
       active
         ? "border-[#041E42]/35 bg-gradient-to-r from-[#E8C077] via-[#D1A254] to-[#B58534] shadow-[0_3px_0_0_#7D591C,0_0_0_2px_rgba(198,151,73,0.45)]"
         : "border-[#E5C27D] bg-gradient-to-r from-[#DFB467] via-[#C69749] to-[#A97B2E] shadow-[0_3px_0_0_#7D591C] hover:border-[#F2D59B] hover:from-[#E8C077] hover:via-[#D1A254] hover:to-[#B58534] hover:shadow-[0_6px_18px_-4px_rgba(198,151,73,0.55)]"
@@ -538,18 +546,21 @@ export function Navbar() {
 
   const isFullComplete = activeCompletionPct >= 100;
   const pricingActive = isNavItemActive("/pricing");
+  const bellPortal: "CANDIDATE" | "EMPLOYER" =
+    activeMode === "EMPLOYER" ? "EMPLOYER" : "CANDIDATE";
 
   return (
     <>
       <header
         ref={navRef}
-        className="relative z-40 w-full bg-transparent select-none"
+        className="relative z-40 w-full overflow-x-clip bg-transparent select-none"
       >
-        <div className="mx-auto flex h-18 max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-20 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:h-18 sm:px-5 lg:h-20 lg:px-6 xl:gap-3 2xl:px-8">
+          {/* Left: Brand Logo */}
           <Link
             href={homeHref}
             aria-label="Works24 Home"
-            className="inline-flex h-11 shrink-0 items-center rounded-2xl border border-slate-200/90 bg-white px-3.5 py-1.5 shadow-[0_2px_0_0_rgba(4,30,66,0.06)] transition-colors duration-200 hover:border-[#C69749] sm:h-12 sm:px-4"
+            className="inline-flex h-10 shrink-0 items-center rounded-2xl border border-slate-200/90 bg-white px-2.5 py-1.5 shadow-[0_2px_0_0_rgba(4,30,66,0.06)] transition-colors duration-200 hover:border-[#C69749] sm:h-11 sm:px-3.5 lg:h-12 lg:px-4"
           >
             <Image
               src="/images/logo.png"
@@ -557,16 +568,17 @@ export function Navbar() {
               width={180}
               height={50}
               quality={100}
-              className="h-8 w-auto object-contain sm:h-9"
+              className="h-6.5 w-auto max-w-[116px] object-contain min-[380px]:h-7 min-[380px]:max-w-[136px] sm:h-8 sm:max-w-[160px] lg:h-9 lg:max-w-none"
               priority
             />
           </Link>
 
+          {/* Center: Full Desktop Navigation (xl+ to prevent crowding on 1024px–1279px) */}
           {activeMode !== "GUEST" && (
             <nav
               key={activeMode}
               aria-label="Primary Navigation"
-              className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex xl:gap-1"
+              className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 xl:flex 2xl:gap-1.5"
             >
               {roleNavItems.map((item) => {
                 const active = isNavItemActive(item.href);
@@ -612,171 +624,176 @@ export function Navbar() {
             </nav>
           )}
 
-          <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
+          {/* Right: Desktop Controls (xl+) */}
+          <div className="hidden shrink-0 items-center gap-2 xl:flex 2xl:gap-2.5">
             <Link href="/pricing" className={pricingBtnClass(pricingActive)}>
               <Crown className="h-4 w-4 shrink-0 text-[#041E42] animate-[crownFloat_2.8s_ease-in-out_infinite] motion-reduce:animate-none transition-transform duration-200 group-hover/pricing:scale-115" />
               <span>Pricing Plans</span>
             </Link>
 
             {platformUser ? (
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setAccountMenuOpen((prev) => !prev)}
-                  aria-expanded={accountMenuOpen}
-                  aria-haspopup="menu"
-                  aria-label="My Profile and Shortcuts"
-                  className={`inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-2xl border px-3 text-xs font-semibold transition-colors duration-200 xl:text-sm ${
-                    accountMenuOpen
-                      ? "border-[#C69749] bg-[#FBF7F0] text-[#041E42] shadow-sm"
-                      : "border-slate-200/90 bg-white text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)] hover:border-[#C69749]"
-                  }`}
-                >
-                  <ProfileProgressRing
-                    percentage={activeCompletionPct}
-                    photoUrl={avatarUrl}
-                    initials={initials}
-                    altText={displayName}
-                    size={34}
-                    strokeWidth={3}
-                  />
+              <>
+                <NotificationBellDrawer portal={bellPortal} />
 
-                  <span className="whitespace-nowrap">My Profile</span>
-
-                  {activeCompletionPct > 0 && (
-                    <span
-                      className={`rounded-lg px-2 py-0.5 text-[11px] font-bold tabular-nums transition-colors duration-300 ${activeProgressTone.badgeClass}`}
-                    >
-                      {activeCompletionPct}%
-                    </span>
-                  )}
-
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
-                      accountMenuOpen ? "rotate-180 text-[#9A6F26]" : ""
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setAccountMenuOpen((prev) => !prev)}
+                    aria-expanded={accountMenuOpen}
+                    aria-haspopup="menu"
+                    aria-label="My Profile and Shortcuts"
+                    className={`inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl border px-2.5 text-xs font-semibold transition-colors duration-200 2xl:gap-2.5 2xl:px-3 2xl:text-sm ${
+                      accountMenuOpen
+                        ? "border-[#C69749] bg-[#FBF7F0] text-[#041E42] shadow-sm"
+                        : "border-slate-200/90 bg-white text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)] hover:border-[#C69749]"
                     }`}
-                  />
-                </button>
-
-                {accountMenuOpen && (
-                  <div
-                    role="menu"
-                    className="animate-[fadeSlideUp_180ms_cubic-bezier(0.22,1,0.36,1)_both] absolute right-0 mt-2.5 w-84 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#C69749]/60 bg-white p-3.5 shadow-[0_18px_38px_-12px_rgba(4,30,66,0.22)]"
                   >
-                    <div className="rounded-xl border border-slate-100 bg-[#F6F7F9]/90 p-3">
-                      <div className="flex items-center gap-3">
-                        <ProfileProgressRing
-                          percentage={activeCompletionPct}
-                          photoUrl={avatarUrl}
-                          initials={initials}
-                          altText={displayName}
-                          size={34}
-                          strokeWidth={3}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-[#041E42]">
-                            {displayName}
-                          </p>
-                          <p className="truncate text-xs text-slate-500">
-                            {platformUser.email}
-                          </p>
+                    <ProfileProgressRing
+                      percentage={activeCompletionPct}
+                      photoUrl={avatarUrl}
+                      initials={initials}
+                      altText={displayName}
+                      size={34}
+                      strokeWidth={3}
+                    />
+
+                    <span className="whitespace-nowrap">My Profile</span>
+
+                    {activeCompletionPct > 0 && (
+                      <span
+                        className={`rounded-lg px-2 py-0.5 text-[11px] font-bold tabular-nums transition-colors duration-300 ${activeProgressTone.badgeClass}`}
+                      >
+                        {activeCompletionPct}%
+                      </span>
+                    )}
+
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                        accountMenuOpen ? "rotate-180 text-[#9A6F26]" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {accountMenuOpen && (
+                    <div
+                      role="menu"
+                      className="animate-[fadeSlideUp_180ms_cubic-bezier(0.22,1,0.36,1)_both] absolute right-0 mt-2.5 w-84 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#C69749]/60 bg-white p-3.5 shadow-[0_18px_38px_-12px_rgba(4,30,66,0.22)]"
+                    >
+                      <div className="rounded-xl border border-slate-100 bg-[#F6F7F9]/90 p-3">
+                        <div className="flex items-center gap-3">
+                          <ProfileProgressRing
+                            percentage={activeCompletionPct}
+                            photoUrl={avatarUrl}
+                            initials={initials}
+                            altText={displayName}
+                            size={34}
+                            strokeWidth={3}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-[#041E42]">
+                              {displayName}
+                            </p>
+                            <p className="truncate text-xs text-slate-500">
+                              {platformUser.email}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-3">
+                          <div className="flex items-center justify-between text-[11px] font-semibold">
+                            <span className="text-slate-600">
+                              {activeMode === "EMPLOYER"
+                                ? "Hiring Profile"
+                                : "Profile Completeness"}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 tabular-nums ${activeProgressTone.textClass}`}
+                            >
+                              {isFullComplete && (
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              )}
+                              <span>{activeCompletionPct}%</span>
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                            <div
+                              style={{ width: `${activeCompletionPct}%` }}
+                              className={`h-full rounded-full transition-all duration-300 ${activeProgressTone.barClass}`}
+                            />
+                          </div>
                         </div>
                       </div>
 
                       <div className="mt-3">
-                        <div className="flex items-center justify-between text-[11px] font-semibold">
-                          <span className="text-slate-600">
-                            {activeMode === "EMPLOYER"
-                              ? "Hiring Profile"
-                              : "Profile Completeness"}
-                          </span>
-                          <span
-                            className={`inline-flex items-center gap-1 tabular-nums ${activeProgressTone.textClass}`}
+                        <p className="px-1 pb-1.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                          Quick Shortcuts
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {shortcuts.map((sc) => {
+                            const Icon = sc.icon;
+                            const active = isNavItemActive(sc.href);
+                            return (
+                              <Link
+                                key={sc.href}
+                                href={sc.href}
+                                onClick={closeAllMenus}
+                                className={`flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors ${
+                                  active
+                                    ? "bg-[#041E42] text-white"
+                                    : "bg-[#F6F7F9]/70 text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
+                                }`}
+                              >
+                                <span className="flex min-w-0 items-center gap-2">
+                                  <Icon
+                                    className={`h-3.5 w-3.5 shrink-0 ${
+                                      active ? "text-[#C69749]" : "text-[#B28336]"
+                                    }`}
+                                  />
+                                  <span className="truncate">{sc.label}</span>
+                                </span>
+                                {typeof sc.badgeCount === "number" &&
+                                  sc.badgeCount > 0 && (
+                                    <span className="shrink-0 rounded-full bg-[#C69749] px-1.5 py-0.2 text-[10px] font-bold text-[#041E42]">
+                                      {sc.badgeCount}
+                                    </span>
+                                  )}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                        {canSwitchRole && (
+                          <button
+                            type="button"
+                            onClick={handleRoleSwitch}
+                            disabled={switchingRole}
+                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-2.5 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
                           >
-                            {isFullComplete && (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                            )}
-                            <span>{activeCompletionPct}%</span>
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                          <div
-                            style={{ width: `${activeCompletionPct}%` }}
-                            className={`h-full rounded-full transition-all duration-300 ${activeProgressTone.barClass}`}
-                          />
-                        </div>
-                      </div>
-                    </div>
+                            <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              Switch to{" "}
+                              {activeMode === "EMPLOYER"
+                                ? "Employee Mode"
+                                : "Employer Mode"}
+                            </span>
+                          </button>
+                        )}
 
-                    <div className="mt-3">
-                      <p className="px-1 pb-1.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                        Quick Shortcuts
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {shortcuts.map((sc) => {
-                          const Icon = sc.icon;
-                          const active = isNavItemActive(sc.href);
-                          return (
-                            <Link
-                              key={sc.href}
-                              href={sc.href}
-                              onClick={closeAllMenus}
-                              className={`flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors ${
-                                active
-                                  ? "bg-[#041E42] text-white"
-                                  : "bg-[#F6F7F9]/70 text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
-                              }`}
-                            >
-                              <span className="flex min-w-0 items-center gap-2">
-                                <Icon
-                                  className={`h-3.5 w-3.5 shrink-0 ${
-                                    active ? "text-[#C69749]" : "text-[#B28336]"
-                                  }`}
-                                />
-                                <span className="truncate">{sc.label}</span>
-                              </span>
-                              {typeof sc.badgeCount === "number" &&
-                                sc.badgeCount > 0 && (
-                                  <span className="shrink-0 rounded-full bg-[#C69749] px-1.5 py-0.2 text-[10px] font-bold text-[#041E42]">
-                                    {sc.badgeCount}
-                                  </span>
-                                )}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
-                      {canSwitchRole && (
                         <button
                           type="button"
-                          onClick={handleRoleSwitch}
-                          disabled={switchingRole}
-                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-2.5 text-xs font-semibold text-[#9A6F26] transition-colors hover:bg-[#C69749] hover:text-[#041E42]"
+                          onClick={handleLogout}
+                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
                         >
-                          <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-                          <span>
-                            Switch to{" "}
-                            {activeMode === "EMPLOYER"
-                              ? "Employee Mode"
-                              : "Employer Mode"}
-                          </span>
+                          <LogOut className="h-3.5 w-3.5 shrink-0" />
+                          <span>Sign Out</span>
                         </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
-                      >
-                        <LogOut className="h-3.5 w-3.5 shrink-0" />
-                        <span>Sign Out</span>
-                      </button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              </>
             ) : (
               <>
                 <div className="relative">
@@ -798,7 +815,7 @@ export function Navbar() {
                   {authMenuOpen && (
                     <div
                       role="menu"
-                      className="animate-[fadeSlideUp_180ms_cubic-bezier(0.22,1,0.36,1)_both] absolute right-0 mt-2.5 w-80 rounded-2xl border border-[#C69749]/70 bg-white p-3 shadow-[0_18px_38px_-12px_rgba(4,30,66,0.2)]"
+                      className="animate-[fadeSlideUp_180ms_cubic-bezier(0.22,1,0.36,1)_both] absolute right-0 mt-2.5 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#C69749]/70 bg-white p-3 shadow-[0_18px_38px_-12px_rgba(4,30,66,0.2)]"
                     >
                       <div className="rounded-xl border border-slate-100 bg-[#F6F7F9]/75 p-2.5">
                         <div className="flex items-center gap-2 px-1">
@@ -875,31 +892,60 @@ export function Navbar() {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 lg:hidden">
-            {platformUser && (
+          {/* Right: Mobile & Tablet Controls (< xl) */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 xl:hidden">
+            {/* Show Pricing Plans pill in bar on tablet/small laptop (md–lg) */}
+            <Link
+              href="/pricing"
+              className={`${pricingBtnClass(pricingActive, true)} hidden md:inline-flex`}
+            >
+              <Crown className="h-3.5 w-3.5 shrink-0 text-[#041E42] animate-[crownFloat_2.8s_ease-in-out_infinite] motion-reduce:animate-none sm:h-4 sm:w-4" />
+              <span>Pricing Plans</span>
+            </Link>
+
+            {platformUser ? (
+              <>
+                <NotificationBellDrawer portal={bellPortal} />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    mobileOpen ? closeMobileMenu() : openMobileMenu()
+                  }
+                  aria-label="Open My Profile & Shortcuts"
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)] transition-colors hover:border-[#C69749] sm:h-11 sm:gap-2 sm:px-2.5"
+                >
+                  <ProfileProgressRing
+                    percentage={activeCompletionPct}
+                    photoUrl={avatarUrl}
+                    initials={initials}
+                    altText={displayName}
+                    size={30}
+                    strokeWidth={3}
+                  />
+                  <span className="hidden whitespace-nowrap font-semibold sm:inline">
+                    My Profile
+                  </span>
+                  {activeCompletionPct > 0 && (
+                    <span
+                      className={`hidden rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums transition-colors duration-300 min-[360px]:inline-block sm:text-[11px] ${activeProgressTone.badgeClass}`}
+                    >
+                      {activeCompletionPct}%
+                    </span>
+                  )}
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
-                onClick={() =>
-                  mobileOpen ? closeMobileMenu() : openMobileMenu()
-                }
-                aria-label="Open My Profile & Shortcuts"
-                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-[#041E42] shadow-[0_2px_0_0_rgba(4,30,66,0.06)]"
+                onClick={() => {
+                  closeMobileMenu();
+                  setPostJobPromptOpen(true);
+                }}
+                className="hidden h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#041E42] px-3.5 text-xs font-semibold whitespace-nowrap text-white shadow-[0_2px_0_0_#021126] transition-colors hover:bg-[#0A2E5C] sm:inline-flex sm:h-11"
               >
-                <ProfileProgressRing
-                  percentage={activeCompletionPct}
-                  photoUrl={avatarUrl}
-                  initials={initials}
-                  altText={displayName}
-                  size={34}
-                  strokeWidth={3}
-                />
-                {activeCompletionPct > 0 && (
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums transition-colors duration-300 ${activeProgressTone.badgeClass}`}
-                  >
-                    {activeCompletionPct}%
-                  </span>
-                )}
+                <Briefcase className="h-3.5 w-3.5 shrink-0 text-[#C69749]" />
+                <span>Post a Job</span>
               </button>
             )}
 
@@ -908,7 +954,7 @@ export function Navbar() {
               onClick={() => (mobileOpen ? closeMobileMenu() : openMobileMenu())}
               aria-expanded={mobileOpen}
               aria-label="Toggle navigation menu"
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[#C69749] bg-white text-[#041E42] shadow-[0_2px_0_0_rgba(198,151,73,0.4)] transition-transform duration-150 active:scale-95"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#C69749] bg-white text-[#041E42] shadow-[0_2px_0_0_rgba(198,151,73,0.4)] transition-transform duration-150 active:scale-95 sm:h-11 sm:w-11"
             >
               {mobileOpen ? (
                 <X className="h-5 w-5 text-[#9A6F26]" />
@@ -919,202 +965,216 @@ export function Navbar() {
           </div>
         </div>
 
+        {/* Mobile & Tablet Drawer (< xl) */}
         {mobileOpen && (
-          <div
-            className={`mx-auto max-w-7xl px-4 pb-4 transition-[opacity,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden ${
-              mobileDrawerVisible
-                ? "translate-y-0 opacity-100"
-                : "-translate-y-2 opacity-0"
-            }`}
-          >
-            <div className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl border border-[#C69749]/60 bg-white p-4 shadow-xl shadow-[#041E42]/10">
-              {platformUser && (
-                <div className="mb-4 rounded-xl border border-slate-100 bg-[#F6F7F9] p-3">
-                  <div className="flex items-center gap-3">
-                    <ProfileProgressRing
-                      percentage={activeCompletionPct}
-                      photoUrl={avatarUrl}
-                      initials={initials}
-                      altText={displayName}
-                      size={34}
-                      strokeWidth={3}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-[#041E42]">
-                        {displayName}
-                      </p>
-                      <p className="truncate text-xs text-slate-500">
-                        {platformUser.email}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums transition-colors duration-300 ${activeProgressTone.badgeClass}`}
-                    >
-                      {activeCompletionPct}%
-                    </span>
-                  </div>
-                </div>
-              )}
+          <div className="fixed inset-x-0 top-16 bottom-0 z-50 sm:top-18 lg:top-20 xl:hidden">
+            {/* Backdrop */}
+            <div
+              onClick={closeMobileMenu}
+              className={`absolute inset-0 bg-[#041E42]/45 backdrop-blur-[2px] transition-opacity duration-240 ${
+                mobileDrawerVisible ? "opacity-100" : "opacity-0"
+              }`}
+            />
 
-              {activeMode !== "GUEST" && (
-                <>
-                  {activeMode === "CANDIDATE" && (
-                    <div className="mb-3 space-y-2">
-                      <Link
-                        href="/candidate/ai-match"
-                        onClick={closeMobileMenu}
-                        className="group/aimatch flex w-full items-center justify-center gap-2 rounded-xl border border-[#7E182B]/85 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] px-4 py-3 text-sm font-semibold text-white shadow-[0_3px_0_0_#2A030A]"
-                      >
-                        <WandSparkles className="h-4 w-4 shrink-0 text-[#E5B869] animate-[wandFloat_2.6s_ease-in-out_infinite] motion-reduce:animate-none" />
-                        <span>AI Match Jobs</span>
-                      </Link>
-
-                      <Link
-                        href="/jobs"
-                        onClick={closeMobileMenu}
-                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                          isNavItemActive("/jobs")
-                            ? "bg-[#041E42] text-white"
-                            : "bg-[#FBF7F0] text-[#041E42]"
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <Briefcase className="h-4 w-4 text-[#B28336]" />
-                          <span>Browse All Jobs</span>
-                        </span>
-                        <ArrowRight className="h-4 w-4 text-[#B28336]" />
-                      </Link>
-                    </div>
-                  )}
-
-                  <p className="px-1 pb-1.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                    All Shortcuts
-                  </p>
-                  <div className="mb-4 grid grid-cols-2 gap-1.5 border-b border-slate-100 pb-4">
-                    {shortcuts.map((sc) => {
-                      const Icon = sc.icon;
-                      const active = isNavItemActive(sc.href);
-                      return (
-                        <Link
-                          key={sc.href}
-                          href={sc.href}
-                          onClick={closeMobileMenu}
-                          className={`flex items-center justify-between gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${
-                            active
-                              ? "bg-[#041E42] text-white"
-                              : "bg-[#F6F7F9]/80 text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
-                          }`}
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <Icon
-                              className={`h-4 w-4 shrink-0 ${
-                                active ? "text-[#C69749]" : "text-[#B28336]"
-                              }`}
-                            />
-                            <span className="truncate">{sc.label}</span>
-                          </span>
-                          {typeof sc.badgeCount === "number" &&
-                            sc.badgeCount > 0 && (
-                              <span className="shrink-0 rounded-full bg-[#C69749] px-1.5 py-0.2 text-[10px] font-bold text-[#041E42]">
-                                {sc.badgeCount}
-                              </span>
-                            )}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-
-              <div className="space-y-2.5">
-                <Link
-                  href="/pricing"
-                  onClick={closeMobileMenu}
-                  className={`${pricingBtnClass(pricingActive)} w-full justify-center`}
-                >
-                  <Crown className="h-4 w-4 shrink-0 text-[#041E42] animate-[crownFloat_2.8s_ease-in-out_infinite] motion-reduce:animate-none" />
-                  <span>Pricing Plans</span>
-                </Link>
-
-                {platformUser ? (
-                  <>
-                    {canSwitchRole && (
-                      <button
-                        type="button"
-                        onClick={handleRoleSwitch}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-3 text-sm font-semibold text-[#9A6F26]"
-                      >
-                        <ArrowLeftRight className="h-4 w-4" />
-                        <span>
-                          Switch to{" "}
-                          {activeMode === "EMPLOYER"
-                            ? "Employee Mode"
-                            : "Employer Mode"}
-                        </span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm font-semibold text-red-700"
-                    >
-                      <LogOut className="h-4 w-4" />
-                      <span>Sign Out</span>
-                    </button>
-                  </>
-                ) : (
-                  <div className="space-y-2.5">
-                    <button
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => {
-                        closeMobileMenu();
-                        setPostJobPromptOpen(true);
-                      }}
-                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-3.5 text-sm font-semibold text-white shadow-[0_3px_0_0_#021126]"
-                    >
-                      <Briefcase className="h-4 w-4 text-[#C69749]" />
-                      <span>Post a Job</span>
-                    </button>
-
-                    <div className="rounded-xl border border-[#C69749]/70 bg-[#FBF7F0]/60 p-3">
-                      <p className="text-xs font-semibold text-[#041E42]">
-                        Log In / Sign Up
-                      </p>
-                      <div className="mt-2.5 grid grid-cols-2 gap-2">
-                        <Link
-                          href="/login"
-                          onClick={closeMobileMenu}
-                          className="flex items-center justify-center rounded-xl border border-[#C69749] bg-white px-3 py-2.5 text-xs font-semibold text-[#9A6F26]"
-                        >
-                          Candidate Log In
-                        </Link>
-                        <Link
-                          href="/register/candidate"
-                          onClick={closeMobileMenu}
-                          className="flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-[#041E42]"
-                        >
-                          Candidate Sign Up
-                        </Link>
-                        <Link
-                          href="/login?role=employer"
-                          onClick={closeMobileMenu}
-                          className="flex items-center justify-center rounded-xl border border-[#C69749] bg-white px-3 py-2.5 text-xs font-semibold text-[#9A6F26]"
-                        >
-                          Employer Log In
-                        </Link>
-                        <Link
-                          href="/register/employer"
-                          onClick={closeMobileMenu}
-                          className="flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-[#041E42]"
-                        >
-                          Employer Sign Up
-                        </Link>
+            {/* Drawer Panel */}
+            <div
+              className={`relative mx-auto max-w-3xl px-3 pt-2 pb-4 transition-[opacity,transform] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-5 ${
+                mobileDrawerVisible
+                  ? "translate-y-0 opacity-100"
+                  : "-translate-y-2 opacity-0"
+              }`}
+            >
+              <div className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[#C69749]/60 bg-white p-4 shadow-2xl shadow-[#041E42]/18 sm:p-5">
+                {platformUser && (
+                  <div className="mb-4 rounded-xl border border-slate-100 bg-[#F6F7F9] p-3">
+                    <div className="flex items-center gap-3">
+                      <ProfileProgressRing
+                        percentage={activeCompletionPct}
+                        photoUrl={avatarUrl}
+                        initials={initials}
+                        altText={displayName}
+                        size={38}
+                        strokeWidth={3}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-[#041E42]">
+                          {displayName}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">
+                          {platformUser.email}
+                        </p>
                       </div>
+                      <span
+                        className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-bold tabular-nums transition-colors duration-300 ${activeProgressTone.badgeClass}`}
+                      >
+                        {activeCompletionPct}%
+                      </span>
                     </div>
                   </div>
                 )}
+
+                {activeMode !== "GUEST" && (
+                  <>
+                    {activeMode === "CANDIDATE" && (
+                      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <Link
+                          href="/candidate/ai-match"
+                          onClick={closeMobileMenu}
+                          className="group/aimatch flex w-full items-center justify-center gap-2 rounded-xl border border-[#7E182B]/85 bg-gradient-to-r from-[#580D1A] via-[#480914] to-[#37050E] px-4 py-3 text-sm font-semibold text-white shadow-[0_3px_0_0_#2A030A]"
+                        >
+                          <WandSparkles className="h-4 w-4 shrink-0 text-[#E5B869] animate-[wandFloat_2.6s_ease-in-out_infinite] motion-reduce:animate-none" />
+                          <span>AI Match Jobs</span>
+                        </Link>
+
+                        <Link
+                          href="/jobs"
+                          onClick={closeMobileMenu}
+                          className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-semibold ${
+                            isNavItemActive("/jobs")
+                              ? "bg-[#041E42] text-white"
+                              : "border border-slate-200 bg-[#FBF7F0] text-[#041E42]"
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <Briefcase className="h-4 w-4 text-[#B28336]" />
+                            <span>Browse All Jobs</span>
+                          </span>
+                          <ArrowRight className="h-4 w-4 text-[#B28336]" />
+                        </Link>
+                      </div>
+                    )}
+
+                    <p className="px-1 pb-2 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                      All Shortcuts
+                    </p>
+                    <div className="mb-4 grid grid-cols-2 gap-1.5 border-b border-slate-100 pb-4 sm:grid-cols-3 md:grid-cols-4">
+                      {shortcuts.map((sc) => {
+                        const Icon = sc.icon;
+                        const active = isNavItemActive(sc.href);
+                        return (
+                          <Link
+                            key={sc.href}
+                            href={sc.href}
+                            onClick={closeMobileMenu}
+                            className={`flex items-center justify-between gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${
+                              active
+                                ? "bg-[#041E42] text-white"
+                                : "bg-[#F6F7F9]/80 text-[#041E42] hover:bg-[#FBF7F0] hover:text-[#9A6F26]"
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <Icon
+                                className={`h-4 w-4 shrink-0 ${
+                                  active ? "text-[#C69749]" : "text-[#B28336]"
+                                }`}
+                              />
+                              <span className="truncate">{sc.label}</span>
+                            </span>
+                            {typeof sc.badgeCount === "number" &&
+                              sc.badgeCount > 0 && (
+                                <span className="shrink-0 rounded-full bg-[#C69749] px-1.5 py-0.2 text-[10px] font-bold text-[#041E42]">
+                                  {sc.badgeCount}
+                                </span>
+                              )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+
+                <div className="space-y-2.5">
+                  <Link
+                    href="/pricing"
+                    onClick={closeMobileMenu}
+                    className={`${pricingBtnClass(pricingActive)} w-full justify-center md:hidden`}
+                  >
+                    <Crown className="h-4 w-4 shrink-0 text-[#041E42] animate-[crownFloat_2.8s_ease-in-out_infinite] motion-reduce:animate-none" />
+                    <span>Pricing Plans</span>
+                  </Link>
+
+                  {platformUser ? (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {canSwitchRole && (
+                        <button
+                          type="button"
+                          onClick={handleRoleSwitch}
+                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#C69749] bg-[#FBF7F0] px-3 py-3 text-sm font-semibold text-[#9A6F26]"
+                        >
+                          <ArrowLeftRight className="h-4 w-4" />
+                          <span>
+                            Switch to{" "}
+                            {activeMode === "EMPLOYER"
+                              ? "Employee Mode"
+                              : "Employer Mode"}
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm font-semibold text-red-700 ${
+                          canSwitchRole ? "" : "sm:col-span-2"
+                        }`}
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>Sign Out</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <button
+                        suppressHydrationWarning
+                        type="button"
+                        onClick={() => {
+                          closeMobileMenu();
+                          setPostJobPromptOpen(true);
+                        }}
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#041E42] px-4 py-3 text-sm font-semibold text-white shadow-[0_3px_0_0_#021126] sm:hidden"
+                      >
+                        <Briefcase className="h-4 w-4 text-[#C69749]" />
+                        <span>Post a Job</span>
+                      </button>
+
+                      <div className="rounded-xl border border-[#C69749]/70 bg-[#FBF7F0]/60 p-3">
+                        <p className="text-xs font-semibold text-[#041E42]">
+                          Log In / Sign Up
+                        </p>
+                        <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          <Link
+                            href="/login"
+                            onClick={closeMobileMenu}
+                            className="flex items-center justify-center rounded-xl border border-[#C69749] bg-white px-3 py-2.5 text-center text-xs font-semibold text-[#9A6F26]"
+                          >
+                            Candidate Log In
+                          </Link>
+                          <Link
+                            href="/register/candidate"
+                            onClick={closeMobileMenu}
+                            className="flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-center text-xs font-semibold text-[#041E42]"
+                          >
+                            Candidate Sign Up
+                          </Link>
+                          <Link
+                            href="/login?role=employer"
+                            onClick={closeMobileMenu}
+                            className="flex items-center justify-center rounded-xl border border-[#C69749] bg-white px-3 py-2.5 text-center text-xs font-semibold text-[#9A6F26]"
+                          >
+                            Employer Log In
+                          </Link>
+                          <Link
+                            href="/register/employer"
+                            onClick={closeMobileMenu}
+                            className="flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-center text-xs font-semibold text-[#041E42]"
+                          >
+                            Employer Sign Up
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>

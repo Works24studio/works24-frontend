@@ -20,6 +20,7 @@ import {
   History,
   LayoutGrid,
   LogOut,
+  MegaphoneIcon,
   Menu,
   Network,
   Package,
@@ -255,6 +256,13 @@ const NAV_SECTIONS: NavSection[] = [
         shortLabel: "Moderation",
         icon: Flag,
       },
+      {
+  key: "announcements",
+  href: "/admin/announcements",
+  label: "System Announcements",
+  shortLabel: "Alerts",
+  icon: MegaphoneIcon,
+},
       {
         key: "activity-audit-logs",
         href: "/admin/audit-logs",

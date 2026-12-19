@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { TrialExpiredLockModal } from "@/components/employer/trial-expired-lock-modal";
+import { NotificationBellDrawer } from "@/components/shared/notification-bell-drawer";
 import { EmployerGuard } from "@/components/shared/route-guards";
 import { SupportWidgetModal } from "@/components/shared/support-widget-modal";
 import { ReplayTourButton, TourProvider } from "@/components/shared/tour-provider";
@@ -543,6 +544,8 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
                 className="flex items-center gap-2"
               >
                 <ReplayTourButton />
+
+                <NotificationBellDrawer portal="EMPLOYER" />
 
                 <Link
                   href="/employer/drafts"

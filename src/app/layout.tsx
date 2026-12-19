@@ -3,6 +3,7 @@ import { Rubik, JetBrains_Mono } from "next/font/google";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { CookieConsentProvider } from "@/components/shared/cookie-consent-provider";
 import "./globals.css";
+import { SystemAnnouncementBanner } from "@/components/shared/system-announcement-banner";
 
 const rubik = Rubik({
   subsets: ["latin"],
@@ -45,7 +46,7 @@ export default function RootLayout({
     <html lang="en" className={`${rubik.variable} ${jetbrainsMono.variable}`}>
       <body className="min-h-dvh bg-[#F6F7F9] font-sans text-[#041E42] antialiased selection:bg-[#C69749]/15 selection:text-[#041E42]">
         <QueryProvider>
-          <CookieConsentProvider>{children}</CookieConsentProvider>
+          <CookieConsentProvider><SystemAnnouncementBanner/>{children}</CookieConsentProvider>
         </QueryProvider>
       </body>
     </html>

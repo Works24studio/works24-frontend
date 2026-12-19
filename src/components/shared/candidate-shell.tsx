@@ -27,6 +27,7 @@ import {
   UserCog,
   X,
 } from "lucide-react";
+import { NotificationBellDrawer } from "@/components/shared/notification-bell-drawer";
 import { CandidateGuard } from "@/components/shared/route-guards";
 import { SupportWidgetModal } from "@/components/shared/support-widget-modal";
 import { ReplayTourButton, TourProvider } from "@/components/shared/tour-provider";
@@ -463,6 +464,8 @@ export function CandidateShell({ children }: { children: React.ReactNode }) {
 
               <div className="flex items-center gap-2">
                 <ReplayTourButton />
+
+                <NotificationBellDrawer portal="CANDIDATE" />
 
                 <Link
                   href="/candidate/cv-builder"
