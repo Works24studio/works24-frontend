@@ -5,6 +5,7 @@ import { QueryProvider } from "@/components/providers/query-provider";
 import { CookieConsentProvider } from "@/components/shared/cookie-consent-provider";
 import "./globals.css";
 import { SystemAnnouncementBanner } from "@/components/shared/system-announcement-banner";
+import { ConsentAwareAnalytics } from "@/components/shared/consent-aware-analytics";
 
 const rubik = Rubik({
   subsets: ["latin"],
@@ -52,6 +53,9 @@ export default function RootLayout({
               <SystemAnnouncementBanner />
             </Suspense>
             {children}
+            <Suspense fallback={null}>
+              <ConsentAwareAnalytics />
+            </Suspense>
             </CookieConsentProvider>
         </QueryProvider>
       </body>
